@@ -48,7 +48,7 @@ internal static class Program
 
         // MCP 工具注册表必须在构建服务容器之前建立：
         // 工具发现需要建立连接，而容器解析是同步的。
-        var mcpRegistry = await CreateMcpRegistryAsync(configuration, bootstrapLoggerFactory).ConfigureAwait(false);
+        await using var mcpRegistry = await CreateMcpRegistryAsync(configuration, bootstrapLoggerFactory).ConfigureAwait(false);
 
         if (mcpRegistry is not null)
         {

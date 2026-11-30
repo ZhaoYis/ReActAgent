@@ -14,8 +14,10 @@ namespace ReActAgent.Mcp;
 /// MCP 的工具清单需要在连接建立后才能获取，而 <see cref="IToolRegistry.Definitions"/>
 /// 是同步属性。</para>
 /// <para><b>降级：</b>单个服务器不可用时只记录告警并跳过该服务器，不影响其它服务器与主流程。</para>
+/// <para><b>生命周期：</b>注册表持有各服务器的客户端，释放时必须调用
+/// <see cref="DisposeAsync"/>，否则 stdio 子进程与 HTTP 连接会残留。</para>
 /// </remarks>
-public sealed class McpToolRegistry : IToolRegistry
+public sealed class McpToolRegistry : IToolRegistry, IAsyncDisposable
 {
     private readonly IReadOnlyList<McpServerEntry> _servers;
     private readonly ILogger _logger;
@@ -144,6 +146,29 @@ public sealed class McpToolRegistry : IToolRegistry
         }
 
         throw new ToolNotFoundException(name);
+    }
+
+    /// <summary>
+    /// 释放全部服务器的客户端。
+    /// </summary>
+    /// <returns>表示异步释放操作的值任务。</returns>
+    /// <remarks>
+    /// 客户端持有传输通道，stdio 传输的子进程由传输层在释放时终止。
+    /// 单个服务器释放失败不影响其它服务器。
+    /// </remarks>
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var server in _servers)
+        {
+            try
+            {
+                await server.Client.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "释放 MCP 服务器 {Server} 的客户端时失败。", server.Client.ServerName);
+            }
+        }
     }
 
     private IReadOnlyList<ToolDefinition> BuildDefinitions()
