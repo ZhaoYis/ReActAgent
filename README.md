@@ -62,6 +62,8 @@ dotnet build                      # 必须零警告
 dotnet test                       # 全部测试
 dotnet test --filter "Category!=Integration"   # 排除需要真实密钥的集成测试
 dotnet format --verify-no-changes
+bash scripts/check-coverage.sh    # 覆盖率门禁（Core/OpenAI/Tools ≥ 80%）
+bash scripts/check-secrets.sh     # 密钥扫描
 ```
 
 ## 文档
@@ -70,5 +72,7 @@ dotnet format --verify-no-changes
 |---|---|
 | [AGENTS.md](AGENTS.md) | 开发规范（强制约束） |
 | [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | 路线图、里程碑、验收标准、风险表 |
+| [docs/DEVELOPMENT_PLAN-STATUS.md](docs/DEVELOPMENT_PLAN-STATUS.md) | 执行进度、与原计划的差异、已知限制 |
+| [docs/REMEDIATION_PLAN.md](docs/REMEDIATION_PLAN.md) | 遗留问题修复计划与执行记录 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层详解与数据流 |
 | [docs/USAGE.md](docs/USAGE.md) | 配置项、CLI 用法、工具清单、服务商配置 |

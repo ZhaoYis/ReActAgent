@@ -489,6 +489,8 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
   - [ ] `dotnet build` 零警告
   - [ ] `dotnet test` 全绿
   - [ ] `dotnet format --verify-no-changes` 通过
+  - [ ] `bash scripts/check-coverage.sh` 覆盖率达标（Core/OpenAI/Tools ≥ 80%）
+  - [ ] `bash scripts/check-secrets.sh` 未发现疑似密钥
   - [ ] 无密钥/无 `.DS_Store`/无 `bin`/`obj` 入库
   - [ ] 本次新增的 TODO/FIXME 均带责任人与 issue 链接
 - 进度同步：完成一个 Milestone 后更新 `docs/DEVELOPMENT_PLAN.md` 的执行清单勾选状态。
