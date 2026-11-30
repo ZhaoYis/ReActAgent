@@ -4,7 +4,7 @@
 > 本文档只描述设计，**不含实现代码**；实施步骤见
 > [SKILL_IMPLEMENTATION_PLAN.md](SKILL_IMPLEMENTATION_PLAN.md)。
 >
-> **状态**：设计待确认　**基线 commit**：`eae9814`
+> **状态**：设计已确认　**基线 commit**：`eae9814`　**确认要点**：D1 渐进式披露、D2 引入 YamlDotNet、D4 保留资源机制设计并预留开关
 
 ---
 
@@ -40,14 +40,18 @@ skill 之间没有依赖关系，可以独立分发、独立装载。
 | **注入** | 让模型"知道"有哪些技能可用——把 `name` + `description` 放进系统提示词 |
 | **使用** | 模型判断某个技能适用时，能取到该技能的完整说明正文并照此执行 |
 
-### 1.3 非目标（本次明确不做）
+### 1.3 非目标与保留项
 
-| 不做 | 原因 |
-|---|---|
-| skill 动态注册工具 | 需要运行时改写工具注册表，风险与复杂度远超本次范围 |
-| skill 安装/下载（包管理器） | 属于分发问题，与"注入与使用"正交 |
-| skill 附带资源（`scripts/`、`references/`） | 需要路径校验与沙箱规则，风险显著上升 |
-| MCP 侧的 skill 协议 | 生态尚未定型 |
+| 项 | 定位 | 原因 |
+|---|---|---|
+| skill 动态注册工具 | **不做** | 需要运行时改写工具注册表，风险与复杂度远超本次范围 |
+| skill 安装/下载（包管理器） | **不做** | 属于分发问题，与"注入与使用"正交 |
+| MCP 侧的 skill 协议 | **不做** | 生态尚未定型 |
+| skill 附带资源（`scripts/`、`references/`） | **保留设计 + 预留实现** | 扫描登记、路径校验与读取通道均已实现，由 `Skills:ExposeResources` 控制，默认关闭 |
+
+> **skill 附带资源（`scripts/`、`references/`）**：本次**保留设计并预留实现**——
+> 扫描阶段会发现并登记资源清单，读取通道与路径校验逻辑一并实现，
+> 但由 `Skills:ExposeResources` 开关控制，**默认关闭**。详见 §6.2。
 
 ---
 
@@ -56,15 +60,15 @@ skill 之间没有依赖关系，可以独立分发、独立装载。
 | # | 议题 | 决策 | 理由 |
 |---|---|---|---|
 | D1 | 注入方式 | **渐进式披露**：只注入 `name` + `description`，正文按需通过 `load_skill` 工具加载 | skill 正文通常数千 token，全量注入会让每轮成本随技能数线性膨胀 |
-| D2 | frontmatter 解析 | **手写极简解析器**，不引入 YAML 依赖 | 只需支持 `key: value`；引入 `YamlDotNet` 与"保持轻量、协议手写"的既有取向冲突 |
+| D2 | frontmatter 解析 | **引入 `YamlDotNet` 解析完整 YAML**（已确认） | 生态内的 SKILL.md 写法多样（引号、多行、注释），手写解析器会持续踩坑；YamlDotNet 为 MIT 许可、零传递依赖 |
 | D3 | 正文回喂方式 | **作为工具观测（tool observation）回喂** | 直接复用现有 ReAct 机制（工具 → 观测 → 下一轮），核心循环零改动 |
-| D4 | skill 附带资源 | 本次不做 | 需要路径校验与沙箱规则，风险与复杂度上升 |
+| D4 | skill 附带资源 | **保留设计并预留实现**（已确认）：扫描登记 + 路径校验 + 读取通道均实现，由 `Skills:ExposeResources` 控制，**默认关闭** | 避免后续再改一遍契约与工具参数；同时默认关闭保证当期无新增风险 |
 | D5 | 运行时选择技能 | 用 `Skills:AllowedSkills` 配置白名单，不加 CLI 参数 | 减少 CLI 表面积；白名单已能表达"本次只启用哪些技能" |
 | D6 | 提示词注入方式 | **装饰器**（`SkillAwarePromptBuilder` 包裹默认构建器），不改 `IPromptBuilder` 签名 | 现有实现与测试零破坏，回归风险最低 |
 | D7 | 技能能力归属层 | 契约在 `Abstractions`，实现在 `Tools`，提示词注入在 `Core`，装配在 `Cli` | 严格遵守 `Abstractions ← Core/Tools ← Cli` 的单向依赖 |
 
-> D1–D7 为推荐默认值。若要调整 D1（全量注入）或 D2（引入 YAML 库），
-> 实施计划中的 T5/T2 任务需相应调整，其余部分不变。
+> D1–D7 已经用户确认。D2 引入的 `YamlDotNet` 是本项目**第一个非 Microsoft 体系的第三方依赖**，
+> 其余"不引入第三方依赖"的约定保持不变（协议与 MCP 仍全部手写）。
 
 ---
 
@@ -111,6 +115,7 @@ skill 之间没有依赖关系，可以独立分发、独立装载。
 | `Description` | `string`（required） | 何时使用；为空表示不进入提示词清单 |
 | `Body` | `string`（required） | 正文（Markdown），已按上限截断 |
 | `SourcePath` | `string?` | 来源文件路径，仅用于诊断与日志，**不进入提示词** |
+| `Resources` | `IReadOnlyList<string>` | 附带资源的**相对路径**清单；为空表示没有资源 |
 
 ### 4.2 `ISkillProvider`（Abstractions）
 
@@ -139,6 +144,8 @@ public interface ISkillProvider
 | `AllowedSkills` | `[]` | 技能名白名单；为空表示全部启用 |
 | `MaxSkills` | `50` | 最多启用的技能数，超出截断并告警 |
 | `MaxBodyChars` | `8000` | 单个技能正文的字符上限，超出截断 |
+| `ExposeResources` | `false` | 是否开放技能附带资源（`scripts/`、`references/`）的读取；默认关闭 |
+| `MaxResourcesPerSkill` | `20` | 单个技能最多登记的资源文件数 |
 
 ### 4.4 `load_skill` 工具（Tools/Skills）
 
@@ -157,6 +164,19 @@ public interface ISkillProvider
 
 <正文>
 ```
+
+### 4.5 技能附带资源（预留，默认关闭）
+
+技能目录中除 `SKILL.md` 外的文件视为**附带资源**（如 `scripts/`、`references/`）。
+
+| 项 | 设计 |
+|---|---|
+| 登记 | 扫描阶段记录每个技能的资源清单（相对路径），存入 `AgentSkill.Resources` |
+| 开放 | `Skills:ExposeResources=true` 时，`load_skill` 可额外传入 `resource`（相对路径）读取单个资源；默认 `false` 时该参数一律报错 |
+| 安全 | 资源路径必须是相对路径；规范化后必须位于技能目录内；拒绝 `..` 穿越与符号链接逃逸；单文件大小上限沿用 `MaxBodyChars` 语义 |
+| 容量 | 每个技能最多登记 `MaxResourcesPerSkill` 个资源，超出截断并告警 |
+
+> 本次只实现"登记 + 受控读取 + 默认关闭"，不自动执行资源中的脚本。
 
 ---
 
@@ -182,9 +202,9 @@ Directories（逐个）
   └─ 应用 MaxSkills 上限（超出截断并告警）
 ```
 
-### 5.1 frontmatter 支持的子集
+### 5.1 frontmatter 解析
 
-只支持以下形态（够用且可无依赖实现）：
+使用 `YamlDotNet` 解析 frontmatter（完整 YAML 子集）：
 
 ```yaml
 ---
@@ -195,9 +215,18 @@ description: 一句话说明
 
 规则：
 - 文件以 `---` 开头（允许 UTF-8 BOM）；第二个独立的 `---` 行结束 frontmatter。
-- 每行 `key: value`，key 忽略大小写；value 可被 `"..."` 或 `'...'` 包裹（成对时去掉引号）。
-- **不支持**多行值（`>` / `|`）、嵌套结构、锚点、注释内联。
-- `description` 为空或缺失 → 该技能被跳过并告警。
+- frontmatter 整体作为一个 YAML 文档解析；解析失败 → 告警并跳过该技能。
+- 只取 `name` 与 `description` 两个键；`name` 缺失 → 用目录名兜底；`description` 缺失或为空 → 告警并跳过（模型无从判断何时使用）。
+- 未知键（如 `allowed-tools`）→ 忽略。
+- YAML 支持多行字符串（`>` / `|`）、引号包裹、注释——这正是引入 `YamlDotNet` 的原因。
+
+### 5.2 资源登记
+
+扫描技能目录时，除 `SKILL.md` 外的文件登记为附带资源：
+
+- 只登记**相对路径**，按需惰性登记（不在扫描阶段读取内容）；
+- 递归深度不超过 3 层，单技能最多登记 `MaxResourcesPerSkill` 个，超出截断并告警；
+- 符号链接一律不登记（避免把目录外的目标登记进来）。
 
 ---
 
@@ -249,6 +278,7 @@ services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(sp =>
 | 工具选择精度 | `Enabled=false` 时**不注册** `load_skill`；工具描述写明触发条件 |
 | 重复加载 | 提示词中告知"已加载过请直接执行"；由 `Agent:MaxIterations` 兜底。**不做进程级短路状态**——工具是进程单例，短路状态会跨任务串味 |
 | 名称冲突 | 技能名去重并告警；技能与工具是**独立命名空间**（`load_skill` 是唯一新增工具名） |
+| 附带资源越权 | 资源读取仅在 `ExposeResources=true` 时可用；必须是相对路径；规范化后须在技能目录内；拒绝符号链接；默认关闭 |
 
 ---
 
@@ -258,7 +288,7 @@ services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(sp =>
 |---|---|
 | `Skills.Enabled=false`（默认）时行为不变 | 提示词逐字节相同的单测；工具集合不含 `load_skill` |
 | 不改任何已有公共接口 | `IPromptBuilder` / `ITool` / `IToolRegistry` / `AgentOptions` 均不动 |
-| 不新增第三方依赖 | frontmatter 手写解析 |
+| 依赖影响最小 | 仅新增 `YamlDotNet`（MIT、零传递依赖）到 Tools 项目；协议与 MCP 仍全部手写 |
 | 不违反分层 | 新增依赖方向只有 `Core → Abstractions`、`Tools → Abstractions` |
 | 覆盖率门禁不劣化 | 新增代码必须有对应单测，门禁阈值不变 |
 
@@ -273,7 +303,9 @@ services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(sp =>
     "Directories": ["./.skills", "~/.agents/skills"],
     "AllowedSkills": [],
     "MaxSkills": 50,
-    "MaxBodyChars": 8000
+    "MaxBodyChars": 8000,
+    "ExposeResources": false,
+    "MaxResourcesPerSkill": 20
   }
 }
 ```
@@ -289,7 +321,7 @@ services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(sp =>
 | `src/ReActAgent.Abstractions/Models/AgentSkill.cs` | 技能领域模型 |
 | `src/ReActAgent.Abstractions/ISkillProvider.cs` | 技能提供方端口 |
 | `src/ReActAgent.Tools/Skills/SkillOptions.cs` | 技能配置 |
-| `src/ReActAgent.Tools/Skills/SkillFrontmatterParser.cs`（internal） | frontmatter 解析 |
+| `src/ReActAgent.Tools/Skills/SkillFrontmatterParser.cs`（internal） | frontmatter 解析（YamlDotNet） |
 | `src/ReActAgent.Tools/Skills/FileSystemSkillProvider.cs` | 目录扫描与技能产出 |
 | `src/ReActAgent.Tools/Skills/LoadSkillTool.cs` | `load_skill` 工具 |
 | `src/ReActAgent.Tools/Skills/SkillToolRegistry.cs` | 技能工具注册表 |
@@ -310,8 +342,14 @@ services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(sp =>
 ### 10.3 明确不改动
 
 `IPromptBuilder`、`ITool`、`IToolRegistry`、`AgentOptions`、`ReActAgent`、`ToolExecutor`、
-`OpenAiProtocolMapper`（skill 正文走普通消息通道，协议层无感）、
-`Directory.Packages.props`（不引入依赖）。
+`OpenAiProtocolMapper`（skill 正文走普通消息通道，协议层无感）。
+
+### 10.4 依赖变更
+
+| 文件 | 改动 |
+|---|---|
+| `Directory.Packages.props` | 新增 `YamlDotNet` 版本声明（18.1.0，MIT，零传递依赖） |
+| `src/ReActAgent.Tools/ReActAgent.Tools.csproj` | 引用 `YamlDotNet` 包 |
 
 ---
 

@@ -1,7 +1,12 @@
 # Skill 注入与使用 —— 实施任务计划
 
 > 依据 [SKILL_DESIGN.md](SKILL_DESIGN.md) 拆解的可执行任务清单。
-> **状态**：待执行　**基线 commit**：`eae9814`
+> **状态**：已确认，待执行　**基线 commit**：`eae9814`
+>
+> 已确认的设计决策：
+> - **D1 渐进式披露**：只注入 `name` + `description`，正文按需通过 `load_skill` 加载；
+> - **D2 引入 YAML 依赖**：使用 `YamlDotNet` 解析 frontmatter（MIT、零传递依赖）；
+> - **D4 保留资源机制**：扫描登记 + 受控读取均实现，由 `Skills:ExposeResources` 控制，**默认关闭**。
 >
 > 约定沿用 AGENTS.md：
 > - 一次提交只做一件事；接口签名变更与实现变更分开提交（本设计无公共接口变更，风险低）；
@@ -47,16 +52,17 @@
 
 ### T2 frontmatter 解析器（Tools）
 
-> 目标：把 `SKILL.md` 的 YAML frontmatter 子集解析出来，不引入 YAML 依赖。
+> 目标：把 `SKILL.md` 的 YAML frontmatter 解析出来（使用 YamlDotNet）。
 
 | ID | 任务 | 产出 | 依赖 |
 |---|---|---|---|
-| T2.1 | 实现 `SkillFrontmatterParser`（internal static）：定位 `---` 包围的 frontmatter，解析 `key: value`，剥离成对引号，返回 `name`/`description` 与正文；不支持多行值、嵌套、锚点 | `src/ReActAgent.Tools/Skills/SkillFrontmatterParser.cs` | T1 |
-| T2.2 | 单测：正常解析、带引号的值、缺 frontmatter、空 frontmatter、多行值被拒、未知键被忽略、BOM 处理、CRLF 换行 | `tests/ReActAgent.Tests/Tools/SkillFrontmatterParserTests.cs` | T2.1 |
+| T2.1 | 引入 `YamlDotNet` 依赖：`Directory.Packages.props` 增加版本声明，Tools 项目引用；确认零传递依赖与 MIT 许可 | `Directory.Packages.props`、`src/ReActAgent.Tools/ReActAgent.Tools.csproj` | — |
+| T2.2 | 实现 `SkillFrontmatterParser`（internal static）：定位 `---` 包围的 frontmatter，用 YamlDotNet 解析为字典，取 `name`/`description`，返回正文；解析失败返回"无效"结果而**不抛异常** | `src/ReActAgent.Tools/Skills/SkillFrontmatterParser.cs` | T2.1 |
+| T2.3 | 单测：正常解析、带引号的值、多行值（`>`/`\|`）、缺 frontmatter、空 frontmatter、非法 YAML、未知键被忽略、BOM 处理、CRLF 换行 | `tests/ReActAgent.Tests/Tools/SkillFrontmatterParserTests.cs` | T2.2 |
 
 **验证**：解析失败一律返回"无效"结果而**不抛异常**（由调用方决定跳过）。
 
-**提交**：`feat(tools): 实现技能 frontmatter 解析器`
+**提交**：`feat(tools): 引入YamlDotNet并实现技能frontmatter解析器`
 
 ---
 
@@ -66,9 +72,9 @@
 
 | ID | 任务 | 产出 | 依赖 |
 |---|---|---|---|
-| T3.1 | 实现 `FileSystemSkillProvider`：展开 `~`、规范化路径、校验目录存在、枚举直接子目录、读取 `SKILL.md`（大小上限 1 MB）、调用解析器、按名称去重、应用 `AllowedSkills` 白名单与 `MaxSkills` 上限；所有异常路径一律**告警并跳过**，不影响其它技能 | `src/ReActAgent.Tools/Skills/FileSystemSkillProvider.cs` | T2 |
+| T3.1 | 实现 `FileSystemSkillProvider`：展开 `~`、规范化路径、校验目录存在、枚举直接子目录、读取 `SKILL.md`（大小上限 1 MB）、调用解析器、**登记附带资源相对路径**（递归 ≤ 3 层、上限 `MaxResourcesPerSkill`、不登记符号链接）、按名称去重、应用 `AllowedSkills` 白名单与 `MaxSkills` 上限；所有异常路径一律**告警并跳过**，不影响其它技能 | `src/ReActAgent.Tools/Skills/FileSystemSkillProvider.cs` | T2 |
 | T3.2 | 单测：正常发现、缺 `SKILL.md`、非法 frontmatter、缺 `description`、重名去重、白名单过滤、超 `MaxSkills` 截断、目录不存在、文件超限 | `tests/ReActAgent.Tests/Tools/FileSystemSkillProviderTests.cs` | T3.1 |
-| T3.3 | 单测：符号链接逃逸被拒绝（`SKILL.md` 指向目录外的软链） | 同上 | T3.1 |
+| T3.3 | 单测：符号链接逃逸被拒绝（`SKILL.md` 指向目录外的软链）；资源登记只保留相对路径且不含符号链接 | 同上 | T3.1 |
 
 **验证**：所有异常路径都有"跳过并继续"的断言；`Find` 大小写不敏感。
 
@@ -82,9 +88,10 @@
 
 | ID | 任务 | 产出 | 依赖 |
 |---|---|---|---|
-| T4.1 | 实现 `LoadSkillTool`：参数仅 `name`（**不接受路径**）；命中则返回"标题 + 说明 + 正文"；未命中抛 `ToolExecutionException`（由执行器转错误观测）；正文按 `MaxBodyChars` 截断并标注原始长度 | `src/ReActAgent.Tools/Skills/LoadSkillTool.cs` | T1 |
-| T4.2 | 实现 `SkillToolRegistry`：实现 `IToolRegistry`，仅承载 `load_skill` 一个工具；技能未启用时为空注册表 | `src/ReActAgent.Tools/Skills/SkillToolRegistry.cs` | T4.1 |
-| T4.3 | 单测：命中返回正文、未命中抛异常且消息含可用清单、超长截断、参数非法、空注册表不产出定义 | `tests/ReActAgent.Tests/Tools/LoadSkillToolTests.cs` | T4.1 |
+| T4.1 | 实现 `LoadSkillTool`：参数 `name`（**不接受路径**）与可选 `resource`（附带资源相对路径）；命中则返回"标题 + 说明 + 正文"；未命中抛 `ToolExecutionException`（由执行器转错误观测）；正文按 `MaxBodyChars` 截断并标注原始长度 | `src/ReActAgent.Tools/Skills/LoadSkillTool.cs` | T1 |
+| T4.2 | 实现资源读取通道：`ExposeResources=false` 时带 `resource` 的调用一律报错；开启时校验相对路径、规范化后必须位于技能目录内、拒绝符号链接与 `..` 穿越 | 同上 | T4.1 |
+| T4.3 | 实现 `SkillToolRegistry`：实现 `IToolRegistry`，仅承载 `load_skill` 一个工具；技能未启用时为空注册表 | `src/ReActAgent.Tools/Skills/SkillToolRegistry.cs` | T4.1 |
+| T4.4 | 单测：命中返回正文、未命中抛异常且消息含可用清单、超长截断、参数非法、**资源开关关闭时拒绝读取资源**、资源开启时越权路径被拒、空注册表不产出定义 | `tests/ReActAgent.Tests/Tools/LoadSkillToolTests.cs` | T4.1–T4.3 |
 
 **验证**：`ToolExecutor` 对未知技能的调用 → 错误观测而非异常中断（复用现有执行器语义）。
 
@@ -177,14 +184,16 @@ T1.1 ─┬─► T1.2 ─┐
 |---|---|---|---|
 | T1.1 | `AgentSkill` 模型 | 契约 | ☐ |
 | T1.2 | `ISkillProvider` 端口 | 契约 | ☐ |
-| T2.1 | frontmatter 解析器实现 | 解析 | ☐ |
-| T2.2 | frontmatter 解析器单测 | 解析 | ☐ |
-| T3.1 | 文件系统技能提供方实现 | 发现 | ☐ |
+| T2.1 | 引入 `YamlDotNet` 依赖 | 依赖 | ☐ |
+| T2.2 | frontmatter 解析器实现 | 解析 | ☐ |
+| T2.3 | frontmatter 解析器单测 | 解析 | ☐ |
+| T3.1 | 文件系统技能提供方实现（含资源登记） | 发现 | ☐ |
 | T3.2 | 技能发现单测（正常与异常路径） | 发现 | ☐ |
-| T3.3 | 符号链接逃逸单测 | 发现 | ☐ |
+| T3.3 | 符号链接与资源登记单测 | 发现 | ☐ |
 | T4.1 | `load_skill` 工具实现 | 工具 | ☐ |
-| T4.2 | `SkillToolRegistry` 实现 | 工具 | ☐ |
-| T4.3 | 工具单测 | 工具 | ☐ |
+| T4.2 | 资源读取通道与路径校验 | 工具 | ☐ |
+| T4.3 | `SkillToolRegistry` 实现 | 工具 | ☐ |
+| T4.4 | 工具单测（含资源开关与越权） | 工具 | ☐ |
 | T5.1 | `SkillAwarePromptBuilder` 实现 | 注入 | ☐ |
 | T5.2 | 装饰器单测（含回归守护） | 注入 | ☐ |
 | T6.1 | `AddSkills()` DI 扩展 | 装配 | ☐ |
@@ -204,9 +213,9 @@ T1.1 ─┬─► T1.2 ─┐
 | # | 提交信息 | 覆盖任务 | 阶段 |
 |---|---|---|---|
 | 1 | `feat(abstractions): 新增技能模型与技能提供方端口` | T1.1, T1.2 | 契约 |
-| 2 | `feat(tools): 实现技能 frontmatter 解析器` | T2.1, T2.2 | 解析 |
+| 2 | `feat(tools): 引入YamlDotNet并实现技能frontmatter解析器` | T2.1–T2.3 | 解析 |
 | 3 | `feat(tools): 实现文件系统技能提供方` | T3.1–T3.3 | 发现 |
-| 4 | `feat(tools): 新增 load_skill 工具与技能工具注册表` | T4.1–T4.3 | 工具 |
+| 4 | `feat(tools): 新增 load_skill 工具与技能工具注册表` | T4.1–T4.4 | 工具 |
 | 5 | `feat(core): 新增技能感知的提示词装饰器` | T5.1, T5.2 | 注入 |
 | 6 | `feat(cli): 接入技能配置与加载` | T6.1–T6.4 | 装配 |
 | 7 | `test(cli): 补充示例技能与端到端验证记录` | T7.1, T7.2 | 验证 |
@@ -253,10 +262,12 @@ T1.1 ─┬─► T1.2 ─┐
 
 ---
 
-## 8. 开始前的确认点
+## 8. 确认记录
 
-1. 设计决策 D1–D7 是否照推荐方案执行（尤其 **D1 渐进式披露** 与 **D2 不引入 YAML 依赖**）；
-2. 技能目录的默认约定：`Skills:Directories` 默认为空（不预置任何目录），由使用者显式配置；
-3. 是否需要在本次一并支持"skill 附带资源文件"（D4 定为不做）。
+| # | 议题 | 确认结果 |
+|---|---|---|
+| 1 | 注入方式 | **渐进式披露**（D1 照推荐方案） |
+| 2 | frontmatter 解析 | **可以引入 YAML 依赖包** → 引入 `YamlDotNet` 18.1.0（MIT、零传递依赖） |
+| 3 | skill 附带资源 | **保留设计方案和预留逻辑** → 扫描登记 + 受控读取均实现，由 `Skills:ExposeResources` 控制，默认关闭 |
 
-确认后按 T1 → T8 顺序执行，每个任务完成即提交。
+方案已确认，按 T1 → T8 顺序执行，每个任务完成即提交。
