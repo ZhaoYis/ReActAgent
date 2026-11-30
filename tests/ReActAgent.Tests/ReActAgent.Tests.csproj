@@ -10,6 +10,12 @@
     <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
     <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj" />
     <ProjectReference Include="..\..\src\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
+
+    <!--
+      引用演示宿主是为了覆盖其内部的纯逻辑（如控制台渲染器的状态重置）；
+      这些逻辑不产生控制台输出，可在单元测试中直接验证。
+    -->
+    <ProjectReference Include="..\..\src\ReActAgent.Cli\ReActAgent.Cli.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +28,15 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      引用演示宿主时，其配置文件会随引用流入本项目的输出目录。
+      开发环境配置可能含真实密钥，测试不应读取它们，因此在此排除。
+    -->
+    <None Remove="../../src/ReActAgent.Cli/appsettings.json" />
+    <None Remove="../../src/ReActAgent.Cli/appsettings.Development.json" />
   </ItemGroup>
 
 </Project>

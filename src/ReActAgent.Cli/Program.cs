@@ -78,8 +78,8 @@ internal static class Program
         try
         {
             return cli.Input is null
-                ? await RunInteractiveAsync(agent, toolRegistry, cli.SessionId, cts.Token).ConfigureAwait(false)
-                : await RunSingleTurnAsync(agent, cli, cts.Token).ConfigureAwait(false);
+                ? await RunInteractiveAsync(agent, toolRegistry, renderer, cli.SessionId, cts.Token).ConfigureAwait(false)
+                : await RunSingleTurnAsync(agent, cli, renderer, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -325,11 +325,20 @@ internal static class Program
     /// <summary>
     /// 执行单次问答。
     /// </summary>
+    /// <param name="agent">智能体。</param>
+    /// <param name="cli">命令行参数。</param>
+    /// <param name="renderer">控制台轨迹渲染器。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>进程退出码。</returns>
     private static async Task<int> RunSingleTurnAsync(
         IAgent agent,
         CommandLineOptions cli,
+        ConsoleRenderer renderer,
         CancellationToken ct)
     {
+        // 渲染器是进程内单例，必须先清掉上一次任务的残留状态。
+        renderer.Reset();
+
         var result = string.IsNullOrWhiteSpace(cli.SessionId)
             ? await agent.RunAsync(cli.Input!, ct).ConfigureAwait(false)
             : await agent.ResumeAsync(cli.SessionId, cli.Input!, ct).ConfigureAwait(false);
@@ -346,9 +355,16 @@ internal static class Program
     /// <summary>
     /// 执行交互式问答。
     /// </summary>
+    /// <param name="agent">智能体。</param>
+    /// <param name="toolRegistry">可用工具注册表。</param>
+    /// <param name="renderer">控制台轨迹渲染器。</param>
+    /// <param name="initialSessionId">初始会话标识。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>进程退出码。</returns>
     private static async Task<int> RunInteractiveAsync(
         IAgent agent,
         IToolRegistry toolRegistry,
+        ConsoleRenderer renderer,
         string? initialSessionId,
         CancellationToken ct)
     {
@@ -403,6 +419,9 @@ internal static class Program
                 Console.WriteLine(sessionId is null ? "已切换到无历史的新会话。" : $"当前会话：{sessionId}");
                 continue;
             }
+
+            // 每一轮都是一次新任务：先清掉上一轮可能残留的渲染状态。
+            renderer.Reset();
 
             var result = sessionId is null
                 ? await agent.RunAsync(line, ct).ConfigureAwait(false)

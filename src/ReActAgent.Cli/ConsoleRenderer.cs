@@ -74,6 +74,31 @@ public sealed class ConsoleRenderer : ITraceSink
     }
 
     /// <summary>
+    /// 清空上一次任务残留的渲染状态。
+    /// </summary>
+    /// <remarks>
+    /// <para>渲染器在宿主进程内是单例，会被多次任务复用。
+    /// 若上一次任务以异常结束（超时、迭代超限），它的流式内容仍留在缓冲区里，
+    /// 会导致下一次任务拿旧内容与新答案做比较，判定失真；缓冲区也会持续增长。</para>
+    /// <para>因此每次任务开始前必须调用本方法重置状态。</para>
+    /// </remarks>
+    public void Reset()
+    {
+        _streamed.Clear();
+        _hasStreamedContent = false;
+    }
+
+    /// <summary>
+    /// 获取当前缓冲的流式内容，供单元测试观察状态。
+    /// </summary>
+    internal string StreamedContent => _streamed.ToString();
+
+    /// <summary>
+    /// 获取当前是否已输出过流式内容，供单元测试观察状态。
+    /// </summary>
+    internal bool HasStreamedContent => _hasStreamedContent;
+
+    /// <summary>
     /// 输出最终答案。
     /// </summary>
     /// <param name="answer">最终答案文本。</param>
