@@ -64,6 +64,10 @@ public sealed class McpClient : IAsyncDisposable
 
         await _transport.ConnectAsync(ct).ConfigureAwait(false);
 
+        // 读取循环必须先于请求启动：响应只由读取循环派发，
+        // 若先等待响应再启动循环，初始化请求将永远等不到应答而挂起。
+        _readerTask = Task.Run(() => ReadLoopAsync(_readerCts.Token), CancellationToken.None);
+
         var result = await SendAsync(
             "initialize",
             new
@@ -73,9 +77,6 @@ public sealed class McpClient : IAsyncDisposable
                 clientInfo = new { name = "ReActAgent-Demo", version = "0.1.0" },
             },
             ct).ConfigureAwait(false);
-
-        // 必须先启动读取循环：否则请求发出后没人把响应派发回来。
-        _readerTask = Task.Run(() => ReadLoopAsync(_readerCts.Token), CancellationToken.None);
 
         // 握手完成后必须发送 initialized 通知，否则服务端不会开放工具列表。
         await NotifyAsync("notifications/initialized", null, ct).ConfigureAwait(false);
