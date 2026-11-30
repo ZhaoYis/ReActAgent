@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    演示宿主：唯一允许直接写控制台的项目。
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ReActAgent.Cli</RootNamespace>
+    <AssemblyName>ReActAgent.Cli</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
+    <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
+    <ProjectReference Include="..\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
+    <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
+    <ProjectReference Include="..\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

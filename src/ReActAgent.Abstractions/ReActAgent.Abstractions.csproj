@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    契约层：领域模型 + 端口接口 + 异常体系。
+    严禁引用任何第三方包（AGENTS.md 第 3 章）。
+  -->
+
+</Project>

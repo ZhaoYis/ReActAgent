@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    集成测试：依赖 OPENAI_API_KEY / OPENAI_BASE_URL / OPENAI_MODEL。
+    缺少环境变量时必须跳过而非失败（AGENTS.md 第 9 章）。
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

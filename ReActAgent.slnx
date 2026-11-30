@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReActAgent.Abstractions/ReActAgent.Abstractions.csproj" />
+    <Project Path="src/ReActAgent.Cli/ReActAgent.Cli.csproj" />
+    <Project Path="src/ReActAgent.Core/ReActAgent.Core.csproj" />
+    <Project Path="src/ReActAgent.Mcp/ReActAgent.Mcp.csproj" />
+    <Project Path="src/ReActAgent.OpenAI/ReActAgent.OpenAI.csproj" />
+    <Project Path="src/ReActAgent.Tools/ReActAgent.Tools.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReActAgent.Tests.Integration/ReActAgent.Tests.Integration.csproj" />
+    <Project Path="tests/ReActAgent.Tests/ReActAgent.Tests.csproj" />
+  </Folder>
+</Solution>

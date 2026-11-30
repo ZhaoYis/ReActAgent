@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ReAct 引擎。只依赖 Abstractions 与少量微软扩展包（Options / DI 抽象 / 日志抽象）。
+    严禁引用 OpenAI / Tools / Mcp / Cli（AGENTS.md 第 3 章）。
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+
+</Project>
