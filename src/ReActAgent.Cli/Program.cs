@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Cli;
 using ReActAgent.Core;
 using ReActAgent.Core.Extensions;
@@ -85,8 +86,24 @@ internal static class Program
                 ? await RunInteractiveAsync(agent, toolRegistry, cli.SessionId, cts.Token).ConfigureAwait(false)
                 : await RunSingleTurnAsync(agent, cli, cts.Token).ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // 用户主动中断（Ctrl+C）：与任务超时区分开，给出可区分的提示。
+            Console.WriteLine();
+            Console.WriteLine("已取消。");
+            return 130;
+        }
+        catch (AgentTimeoutException ex)
+        {
+            // 任务超出时间预算：属于可预期的终止，不是用户中断。
+            logger.LogWarning("任务超时：{Message}", ex.Message);
+            Console.WriteLine();
+            Console.WriteLine($"任务超时（{ex.Timeout}），已中止执行。");
+            return 124;
+        }
         catch (OperationCanceledException)
         {
+            // 非用户触发的取消（例如上游连接被重置）同样按取消处理，但退出码不同。
             Console.WriteLine();
             Console.WriteLine("已取消。");
             return 130;
