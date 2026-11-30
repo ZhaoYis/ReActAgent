@@ -1,0 +1,222 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Diagnostics;
+using System.Text;
+using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Tools.Options;
+
+namespace ReActAgent.Tools.BuiltIn;
+
+/// <summary>
+/// Shell 命令工具的参数。
+/// </summary>
+public sealed record ShellCommandParameters
+{
+    /// <summary>
+    /// 获取要执行的命令。
+    /// </summary>
+    [Required]
+    [Description("要执行的命令及其参数，例如 ls -la；不支持管道与重定向")]
+    public string Command { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// 执行本机命令的工具。
+/// </summary>
+/// <remarks>
+/// <para><b>副作用：</b>有。会启动子进程执行命令，可能修改系统状态。
+/// 该工具默认关闭，必须通过 <see cref="ToolOptions.EnableShellTool"/> 显式开启。</para>
+/// <para><b>权限与路径约束：</b>命令名不得命中黑名单；
+/// 命令被拆分后直接执行，不经过 shell，因此不支持管道、重定向与通配符展开。</para>
+/// <para><b>失败条件：</b>工具未启用、命令命中黑名单、命令不存在或执行超时时抛出
+/// <see cref="ToolExecutionException"/>。</para>
+/// </remarks>
+[Tool(Description = "执行一条本机命令并返回输出。该工具默认关闭。")]
+public sealed class ShellTool : ToolBase<ShellCommandParameters>
+{
+    private readonly ToolOptions _options;
+
+    /// <summary>
+    /// 使用给定的工具配置初始化工具。
+    /// </summary>
+    /// <param name="options">工具配置，提供开关、黑名单与超时设置。</param>
+    public ShellTool(ToolOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        _options = options;
+    }
+
+    /// <summary>
+    /// 获取工具名称。
+    /// </summary>
+    public override string Name => "run_shell";
+
+    /// <summary>
+    /// 获取工具用途说明。
+    /// </summary>
+    public override string Description =>
+        "执行一条本机命令并返回其标准输出与错误输出。该工具默认关闭，且不支持管道与重定向。";
+
+    /// <summary>
+    /// 执行命令。
+    /// </summary>
+    /// <param name="parameters">工具参数，包含命令文本。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>命令输出文本。</returns>
+    /// <exception cref="ToolExecutionException">工具未启用、命令被拒绝、超时或执行失败时抛出。</exception>
+    protected override async Task<string> ExecuteAsync(ShellCommandParameters parameters, CancellationToken ct)
+    {
+        if (!_options.EnableShellTool)
+        {
+            throw new ToolExecutionException("Shell 工具当前处于关闭状态，无法执行命令。");
+        }
+
+        var arguments = Tokenize(parameters.Command);
+        if (arguments.Count == 0)
+        {
+            throw new ToolExecutionException("命令为空。");
+        }
+
+        var executable = Path.GetFileName(arguments[0]);
+        if (_options.ShellCommandBlacklist.Contains(executable, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ToolExecutionException($"命令 '{executable}' 命中黑名单，已被拒绝执行。");
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = arguments[0],
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        foreach (var argument in arguments.Skip(1))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = new Process { StartInfo = startInfo };
+
+        try
+        {
+            process.Start();
+        }
+        catch (Exception ex)
+        {
+            throw new ToolExecutionException($"无法启动命令 '{arguments[0]}'：{ex.Message}", ex) { ToolName = Name };
+        }
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
+        var stderrTask = process.StandardError.ReadToEndAsync(ct);
+
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutSource.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.ShellTimeoutSeconds)));
+
+        try
+        {
+            await process.WaitForExitAsync(timeoutSource.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            TryKill(process);
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            TryKill(process);
+            throw new ToolExecutionException(
+                $"命令执行超时（{_options.ShellTimeoutSeconds} 秒）：{parameters.Command}", null)
+            { ToolName = Name };
+        }
+
+        var stdout = await stdoutTask.ConfigureAwait(false);
+        var stderr = await stderrTask.ConfigureAwait(false);
+
+        var output = new StringBuilder();
+        output.Append($"退出码：{process.ExitCode}").Append(Environment.NewLine);
+
+        if (!string.IsNullOrWhiteSpace(stdout))
+        {
+            output.Append("标准输出：").Append(Environment.NewLine).Append(stdout).Append(Environment.NewLine);
+        }
+
+        if (!string.IsNullOrWhiteSpace(stderr))
+        {
+            output.Append("错误输出：").Append(Environment.NewLine).Append(stderr);
+        }
+
+        return output.ToString();
+    }
+
+    /// <summary>
+    /// 尝试终止仍在运行的进程。
+    /// </summary>
+    /// <param name="process">目标进程。</param>
+    private static void TryKill(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // 进程已退出，无需处理。
+        }
+        catch (NotSupportedException)
+        {
+            // 平台不支持终止进程树，忽略即可。
+        }
+    }
+
+    /// <summary>
+    /// 把命令行文本拆分为可执行文件与参数。
+    /// </summary>
+    /// <param name="command">命令行文本。</param>
+    /// <returns>拆分后的参数序列。</returns>
+    /// <remarks>
+    /// 拆分后直接以参数数组启动进程，不经过 shell 解析，
+    /// 因此管道、重定向与命令连接都无法生效——这是刻意的安全限制。
+    /// 双引号内的内容会被视为单个参数。
+    /// </remarks>
+    private static IReadOnlyList<string> Tokenize(string command)
+    {
+        var result = new List<string>();
+        var current = new StringBuilder();
+        var inQuotes = false;
+
+        foreach (var character in command)
+        {
+            if (character == '"')
+            {
+                inQuotes = !inQuotes;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(character) && !inQuotes)
+            {
+                if (current.Length > 0)
+                {
+                    result.Add(current.ToString());
+                    current.Clear();
+                }
+
+                continue;
+            }
+
+            current.Append(character);
+        }
+
+        if (current.Length > 0)
+        {
+            result.Add(current.ToString());
+        }
+
+        return result;
+    }
+}
