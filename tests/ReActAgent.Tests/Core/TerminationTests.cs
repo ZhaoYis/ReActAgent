@@ -78,4 +78,15 @@ public sealed class TerminationTests
 
         strategy.ShouldTerminate(new TerminationContext { Iteration = 1 }).ShouldTerminate.Should().BeFalse();
     }
+
+    [Fact]
+    public void TerminationReason_不含TimeBudget成员且枚举值连续()
+    {
+        // 任务超时已改由 AgentOptions.TaskTimeout + AgentTimeoutException 表达，
+        // 因此终止原因枚举中不应再保留 TimeBudget 这种永不产生的死值。
+        Enum.GetNames<TerminationReason>().Should().NotContain("TimeBudget");
+
+        var values = Enum.GetValues<TerminationReason>().Select(v => (int)v).ToArray();
+        values.Should().BeEquivalentTo(Enumerable.Range(0, values.Length));
+    }
 }

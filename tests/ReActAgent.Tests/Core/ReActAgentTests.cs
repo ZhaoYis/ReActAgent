@@ -1,3 +1,4 @@
+using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Core;
 using ReActAgent.Core.Reasoning;
 
@@ -201,5 +202,39 @@ public sealed class ReActAgentTests
         var observation = model.Requests[1].Messages.Single(m => m.Role == ChatRole.Tool);
         observation.Content.Length.Should().BeLessThan(200);
         observation.Content.Should().Contain("已截断");
+    }
+
+    [Fact]
+    public async Task RunAsync_任务预算耗尽_抛出AgentTimeoutException()
+    {
+        var model = new BlockingChatModel();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false, TaskTimeout = TimeSpan.FromMilliseconds(50) });
+
+        var act = async () => await agent.RunAsync("触发超时");
+
+        var exception = await act.Should().ThrowAsync<AgentTimeoutException>();
+        exception.Which.Timeout.Should().Be(TimeSpan.FromMilliseconds(50));
+    }
+
+    [Fact]
+    public async Task RunAsync_用户主动取消_抛出OperationCanceledException而非超时异常()
+    {
+        var model = new BlockingChatModel();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false, TaskTimeout = TimeSpan.FromMinutes(10) });
+
+        using var cts = new CancellationTokenSource();
+        var act = async () => await agent.RunAsync("触发取消", cts.Token);
+
+        cts.CancelAfter(TimeSpan.FromMilliseconds(50));
+
+        // AgentTimeoutException 不继承 OperationCanceledException，
+        // 因此该断言成立即说明用户取消没有被误判成任务超时。
+        await act.Should().ThrowAsync<OperationCanceledException>();
     }
 }

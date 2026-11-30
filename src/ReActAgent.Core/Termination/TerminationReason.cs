@@ -17,9 +17,6 @@ public enum TerminationReason
     /// <summary>连续工具错误次数超过阈值。</summary>
     ConsecutiveErrors = 3,
 
-    /// <summary>超出任务时间预算。</summary>
-    TimeBudget = 4,
-
     /// <summary>收到外部取消信号。</summary>
-    ExternalSignal = 5,
+    ExternalSignal = 4,
 }

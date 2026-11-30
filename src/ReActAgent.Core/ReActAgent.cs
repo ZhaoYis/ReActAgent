@@ -25,7 +25,9 @@ namespace ReActAgent.Core;
 /// 因此建议每个并发任务使用独立的会话标识。</para>
 /// <para><b>失败语义：</b>工具失败会被降级为错误观测回喂模型，不中断流程；
 /// 模型调用失败在重试耗尽后上抛；迭代超限抛出
-/// <see cref="MaxIterationsExceededException"/>。</para>
+/// <see cref="MaxIterationsExceededException"/>；
+/// 任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算抛出
+/// <see cref="AgentTimeoutException"/>。</para>
 /// </remarks>
 public sealed class ReActAgent : IAgent
 {
@@ -94,6 +96,7 @@ public sealed class ReActAgent : IAgent
     /// <returns>包含最终答案与完整轨迹的执行结果。</returns>
     /// <exception cref="MaxIterationsExceededException">达到迭代上限仍未产出最终答案时抛出。</exception>
     /// <exception cref="ModelInvocationException">模型调用失败且重试耗尽时抛出。</exception>
+    /// <exception cref="AgentTimeoutException">任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算时抛出。</exception>
     public Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default) =>
         RunInternalAsync(sessionId: null, userInput, ct);
 
@@ -106,6 +109,7 @@ public sealed class ReActAgent : IAgent
     /// <returns>包含最终答案与完整轨迹的执行结果。</returns>
     /// <exception cref="MaxIterationsExceededException">达到迭代上限仍未产出最终答案时抛出。</exception>
     /// <exception cref="ModelInvocationException">模型调用失败且重试耗尽时抛出。</exception>
+    /// <exception cref="AgentTimeoutException">任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算时抛出。</exception>
     public Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
         RunInternalAsync(sessionId, userInput, ct);
 
@@ -116,6 +120,20 @@ public sealed class ReActAgent : IAgent
         using var budget = CreateTimeBudget(ct);
         var token = budget?.Token ?? ct;
 
+        try
+        {
+            return await ExecuteLoopAsync(sessionId, userInput, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (budget is not null && !ct.IsCancellationRequested)
+        {
+            // 预算到期而用户没有主动取消：语义上是"任务超时"，必须与用户中断区分开，
+            // 否则宿主只能统一提示"已取消"，用户无法判断原因。
+            throw new AgentTimeoutException(_options.TaskTimeout);
+        }
+    }
+
+    private async Task<AgentResult> ExecuteLoopAsync(string? sessionId, string userInput, CancellationToken token)
+    {
         var messages = await BuildInitialMessagesAsync(sessionId, userInput, token).ConfigureAwait(false);
 
         var steps = new List<AgentStep>();
