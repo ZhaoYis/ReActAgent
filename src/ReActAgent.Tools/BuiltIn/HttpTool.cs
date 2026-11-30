@@ -66,16 +66,30 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>
         new(StringComparer.OrdinalIgnoreCase) { "GET", "HEAD" };
 
     private readonly ToolOptions _options;
+    private readonly HttpClient _client;
 
     /// <summary>
     /// 使用给定的工具配置初始化工具。
     /// </summary>
-    /// <param name="options">工具配置，提供域名白名单与超时设置。</param>
+    /// <param name="options">工具配置，提供域名白名单、方法白名单与超时设置。</param>
     public HttpTool(ToolOptions options)
+        : this(options, SharedClient)
+    {
+    }
+
+    /// <summary>
+    /// 使用给定的工具配置与 HTTP 客户端初始化工具。
+    /// </summary>
+    /// <param name="options">工具配置，提供域名白名单、方法白名单与超时设置。</param>
+    /// <param name="client">发起请求的 HTTP 客户端；由调用方负责其生命周期。</param>
+    /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
+    public HttpTool(ToolOptions options, HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(client);
 
         _options = options;
+        _client = client;
     }
 
     /// <summary>
@@ -88,7 +102,7 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>
     /// </summary>
     public override string Description =>
         "向白名单内的网址发起 HTTP 请求并返回响应内容。目标域名必须在允许列表内，"
-        + "默认只允许 GET 与 HEAD 请求。";
+        + $"当前允许的请求方法：{string.Join("、", _options.AllowedMethods)}。";
 
     /// <summary>
     /// 发起 HTTP 请求。
@@ -117,10 +131,11 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>
 
         var method = string.IsNullOrWhiteSpace(parameters.Method) ? "GET" : parameters.Method.Trim().ToUpperInvariant();
 
-        if (!ReadOnlyMethods.Contains(method))
+        if (!IsMethodAllowed(method))
         {
             throw new ToolExecutionException(
-                $"当前只允许 GET 与 HEAD 请求，收到 '{method}'。写入类请求需要显式放开该限制。");
+                $"请求方法 '{method}' 不在允许列表内。允许的方法：{string.Join("、", _options.AllowedMethods)}。"
+                + "写入类请求需要显式放开该限制。");
         }
 
         using var request = new HttpRequestMessage(new HttpMethod(method), uri);
@@ -130,12 +145,18 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>
             request.Headers.TryAddWithoutValidation(name, value);
         }
 
+        // 请求体只对真正带语义的方法有意义；GET/HEAD 携带体会被多数服务端忽略甚至报错。
+        if (!string.IsNullOrEmpty(parameters.Body) && !ReadOnlyMethods.Contains(method))
+        {
+            request.Content = new StringContent(parameters.Body, Encoding.UTF8, "text/plain");
+        }
+
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutSource.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.HttpTimeoutSeconds)));
 
         try
         {
-            using var response = await SharedClient
+            using var response = await _client
                 .SendAsync(request, HttpCompletionOption.ResponseContentRead, timeoutSource.Token)
                 .ConfigureAwait(false);
 
@@ -194,6 +215,32 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>
                 }
             }
             else if (string.Equals(host, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 判断请求方法是否在白名单内。
+    /// </summary>
+    /// <param name="method">请求方法（已转成大写）。</param>
+    /// <returns>允许使用返回 <see langword="true"/>。</returns>
+    /// <remarks>
+    /// 白名单默认为只读方法；写入类方法必须由使用者显式放开。
+    /// </remarks>
+    private bool IsMethodAllowed(string method)
+    {
+        foreach (var allowed in _options.AllowedMethods)
+        {
+            if (string.IsNullOrWhiteSpace(allowed))
+            {
+                continue;
+            }
+
+            if (string.Equals(allowed.Trim(), method, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

@@ -125,6 +125,7 @@ jq -c 'select(.finalAnswer) | .finalAnswer' trace.jsonl
 |---|---|---|
 | `SandboxRoot` | `./.sandbox` | 文件工具根目录 |
 | `AllowedHosts` | `[]` | HTTP 域名白名单（空 = 禁用 HTTP）；支持 `*.example.com` 子域通配 |
+| `AllowedMethods` | `["GET","HEAD"]` | HTTP 允许的请求方法；写入类方法需显式放开，例如加上 `POST` |
 | `EnableShellTool` | `false` | Shell 工具开关 |
 | `MaxFileSizeBytes` | `1048576` | 单文件大小上限 |
 | `HttpTimeoutSeconds` | `30` | HTTP 超时 |

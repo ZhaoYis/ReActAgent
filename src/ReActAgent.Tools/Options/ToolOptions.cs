@@ -31,6 +31,16 @@ public sealed class ToolOptions
     public IList<string> AllowedHosts { get; } = [];
 
     /// <summary>
+    /// 获取 HTTP 工具允许使用的请求方法。
+    /// </summary>
+    /// <remarks>
+    /// <para>默认只允许只读方法，避免对第三方产生不可逆的副作用。
+    /// 需要写入能力时必须显式配置，例如 <c>["GET", "HEAD", "POST"]</c>。</para>
+    /// <para>白名单之外的请求方法一律被拒绝，与域名白名单共同构成安全边界。</para>
+    /// </remarks>
+    public IList<string> AllowedMethods { get; } = ["GET", "HEAD"];
+
+    /// <summary>
     /// 获取或设置是否启用 Shell 工具。
     /// </summary>
     /// <remarks>
