@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using ReActAgent.Abstractions.Exceptions;
@@ -20,6 +21,7 @@ public sealed class HttpMcpTransport : IMcpTransport
     };
 
     private readonly McpServerOptions _options;
+    private readonly HttpClient _client;
     private readonly SemaphoreSlim _messageAvailable = new(0);
     private readonly Queue<string> _messages = new();
     private readonly Lock _messageGate = new();
@@ -30,10 +32,23 @@ public sealed class HttpMcpTransport : IMcpTransport
     /// <param name="options">服务器配置，包含端点地址。</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public HttpMcpTransport(McpServerOptions options)
+        : this(options, SharedClient)
+    {
+    }
+
+    /// <summary>
+    /// 使用给定的服务器配置与 HTTP 客户端初始化传输通道。
+    /// </summary>
+    /// <param name="options">服务器配置，包含端点地址。</param>
+    /// <param name="client">发起请求的 HTTP 客户端；由调用方负责其生命周期。</param>
+    /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
+    public HttpMcpTransport(McpServerOptions options, HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(client);
 
         _options = options;
+        _client = client;
     }
 
     /// <summary>
@@ -67,15 +82,22 @@ public sealed class HttpMcpTransport : IMcpTransport
         }
 
         using var content = new StringContent(message, Encoding.UTF8, "application/json");
-        content.Headers.Add("Accept", "application/json, text/event-stream");
+
+        // Accept 属于请求头而不是内容头：服务端可能用 JSON 或 SSE 两种形态应答。
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_options.Url))
+        {
+            Content = content,
+        };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutSource.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.TimeoutSeconds)));
 
         try
         {
-            using var response = await SharedClient
-                .PostAsync(new Uri(_options.Url), content, timeoutSource.Token)
+            using var response = await _client
+                .SendAsync(request, timeoutSource.Token)
                 .ConfigureAwait(false);
 
             var body = await response.Content.ReadAsStringAsync(timeoutSource.Token).ConfigureAwait(false);
