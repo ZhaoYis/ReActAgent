@@ -60,6 +60,26 @@ public sealed class JsonlTraceSinkTests
     }
 
     [Fact]
+    public void OnStep_写入后立即落盘_不依赖释放即可读到内容()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using var sink = new JsonlTraceSink(path);
+
+            sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer, FinalAnswer = "答案" });
+
+            // 步骤记录必须立即刷新：进程异常终止时也要能看到完整步骤。
+            File.ReadAllLines(path).Should().HaveCount(1);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void OnContentDelta_写入中文_文件内容保持可读不转义()
     {
         var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");

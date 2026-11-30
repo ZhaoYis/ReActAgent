@@ -9,8 +9,11 @@ namespace ReActAgent.Core.Observability;
 /// 把轨迹以 JSON Lines 格式追加写入文件的实现。
 /// </summary>
 /// <remarks>
-/// 每行一个 JSON 对象，便于用 <c>grep</c>、<c>jq</c> 等工具做离线分析与回放。
-/// 该实现持有文件句柄，需要释放；未释放时数据可能仍停留在缓冲区。
+/// <para>每行一个 JSON 对象，便于用 <c>grep</c>、<c>jq</c> 等工具做离线分析与回放。</para>
+/// <para><b>写入策略：</b>内容增量频率很高（每个分片一行），若逐行落盘会产生大量写系统调用。
+/// 因此内容增量走缓冲区，步骤记录与释放时显式刷新。
+/// 代价是进程异常终止时最多丢失缓冲区里的少量内容——轨迹是诊断用途，可以接受。</para>
+/// <para>该实现持有文件句柄，需要释放；未释放时数据可能仍停留在缓冲区。</para>
 /// </remarks>
 public sealed class JsonlTraceSink : ITraceSink, IDisposable
 {
@@ -45,7 +48,8 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
 
         _writer = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read))
         {
-            AutoFlush = true,
+            // 内容增量逐行写入但不做自动刷新：AutoFlush 会把每次写入都变成一次写系统调用。
+            AutoFlush = false,
         };
     }
 
@@ -53,6 +57,9 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
     /// 记录一个轨迹步骤。
     /// </summary>
     /// <param name="step">轨迹步骤。</param>
+    /// <remarks>
+    /// 步骤记录频率低但重要性高，因此写入后立即刷新，保证即使进程异常终止也能看到完整步骤。
+    /// </remarks>
     public void OnStep(AgentStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
@@ -67,6 +74,7 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
             }
 
             _writer.WriteLine(json);
+            _writer.Flush();
         }
     }
 
