@@ -538,8 +538,9 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 文档 | 内容 |
 |---|---|
 | `docs/DEVELOPMENT_PLAN.md` | 路线图、架构设计、里程碑、验收标准、风险表 |
-| `docs/ARCHITECTURE.md` | 分层详解与数据流（M8 产出） |
-| `docs/USAGE.md` | 配置项、CLI 用法、工具清单、服务商配置（M11 产出） |
+| `docs/DEVELOPMENT_PLAN-STATUS.md` | 执行进度、与原计划的差异、过程中修复的缺陷、已知限制 |
+| `docs/ARCHITECTURE.md` | 分层详解与数据流 |
+| `docs/USAGE.md` | 配置项、CLI 用法、工具清单、服务商配置 |
 
 ---
 
