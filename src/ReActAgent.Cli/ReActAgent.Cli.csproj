@@ -30,6 +30,12 @@
 
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+
+    <!--
+      开发环境配置可能含真实密钥，因此该文件被 .gitignore 排除，
+      不会被提交；此处仍然复制到输出目录，方便本地直接运行。
+    -->
+    <None Update="appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

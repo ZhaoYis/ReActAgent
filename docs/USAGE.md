@@ -48,6 +48,18 @@ dotnet run --project src/ReActAgent.Cli
 
 配置文件：`src/ReActAgent.Cli/appsettings.json`（也支持 `appsettings.{Environment}.json`）。
 
+### 本地私有配置（不入库）
+
+密钥**不要**写进 `appsettings.json`——该文件是入库文件，会随提交泄露。三种安全写法（优先级从高到低）：
+
+| 方式 | 做法 | 适用场景 |
+|---|---|---|
+| 环境变量（推荐） | `export OPENAI_API_KEY=sk-xxxx` | CI、容器、临时试用 |
+| 本地环境配置 | 新建 `src/ReActAgent.Cli/appsettings.Development.json`，写入 `OpenAI:ApiKey` 等字段 | 本机长期使用；该文件已被 `.gitignore` 排除，调试构建会自动加载 |
+| 发行版配置 | 新建 `src/ReActAgent.Cli/appsettings.Production.json` | 私有部署，同样不入库 |
+
+提交前可用 `bash scripts/check-secrets.sh` 扫描仓库中是否残留疑似密钥。
+
 ### OpenAI 段
 
 | 键 | 默认 | 说明 |

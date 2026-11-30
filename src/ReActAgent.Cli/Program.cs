@@ -103,11 +103,23 @@ internal static class Program
     /// 构建配置来源：配置文件加环境变量。
     /// </summary>
     /// <returns>配置根对象。</returns>
+    /// <remarks>
+    /// 配置加载顺序为 <c>appsettings.json</c> → <c>appsettings.{环境}.json</c> → 环境变量，
+    /// 后者覆盖前者。开发环境配置文件含本机私有信息，已被 <c>.gitignore</c> 排除。
+    /// </remarks>
     private static IConfigurationRoot BuildConfiguration()
     {
+#if DEBUG
+        // 调试构建默认使用 Development 环境，以自动加载不入库的开发机私有配置；
+        // 发布构建默认使用 Production，避免把开发机配置带到线上。
+        const string DefaultEnvironment = "Development";
+#else
+        const string DefaultEnvironment = "Production";
+#endif
+
         var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
             ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
-            ?? "Production";
+            ?? DefaultEnvironment;
 
         return new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)

@@ -144,7 +144,7 @@ public sealed class CommandLineOptions
         Console.WriteLine("  -h, --help            显示本帮助");
         Console.WriteLine();
         Console.WriteLine("环境变量：");
-        Console.WriteLine("  OPENAI_API_KEY   访问凭据（也可写入 appsettings.json，但建议只用环境变量）");
+        Console.WriteLine("  OPENAI_API_KEY   访问凭据（优先用环境变量；不要写入入库的配置文件）");
         Console.WriteLine("  OPENAI_BASE_URL  服务基础地址");
         Console.WriteLine("  OPENAI_MODEL     模型名");
     }
