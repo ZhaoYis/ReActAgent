@@ -17,6 +17,13 @@
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
+
+    <!--
+      YAML 解析：用于读取技能包 SKILL.md 的 frontmatter。
+      YamlDotNet 为 MIT 许可、零传递依赖，是本项目唯一的非 Microsoft 体系第三方依赖；
+      协议适配与 MCP 仍全部手写，不引入任何厂商 SDK。
+    -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Test">
