@@ -42,6 +42,10 @@ internal static class Program
         var configuration = BuildConfiguration();
         var renderer = new ConsoleRenderer();
 
+        // MCP 配置只绑定一次：工具发现与依赖注入共用同一份配置。
+        var mcpOptions = new McpOptions();
+        configuration.GetSection(McpOptions.SectionName).Bind(mcpOptions);
+
         using var bootstrapLoggerFactory = LoggerFactory.Create(builder => builder.AddSimpleConsole(options =>
         {
             options.SingleLine = true;
@@ -50,9 +54,9 @@ internal static class Program
 
         // MCP 工具注册表必须在构建服务容器之前建立：
         // 工具发现需要建立连接，而容器解析是同步的。
-        await using var mcpRegistry = await CreateMcpRegistryAsync(configuration, bootstrapLoggerFactory).ConfigureAwait(false);
+        await using var mcpRegistry = await CreateMcpRegistryAsync(mcpOptions, bootstrapLoggerFactory).ConfigureAwait(false);
 
-        var services = BuildServices(configuration, cli, renderer, mcpRegistry);
+        var services = BuildServices(configuration, cli, renderer, mcpOptions, mcpRegistry);
 
         await using var provider = services.BuildServiceProvider();
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ReActAgent.Cli");
@@ -147,11 +151,13 @@ internal static class Program
     /// <param name="configuration">配置根对象。</param>
     /// <param name="cli">命令行参数。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
+    /// <param name="mcpOptions">已绑定好的 MCP 配置。</param>
     /// <param name="mcpRegistry">MCP 工具注册表；未启用 MCP 时为 <see langword="null"/>。</param>
     private static IServiceCollection BuildServices(
         IConfiguration configuration,
         CommandLineOptions cli,
         ITraceSink renderer,
+        McpOptions mcpOptions,
         McpToolRegistry? mcpRegistry)
     {
         var services = new ServiceCollection();
@@ -235,7 +241,13 @@ internal static class Program
 
         services.AddMcp(options =>
         {
-            configuration.GetSection(McpOptions.SectionName).Bind(options);
+            // 复用已绑定的配置副本，保证容器内的选项与实际生效的配置一致。
+            options.Enabled = mcpOptions.Enabled;
+
+            foreach (var server in mcpOptions.Servers)
+            {
+                options.Servers.Add(server);
+            }
         });
 
         services.AddSkills(options =>
@@ -302,14 +314,13 @@ internal static class Program
     /// <summary>
     /// 按配置建立 MCP 工具注册表。
     /// </summary>
+    /// <param name="options">已绑定好的 MCP 配置。</param>
+    /// <param name="loggerFactory">日志工厂。</param>
     /// <returns>启用 MCP 且发现到工具时返回注册表，否则返回 <see langword="null"/>。</returns>
     private static async Task<McpToolRegistry?> CreateMcpRegistryAsync(
-        IConfiguration configuration,
+        McpOptions options,
         ILoggerFactory loggerFactory)
     {
-        var options = new McpOptions();
-        configuration.GetSection(McpOptions.SectionName).Bind(options);
-
         if (!options.Enabled || options.Servers.Count == 0)
         {
             return null;
