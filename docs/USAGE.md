@@ -89,6 +89,24 @@ dotnet run --project src/ReActAgent.Cli
 | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
 | `TaskTimeout` | `00:05:00` | 单次任务总时长上限 |
 
+### Tracing 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `Console` | `true` | 是否把轨迹输出到控制台 |
+| `JsonlPath` | 空 | JSONL 轨迹文件路径；留空表示不写文件，父目录会自动创建 |
+
+开启 JSONL 后，同一条轨迹会同时输出到控制台与文件。文件每行一个 JSON 对象：
+
+- 内容增量记录形如 `{"delta":"..."}`；
+- 步骤记录形如 `{"iteration":0,"phase":4,"finalAnswer":"..."}`。
+
+可直接用 `jq` 离线分析，例如提取最终答案：
+
+```bash
+jq -c 'select(.finalAnswer) | .finalAnswer' trace.jsonl
+```
+
 ### Session 段
 
 | 键 | 默认 | 说明 |

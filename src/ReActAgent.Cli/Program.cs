@@ -165,8 +165,35 @@ internal static class Program
             options.TimestampFormat = "HH:mm:ss ";
         }));
 
+        services.AddOptions<TracingOptions>()
+            .Configure(options => configuration.GetSection(TracingOptions.SectionName).Bind(options));
+
         // 轨迹输出在 AddReActAgent 之前注册，确保不会被空实现覆盖。
-        services.AddSingleton<ITraceSink>(renderer);
+        // JSONL 写入器用工厂注册，容器才能在退出时关闭文件句柄。
+        services.AddSingleton<JsonlTraceSink>(sp =>
+        {
+            var tracing = sp.GetRequiredService<IOptions<TracingOptions>>().Value;
+            return new JsonlTraceSink(tracing.JsonlPath
+                ?? throw new InvalidOperationException("未配置 Tracing:JsonlPath，无法创建 JSONL 轨迹写入器。"));
+        });
+
+        services.AddSingleton<ITraceSink>(sp =>
+        {
+            var tracing = sp.GetRequiredService<IOptions<TracingOptions>>().Value;
+            var sinks = new List<ITraceSink>();
+
+            if (tracing.Console)
+            {
+                sinks.Add(renderer);
+            }
+
+            if (!string.IsNullOrWhiteSpace(tracing.JsonlPath))
+            {
+                sinks.Add(sp.GetRequiredService<JsonlTraceSink>());
+            }
+
+            return new CompositeTraceSink(sinks);
+        });
 
         services.AddOpenAiChatModel(options =>
         {

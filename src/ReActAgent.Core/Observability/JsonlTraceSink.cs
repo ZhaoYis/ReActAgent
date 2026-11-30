@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ReActAgent.Abstractions.Models;
@@ -17,6 +18,9 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         WriteIndented = false,
+
+        // 轨迹文件供人工排查与 jq 分析，转义后的 \uXXXX 无法直接阅读。
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     private readonly Lock _gate = new();
