@@ -8,6 +8,7 @@ using ReActAgent.Core.Observability;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
+using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Termination;
 
 namespace ReActAgent.Core.Extensions;
@@ -22,19 +23,28 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <param name="configure">用于配置 <see cref="AgentOptions"/> 的委托。</param>
+    /// <param name="configureSessions">用于配置 <see cref="SessionOptions"/> 的委托。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
-    /// 本方法只注册与具体模型协议无关的部分；
-    /// 模型客户端需另行通过对应协议的扩展方法注册。
+    /// <para>本方法只注册与具体模型协议无关的部分；
+    /// 模型客户端需另行通过对应协议的扩展方法注册。</para>
+    /// <para>会话存储以 <c>TryAdd</c> 方式注册：宿主若自行注册了
+    /// <see cref="ISessionStore"/>，则优先使用宿主的实现。</para>
+    /// <para>日志为可选依赖：未调用 <c>AddLogging</c> 时使用空日志实现，
+    /// 不会让装配过程抛异常。</para>
     /// </remarks>
     public static IServiceCollection AddReActAgent(
         this IServiceCollection services,
-        Action<AgentOptions>? configure = null)
+        Action<AgentOptions>? configure = null,
+        Action<SessionOptions>? configureSessions = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddOptions<AgentOptions>()
             .Configure(options => configure?.Invoke(options));
+
+        services.AddOptions<SessionOptions>()
+            .Configure(options => configureSessions?.Invoke(options));
 
         services.AddOptions<ToolExecutionOptions>()
             .Configure<IOptions<AgentOptions>>((execution, agent) =>
@@ -46,6 +56,16 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton<ITraceSink>(NullTraceSink.Instance);
 
+        // 会话存储必须注册：否则 Agent 拿到的会是 null，会话记忆形同虚设。
+        services.TryAddSingleton<ISessionStore>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
+            return new InMemorySessionStore(
+                options.MaxSessions,
+                options.MaxMessagesPerSession,
+                options.TimeToLive);
+        });
+
         services.TryAddSingleton<IPromptBuilder>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
@@ -55,7 +75,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IRetryPolicy>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-            var logger = provider.GetRequiredService<ILogger<ExponentialBackoffRetryPolicy>>();
+            var logger = provider.GetService<ILogger<ExponentialBackoffRetryPolicy>>();
             return new ExponentialBackoffRetryPolicy(options.MaxModelRetries, options.RetryBaseDelay, logger: logger);
         });
 
@@ -74,7 +94,7 @@ public static class ServiceCollectionExtensions
         {
             var registry = provider.GetRequiredService<IToolRegistry>();
             var options = provider.GetRequiredService<IOptions<ToolExecutionOptions>>().Value;
-            var logger = provider.GetRequiredService<ILogger<ToolExecutor>>();
+            var logger = provider.GetService<ILogger<ToolExecutor>>();
             return new ToolExecutor(registry, options, logger);
         });
 
@@ -83,14 +103,14 @@ public static class ServiceCollectionExtensions
             var model = provider.GetRequiredService<IChatModel>();
             var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
             var providerInfo = provider.GetService<IModelProvider>();
-            var loggerFactory = provider.GetRequiredService<ILoggerFactory>();
+            var loggerFactory = provider.GetService<ILoggerFactory>();
             return ReasoningStrategyFactory.Create(options.Mode, model, options, providerInfo, loggerFactory);
         });
 
         services.TryAddSingleton<IAgent>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-            var logger = provider.GetRequiredService<ILogger<ReActAgent>>();
+            var logger = provider.GetService<ILogger<ReActAgent>>();
 
             return new ReActAgent(
                 provider.GetRequiredService<IReasoningStrategy>(),
