@@ -78,5 +78,7 @@ bash scripts/check-secrets.sh     # 密钥扫描
 | [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | 路线图、里程碑、验收标准、风险表 |
 | [docs/DEVELOPMENT_PLAN-STATUS.md](docs/DEVELOPMENT_PLAN-STATUS.md) | 执行进度、与原计划的差异、已知限制 |
 | [docs/REMEDIATION_PLAN.md](docs/REMEDIATION_PLAN.md) | 遗留问题修复计划与执行记录 |
+| [docs/SKILL_DESIGN.md](docs/SKILL_DESIGN.md) | 技能注入与使用的设计方案 |
+| [docs/SKILL_IMPLEMENTATION_PLAN.md](docs/SKILL_IMPLEMENTATION_PLAN.md) | 技能支持的实施任务计划 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层详解与数据流 |
 | [docs/USAGE.md](docs/USAGE.md) | 配置项、CLI 用法、工具清单、服务商配置 |
