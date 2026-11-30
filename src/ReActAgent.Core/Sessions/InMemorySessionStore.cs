@@ -17,8 +17,17 @@ namespace ReActAgent.Core.Sessions;
 /// </remarks>
 public sealed class InMemorySessionStore : ISessionStore
 {
+    /// <summary>
+    /// 锁条带的数量。
+    /// </summary>
+    /// <remarks>
+    /// 会话标识按哈希落到固定数量的锁上：锁的内存占用因此是常量，
+    /// 不会随"历史上出现过的会话标识总数"增长。
+    /// </remarks>
+    private const int LockStripeCount = 64;
+
     private readonly ConcurrentDictionary<string, AgentSession> _sessions = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, object> _locks = new(StringComparer.Ordinal);
+    private readonly object[] _lockStripes = CreateLockStripes();
     private readonly int _maxSessions;
     private readonly int _maxMessagesPerSession;
     private readonly TimeSpan _timeToLive;
@@ -120,7 +129,7 @@ public sealed class InMemorySessionStore : ISessionStore
 
         ct.ThrowIfCancellationRequested();
 
-        var gate = _locks.GetOrAdd(sessionId, static _ => new object());
+        var gate = GetGate(sessionId);
 
         lock (gate)
         {
@@ -176,6 +185,34 @@ public sealed class InMemorySessionStore : ISessionStore
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(_sessions.TryRemove(sessionId, out _));
     }
+
+    /// <summary>
+    /// 创建锁条带数组。
+    /// </summary>
+    /// <returns>每条带一个独立锁对象的数组。</returns>
+    private static object[] CreateLockStripes()
+    {
+        var stripes = new object[LockStripeCount];
+
+        for (var i = 0; i < stripes.Length; i++)
+        {
+            stripes[i] = new object();
+        }
+
+        return stripes;
+    }
+
+    /// <summary>
+    /// 取得某会话对应的锁。
+    /// </summary>
+    /// <param name="sessionId">会话标识。</param>
+    /// <returns>该会话的锁对象。</returns>
+    /// <remarks>
+    /// 同一会话恒定映射到同一条带，因此同一会话的更新仍然互斥；
+    /// 不同会话可能共用一条带而相互等待，这只会带来轻微争用，不影响正确性。
+    /// </remarks>
+    private object GetGate(string sessionId) =>
+        _lockStripes[(uint)sessionId.GetHashCode(StringComparison.Ordinal) % LockStripeCount];
 
     private bool IsExpired(AgentSession session) =>
         _timeToLive > TimeSpan.Zero && DateTimeOffset.UtcNow - session.UpdatedAt > _timeToLive;
