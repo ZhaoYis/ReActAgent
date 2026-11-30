@@ -489,18 +489,20 @@ public interface ISessionStore
 
 ## 16. 执行顺序清单
 
-- [ ] M0 脚手架
-- [ ] M1 Abstractions 契约层
-- [ ] M2 OpenAI 适配器（非流式）
-- [ ] M3 OpenAI 流式（SSE）
-- [ ] M4 Core 引擎（循环/终止/执行器/重试/提示词）
-- [ ] M5 双模式推理策略
-- [ ] M6 工具层与内置工具
-- [ ] M7 会话记忆与可观测
-- [ ] M8 CLI 与配置装配
-- [ ] M9 MCP 集成
-- [ ] M10 测试补齐
-- [ ] M11 文档与最终联调
+> 状态说明与实现差异详见 [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md)。
+
+- [x] M0 脚手架
+- [x] M1 Abstractions 契约层
+- [x] M2 OpenAI 适配器（非流式）
+- [x] M3 OpenAI 流式（SSE）
+- [x] M4 Core 引擎（循环/终止/执行器/重试/提示词）
+- [x] M5 双模式推理策略
+- [x] M6 工具层与内置工具
+- [x] M7 会话记忆与可观测
+- [x] M8 CLI 与配置装配
+- [x] M9 MCP 集成
+- [x] M10 测试补齐（107 个单元测试 + 3 个集成测试）
+- [x] M11 文档与最终联调
 
 ---
 

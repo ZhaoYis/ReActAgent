@@ -1,0 +1,129 @@
+# 架构说明
+
+本文补充 `docs/DEVELOPMENT_PLAN.md` 的设计决策，说明**为什么这样分层**以及**数据如何在层间流动**。
+
+## 1. 分层与依赖
+
+```
+┌────────────────────────────────────────────────────────────┐
+│  ReActAgent.Cli         装配、渲染、交互                    │
+├────────────────────────────────────────────────────────────┤
+│  ReActAgent.Mcp         MCP 客户端（JSON-RPC 2.0）          │
+│  ReActAgent.Tools       内置工具 + 注册表 + Schema          │
+├────────────────────────────────────────────────────────────┤
+│  ReActAgent.Core        ReAct 循环 / 策略 / 终止 / 记忆     │
+├────────────────────────────────────────────────────────────┤
+│  ReActAgent.OpenAI      协议适配（DTO / 映射 / HTTP / SSE）  │
+├────────────────────────────────────────────────────────────┤
+│  ReActAgent.Abstractions 领域模型 + 端口 + 异常（零依赖）     │
+└────────────────────────────────────────────────────────────┘
+```
+
+**为什么这样分？**
+
+- `Abstractions` 零第三方依赖，因此任何宿主（Web、控制台、Worker）都能引用它而不被拖入额外依赖。
+- `Core` 不知道 HTTP 的存在，因此整个 ReAct 循环可以只用假模型做单元测试——
+  仓库里 107 个单元测试全部离线运行。
+- 协议适配独立成项目，使得"换厂商"不需要碰引擎代码。
+
+## 2. 端口与适配器
+
+| 端口（Abstractions） | 适配器 | 说明 |
+|---|---|---|
+| `IChatModel` | `OpenAiChatModel` | 屏蔽协议差异 |
+| `IModelProvider` | `OpenAiModelProvider` | 声明能力位（流式/原生工具调用） |
+| `ITool` | 内置工具 / `McpTool` | 工具统一抽象 |
+| `IToolRegistry` | `ToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | 工具来源可组合 |
+| `ISessionStore` | `InMemorySessionStore` | 会话持久化 |
+| `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` | 轨迹输出 |
+
+**关键点：主循环里没有 `if (mode == ...)`。**
+模式差异被封装在 `IReasoningStrategy` 的两个实现里，
+新增第三种推理方式只需实现该接口并注册，主循环零改动。
+
+## 3. ReAct 循环的数据流
+
+```
+用户输入
+  │
+  ├─ messages = [system(提示词), ...会话历史, user(输入)]
+  │
+  └─ for iteration < MaxIterations:
+        │
+        ├─ IReasoningStrategy.NextStepAsync(context)
+        │    ├─ NativeToolCall：调用模型 → 有 tool_calls ? Action : FinalAnswer
+        │    └─ Textual：        调用模型 → 解析 Thought/Action/Final Answer
+        │
+        ├─ FinalAnswer → 追加 assistant 消息 → 返回 AgentResult
+        │
+        ├─ Unknown（协议解析失败）→ 回填格式纠正提示 → 继续
+        │
+        └─ Action
+             ├─ ToolExecutor 并发执行（同轮多工具并行）
+             ├─ 异常/超时/不存在 → ToolResult(IsError=true)  ← 不中断
+             └─ 结果以 role=tool 消息回填
+```
+
+### 3.1 为什么错误要变成观测
+
+工具失败时抛异常会直接终止 Agent，模型也就失去了自我纠正的机会。
+把错误包装成"错误观测"回喂，模型能读到错误原因并调整参数重试——
+这正是 ReAct 范式的自我纠正机制，也是本实现与"脚本化工作流"的关键区别。
+
+### 3.2 流式下的 tool_call 聚合
+
+OpenAI 流式协议会把一次工具调用拆成多个分片：
+
+```
+delta.tool_calls[] 按 index 聚合成同一次调用：
+  id            → 首个分片携带，后续分片为 null
+  function.name → 首个分片携带
+  function.arguments → 多个分片增量拼接（不是覆盖！）
+```
+
+`ToolCallAccumulator` 负责这件事。**参数未聚合完整就执行工具会拿到半截 JSON**，
+这是流式 ReAct 最容易出错的地方，因此单独抽出并配套了专门的单元测试。
+
+### 3.3 重试的边界
+
+| 层 | 是否重试 | 原因 |
+|---|---|---|
+| HTTP 调用 | 否 | `OpenAiChatModel` 只负责把故障转成 `ModelInvocationException` |
+| 模型调用 | 是 | `ExponentialBackoffRetryPolicy` 只对 429/5xx/网络故障重试 |
+
+**一旦已经向调用方吐出过内容增量，就不再重试**——
+重试会让同一段文本被渲染两次，比直接失败更难理解。
+
+## 4. 双模式对照
+
+| 维度 | NativeToolCall | Textual |
+|---|---|---|
+| 工具传递 | 协议的 `tools` 字段 | 写进系统提示词 |
+| Action 来源 | `tool_calls` 数组 | 文本正则解析 |
+| Observation 回填 | `role=tool` + `tool_call_id` | 追加 `Observation:` 到上下文 |
+| 并行调用 | 协议原生支持 | 需自行拆分 |
+| 参数可靠性 | 高（结构化） | 依赖容错解析 |
+
+文本模式的解析器必须容忍脏输出：大小写、多余空行、```json``` 代码块包裹、
+JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
+
+## 5. 安全边界
+
+| 风险 | 防线 |
+|---|---|
+| 路径穿越 | 先 `Path.GetFullPath` 规范化再校验前缀；解析符号链接链后二次校验 |
+| 网络越权 | 域名白名单 + 仅 http/https + 只读方法 + 超时 + 响应截断 |
+| 命令注入 | Shell 默认关闭 + 命令黑名单 + 拆分参数数组直接启动（不过 shell） |
+| 密钥泄漏 | 只走环境变量；不写入日志/轨迹/异常信息 |
+| 上下文膨胀 | 工具输出按 `MaxToolOutputChars` 截断 |
+
+## 6. 扩展点
+
+| 需求 | 做法 |
+|---|---|
+| 新模型协议 | 新建 `src/ReActAgent.<Vendor>/`，实现 `IChatModel` + `IModelProvider` |
+| 新工具来源 | 实现 `IToolRegistry`，用 `CompositeToolRegistry` 合并 |
+| 新推理方式 | 实现 `IReasoningStrategy`，在 `ReasoningStrategyFactory` 注册 |
+| 新终止条件 | 实现 `ITerminationStrategy`，加入 `CompositeTerminationStrategy` |
+| 持久化会话 | 实现 `ISessionStore`，替换 `InMemorySessionStore` |
+| 外部观测平台 | 实现 `ITraceSink`，如 Langfuse / OpenTelemetry |

@@ -1,0 +1,74 @@
+# ReAct Agent
+
+通用 ReAct（Reasoning + Acting）智能体，基于 **.NET 10 / C# 14** 实现，
+模型接入遵循 **OpenAI 标准协议**（`/v1/chat/completions`，含 `tools` 与 SSE 流式）。
+
+```bash
+# 单次提问
+dotnet run --project src/ReActAgent.Cli -- --input "1+1 等于几"
+
+# 交互模式
+dotnet run --project src/ReActAgent.Cli
+
+# 列出可用工具
+dotnet run --project src/ReActAgent.Cli -- --list-tools
+```
+
+## 核心能力
+
+| 能力 | 说明 |
+|---|---|
+| **双 ReAct 模式** | `NativeToolCall`（原生 function calling，推荐）/ `Textual`（经典 Thought-Action-Observation 文本协议） |
+| **流式输出** | SSE 增量输出；流式下工具参数按 `index` 跨分片聚合，聚合完整才执行工具 |
+| **可插拔工具集** | 内置计算器/时间/文件/HTTP/Shell 工具；MCP 服务器工具与内置工具完全等价 |
+| **会话记忆** | `ISessionStore` 抽象，首版为内存实现，同会话的读改写原子化 |
+| **自我纠正** | 工具异常/超时/不存在一律转为错误观测回喂模型，而不是中断流程 |
+| **可观测** | `ITraceSink` 抽象：控制台渲染、JSONL 落盘、内存记录 |
+| **协议中立** | 不引入任何厂商 SDK；换服务商只改 `BaseUrl` + `Model` |
+
+## 配置
+
+密钥只从环境变量读取，不入库：
+
+```bash
+export OPENAI_API_KEY=sk-xxxx
+export OPENAI_BASE_URL=https://api.openai.com/v1
+export OPENAI_MODEL=gpt-4o-mini
+```
+
+其余配置见 `src/ReActAgent.Cli/appsettings.json`，完整说明见 [docs/USAGE.md](docs/USAGE.md)。
+
+## 项目结构
+
+```
+src/
+├── ReActAgent.Abstractions   领域模型 + 端口接口 + 异常体系（零第三方依赖）
+├── ReActAgent.Core            ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪
+├── ReActAgent.OpenAI          OpenAI 协议适配器（DTO、映射、HTTP、SSE）
+├── ReActAgent.Tools           工具实现、注册表、JSON Schema 生成
+├── ReActAgent.Mcp             MCP 客户端（自实现 JSON-RPC 2.0）
+└── ReActAgent.Cli             演示宿主（唯一允许写控制台的项目）
+tests/
+├── ReActAgent.Tests           单元测试（零网络）
+└── ReActAgent.Tests.Integration  集成测试（需环境变量，缺失时自动跳过）
+```
+
+依赖方向严格单向内：`Cli → (Core | OpenAI | Tools | Mcp) → Abstractions`。
+
+## 开发
+
+```bash
+dotnet build                      # 必须零警告
+dotnet test                       # 全部测试
+dotnet test --filter "Category!=Integration"   # 排除需要真实密钥的集成测试
+dotnet format --verify-no-changes
+```
+
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| [AGENTS.md](AGENTS.md) | 开发规范（强制约束） |
+| [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | 路线图、里程碑、验收标准、风险表 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层详解与数据流 |
+| [docs/USAGE.md](docs/USAGE.md) | 配置项、CLI 用法、工具清单、服务商配置 |
