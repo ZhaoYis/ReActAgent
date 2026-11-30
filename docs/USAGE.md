@@ -161,7 +161,104 @@ jq -c 'select(.finalAnswer) | .finalAnswer' trace.jsonl
 MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__create_issue`。
 某个服务器不可用时只记录告警并跳过，不影响主流程。
 
-## 5. 内置工具清单
+### Skills 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `Enabled` | `false` | 技能总开关；关闭时模型看不到任何技能，提示词也不变 |
+| `Directories[]` | `[]` | 扫描目录列表；每个目录的直接子目录含 `SKILL.md` 即为一个技能包 |
+| `AllowedSkills[]` | `[]` | 技能名白名单；为空表示全部启用 |
+| `MaxSkills` | `50` | 最多启用的技能数，超出截断 |
+| `MaxBodyChars` | `8000` | 单个技能正文的字符上限，超出截断 |
+| `ExposeResources` | `false` | 是否开放技能附带资源的读取 |
+| `MaxResourcesPerSkill` | `20` | 单个技能最多登记的资源文件数 |
+
+## 5. 技能（Skill）
+
+技能是一份写给模型看的**操作说明**：模型先在系统提示词里看到技能的名称与用途，
+判断适用时再调用 `load_skill` 工具把正文读回来，然后按说明行动。
+
+采用**渐进式披露**——提示词里只有元数据，正文按需加载，避免一次性把全部技能正文塞进上下文。
+
+### 5.1 技能包格式
+
+一个技能 = 一个目录 + `SKILL.md`：
+
+```
+my-skill/
+├── SKILL.md          # 必需：frontmatter + 正文
+├── references/       # 可选：附带资源
+└── scripts/          # 可选：附带资源
+```
+
+`SKILL.md` 的 frontmatter 用 YAML 描述元数据：
+
+```markdown
+---
+name: my-skill
+description: 一句话说明这个技能什么时候用
+---
+
+# 我的技能
+
+具体步骤写在这里……模型读到后按步骤执行。
+```
+
+- `name`：技能标识，全局唯一，必须提供；
+- `description`：何时该用它，**必须提供**——它是模型选择技能的唯一依据；
+- 其它键会被忽略。
+
+### 5.2 启用技能
+
+```jsonc
+// appsettings.json（或 appsettings.Development.json）
+{
+  "Skills": {
+    "Enabled": true,
+    "Directories": ["./skills", "~/.agents/skills"]
+  }
+}
+```
+
+也可用环境变量临时开启（**列表要用索引语法**，直接写 JSON 数组不生效）：
+
+```bash
+export Skills__Enabled=true
+export Skills__Directories__0=./skills
+export Skills__Directories__1=$HOME/.agents/skills
+```
+
+启用后：
+
+- 系统提示词末尾出现"可用技能"清单；
+- 模型可调用 `load_skill(name=...)` 读取技能正文；
+- `--list-tools` 中会多出 `load_skill` 工具。
+
+仓库内提供了一个开箱示例：`samples/skills/demo-skill/`。
+
+### 5.3 安全约束
+
+> **技能正文等同于可执行代码。** 请只装载自己审阅过的技能。
+
+| 约束 | 说明 |
+|---|---|
+| 默认关闭 | 未经审阅的外部内容不应直接进入模型上下文 |
+| 只从显式目录加载 | 不会扫描系统其它位置 |
+| `load_skill` 只接受技能名 | 不接受任意路径，无法借此读取任意文件 |
+| 清单是符号链接即拒绝 | 否则模型能借"技能"读到任意文件 |
+| 附带资源默认关闭 | 开启后仍要求相对路径、位于技能目录内、拒绝符号链接 |
+| 名称去重与数量上限 | 避免重名歧义与提示词膨胀 |
+
+### 5.4 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 技能只是说明，没有独立执行入口 | 模型读到说明后仍需借助其它工具完成实际操作 |
+| 扫描结果在进程内固定 | 启动后新增的技能需要重启进程才能生效 |
+| 资源不自动执行 | 资源文件只会被读取，不会被执行 |
+| 正文会进入会话历史 | 技能正文作为工具观测写入上下文，多轮对话中会持续占用 |
+
+## 6. 内置工具清单
 
 | 工具 | 参数 | 说明与约束 |
 |---|---|---|
@@ -172,8 +269,9 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
 | `list_directory` | `path` | 列出沙箱内目录 |
 | `http_request` | `url`, `method?`, `body?`, `headersJson?` | 仅白名单域名、仅 GET/HEAD |
 | `run_shell` | `command` | **默认关闭**；命令黑名单；不过 shell，无管道与重定向 |
+| `load_skill` | `name`, `resource?` | 加载技能正文；仅在 `Skills:Enabled=true` 时注册 |
 
-## 6. 接入不同的服务商
+## 7. 接入不同的服务商
 
 协议是 OpenAI 标准协议，因此多数服务只需改两个值：
 
@@ -198,7 +296,7 @@ export OPENAI_API_KEY=ollama
 dotnet run --project src/ReActAgent.Cli -- --mode textual --input "你的问题"
 ```
 
-## 7. 作为库使用
+## 8. 作为库使用
 
 ```csharp
 using ReActAgent.Core.Extensions;
@@ -216,6 +314,13 @@ services.AddOpenAiChatModel(options =>
 
 services.AddBuiltInTools(options => options.AllowedHosts.Add("api.example.com"));
 
+// 可选：装载技能。启用后模型能看到技能清单并可调用 load_skill 读取正文。
+services.AddSkills(options =>
+{
+    options.Enabled = true;
+    options.Directories.Add("./skills");
+});
+
 services.AddReActAgent(options =>
 {
     options.Mode = ReActMode.NativeToolCall;
@@ -229,7 +334,7 @@ var result = await agent.RunAsync("帮我算一下 1+1");
 Console.WriteLine(result.Content);
 ```
 
-## 8. 排查
+## 9. 排查
 
 | 现象 | 排查方向 |
 |---|---|
@@ -240,3 +345,6 @@ Console.WriteLine(result.Content);
 | 工具报"超出沙箱范围" | 路径必须相对 `SandboxRoot`，不能包含 `..` |
 | HTTP 工具被拒绝 | 目标域名需在 `Tools:AllowedHosts` 白名单内 |
 | 迭代超限 | 调大 `MaxIterations`；或检查工具是否一直失败导致自我纠正循环 |
+| 模型提示"当前没有可用技能" | `Skills:Enabled` 是否为 true；目录下的子目录是否含 `SKILL.md` |
+| 技能没出现在提示词里 | 检查 `SKILL.md` 是否有 `name` 与 `description`，缺任一项会被跳过 |
+| 环境变量配目录不生效 | 列表要用索引语法：`Skills__Directories__0=路径` |
