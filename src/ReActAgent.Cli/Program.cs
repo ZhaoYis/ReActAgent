@@ -1,5 +1,346 @@
-// 占位入口：CLI 实现将在后续提交中补齐，本文件仅保证解决方案可编译。
+using System.Globalization;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using ReActAgent.Abstractions;
+using ReActAgent.Cli;
+using ReActAgent.Core;
+using ReActAgent.Core.Extensions;
+using ReActAgent.Core.Observability;
+using ReActAgent.Core.Reasoning;
+using ReActAgent.Mcp;
+using ReActAgent.Mcp.Extensions;
+using ReActAgent.OpenAI;
+using ReActAgent.OpenAI.Extensions;
+using ReActAgent.Tools;
+using ReActAgent.Tools.Extensions;
+using ReActAgent.Tools.Options;
+
+namespace ReActAgent.Cli;
+
+/// <summary>
+/// 演示宿主的入口。
+/// </summary>
 internal static class Program
 {
-    private static int Main(string[] args) => 0;
+    private static async Task<int> Main(string[] args)
+    {
+        var cli = CommandLineOptions.Parse(args);
+
+        if (cli.ShowHelp)
+        {
+            CommandLineOptions.PrintHelp();
+            return 0;
+        }
+
+        var configuration = BuildConfiguration();
+        var renderer = new ConsoleRenderer();
+        var services = BuildServices(configuration, cli, renderer);
+
+        using var bootstrapLoggerFactory = LoggerFactory.Create(builder => builder.AddSimpleConsole(options =>
+        {
+            options.SingleLine = true;
+            options.TimestampFormat = "HH:mm:ss ";
+        }));
+
+        // MCP 工具注册表必须在构建服务容器之前建立：
+        // 工具发现需要建立连接，而容器解析是同步的。
+        var mcpRegistry = await CreateMcpRegistryAsync(configuration, bootstrapLoggerFactory).ConfigureAwait(false);
+
+        if (mcpRegistry is not null)
+        {
+            // 后注册的解析会覆盖先前的注册，因此组合注册表成为最终生效的注册表。
+            services.AddSingleton<IToolRegistry>(sp => new CompositeToolRegistry(
+            [
+                sp.GetRequiredService<ToolRegistry>(),
+                mcpRegistry,
+            ]));
+        }
+
+        await using var provider = services.BuildServiceProvider();
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ReActAgent.Cli");
+
+        var toolRegistry = provider.GetRequiredService<IToolRegistry>();
+
+        if (cli.ListTools)
+        {
+            PrintTools(toolRegistry);
+            return 0;
+        }
+
+        var agent = provider.GetRequiredService<IAgent>();
+
+        using var cts = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, eventArgs) =>
+        {
+            eventArgs.Cancel = true;
+            logger.LogWarning("收到中断信号，正在优雅退出……");
+            cts.Cancel();
+        };
+
+        try
+        {
+            return cli.Input is null
+                ? await RunInteractiveAsync(agent, toolRegistry, cli.SessionId, cts.Token).ConfigureAwait(false)
+                : await RunSingleTurnAsync(agent, cli, cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine();
+            Console.WriteLine("已取消。");
+            return 130;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "执行失败。");
+            Console.Error.WriteLine($"执行失败：{ex.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// 构建配置来源：配置文件加环境变量。
+    /// </summary>
+    /// <returns>配置根对象。</returns>
+    private static IConfigurationRoot BuildConfiguration()
+    {
+        var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+            ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Production";
+
+        return new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+            .AddJsonFile($"appsettings.{environment}.json", optional: true, reloadOnChange: false)
+            .AddEnvironmentVariables()
+            .Build();
+    }
+
+    /// <summary>
+    /// 组装全部依赖。
+    /// </summary>
+    private static IServiceCollection BuildServices(
+        IConfiguration configuration,
+        CommandLineOptions cli,
+        ITraceSink renderer)
+    {
+        var services = new ServiceCollection();
+
+        services.AddSingleton<IConfiguration>(configuration);
+
+        services.AddLogging(builder => builder.AddSimpleConsole(options =>
+        {
+            options.SingleLine = true;
+            options.TimestampFormat = "HH:mm:ss ";
+        }));
+
+        // 轨迹输出在 AddReActAgent 之前注册，确保不会被空实现覆盖。
+        services.AddSingleton<ITraceSink>(renderer);
+
+        services.AddOpenAiChatModel(options =>
+        {
+            var envKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+            var envBaseUrl = Environment.GetEnvironmentVariable("OPENAI_BASE_URL");
+            var envModel = Environment.GetEnvironmentVariable("OPENAI_MODEL");
+
+            configuration.GetSection(OpenAiOptions.SectionName).Bind(options);
+
+            if (!string.IsNullOrWhiteSpace(envKey))
+            {
+                options.ApiKey = envKey;
+            }
+
+            if (!string.IsNullOrWhiteSpace(envBaseUrl))
+            {
+                options.BaseUrl = envBaseUrl;
+            }
+
+            if (!string.IsNullOrWhiteSpace(envModel))
+            {
+                options.Model = envModel;
+            }
+
+            if (!string.IsNullOrWhiteSpace(cli.Model))
+            {
+                options.Model = cli.Model;
+            }
+
+            if (!string.IsNullOrWhiteSpace(cli.BaseUrl))
+            {
+                options.BaseUrl = cli.BaseUrl;
+            }
+        });
+
+        services.AddBuiltInTools(options =>
+        {
+            configuration.GetSection(ToolOptions.SectionName).Bind(options);
+        });
+
+        services.AddMcp(options =>
+        {
+            configuration.GetSection(McpOptions.SectionName).Bind(options);
+        });
+
+        services.AddReActAgent(options =>
+        {
+            configuration.GetSection(AgentOptions.SectionName).Bind(options);
+
+            if (!string.IsNullOrWhiteSpace(cli.Mode))
+            {
+                if (!Enum.TryParse<ReActMode>(cli.Mode, ignoreCase: true, out var mode))
+                {
+                    throw new InvalidOperationException(
+                        $"未知的推理模式 '{cli.Mode}'，可选值：native、textual、auto。");
+                }
+
+                options.Mode = mode;
+            }
+
+            if (cli.NoStream.HasValue)
+            {
+                options.Stream = !cli.NoStream.Value;
+            }
+        });
+
+        return services;
+    }
+
+    /// <summary>
+    /// 按配置建立 MCP 工具注册表。
+    /// </summary>
+    /// <returns>启用 MCP 且发现到工具时返回注册表，否则返回 <see langword="null"/>。</returns>
+    private static async Task<McpToolRegistry?> CreateMcpRegistryAsync(
+        IConfiguration configuration,
+        ILoggerFactory loggerFactory)
+    {
+        var options = new McpOptions();
+        configuration.GetSection(McpOptions.SectionName).Bind(options);
+
+        if (!options.Enabled || options.Servers.Count == 0)
+        {
+            return null;
+        }
+
+        var registry = await McpToolRegistryFactory
+            .CreateAsync(options, loggerFactory)
+            .ConfigureAwait(false);
+
+        return registry.Count > 0 ? registry : null;
+    }
+
+    /// <summary>
+    /// 执行单次问答。
+    /// </summary>
+    private static async Task<int> RunSingleTurnAsync(
+        IAgent agent,
+        CommandLineOptions cli,
+        CancellationToken ct)
+    {
+        var result = string.IsNullOrWhiteSpace(cli.SessionId)
+            ? await agent.RunAsync(cli.Input!, ct).ConfigureAwait(false)
+            : await agent.ResumeAsync(cli.SessionId, cli.Input!, ct).ConfigureAwait(false);
+
+        Console.WriteLine();
+        Console.WriteLine("────────────");
+        Console.WriteLine(result.Content);
+        Console.WriteLine();
+        Console.WriteLine($"迭代 {result.Iterations} 轮，token 用量 {result.Usage?.TotalTokens ?? 0}。");
+
+        return 0;
+    }
+
+    /// <summary>
+    /// 执行交互式问答。
+    /// </summary>
+    private static async Task<int> RunInteractiveAsync(
+        IAgent agent,
+        IToolRegistry toolRegistry,
+        string? initialSessionId,
+        CancellationToken ct)
+    {
+        Console.WriteLine("ReAct Agent 交互模式");
+        Console.WriteLine("  /exit      退出");
+        Console.WriteLine("  /tools     列出可用工具");
+        Console.WriteLine("  /session <标识> 切换或创建会话");
+        Console.WriteLine("  /new       开启不带历史的新会话");
+        Console.WriteLine();
+
+        var sessionId = initialSessionId;
+
+        while (!ct.IsCancellationRequested)
+        {
+            Console.Write(sessionId is null ? "> " : $"[{sessionId}] > ");
+            var line = Console.ReadLine();
+
+            if (line is null)
+            {
+                break;
+            }
+
+            line = line.Trim();
+
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            if (line is "/exit" or "/quit")
+            {
+                break;
+            }
+
+            if (line == "/tools")
+            {
+                PrintTools(toolRegistry);
+                continue;
+            }
+
+            if (line == "/new")
+            {
+                sessionId = null;
+                Console.WriteLine("已切换到无历史的新会话。");
+                continue;
+            }
+
+            if (line.StartsWith("/session", StringComparison.Ordinal))
+            {
+                sessionId = line["/session".Length..].Trim();
+                sessionId = sessionId.Length == 0 ? null : sessionId;
+                Console.WriteLine(sessionId is null ? "已切换到无历史的新会话。" : $"当前会话：{sessionId}");
+                continue;
+            }
+
+            var result = sessionId is null
+                ? await agent.RunAsync(line, ct).ConfigureAwait(false)
+                : await agent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
+
+            Console.WriteLine();
+            Console.WriteLine("────────────");
+            Console.WriteLine(result.Content);
+            Console.WriteLine();
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// 打印可用工具清单。
+    /// </summary>
+    private static void PrintTools(IToolRegistry registry)
+    {
+        var definitions = registry.Definitions;
+
+        Console.WriteLine($"可用工具（{definitions.Count} 个）：");
+
+        foreach (var definition in definitions)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"  {definition.Function.Name}");
+            Console.WriteLine($"    {definition.Function.Description}");
+            Console.WriteLine($"    参数：{definition.Function.Parameters.GetRawText()}");
+        }
+
+        Console.WriteLine();
+    }
 }
