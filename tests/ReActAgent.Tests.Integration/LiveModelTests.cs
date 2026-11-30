@@ -7,6 +7,7 @@ using ReActAgent.Core.Observability;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
+using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Termination;
 using ReActAgent.OpenAI;
 using ReActAgent.Tools;
@@ -61,7 +62,8 @@ public sealed class LiveModelTests
         var agent = CreateAgent(model, tools, options);
         var result = await agent.RunAsync("请计算 (123 + 456) * 7 的结果，必须使用 calculator 工具。");
 
-        result.Content.Should().Contain("4977");
+        // (123 + 456) * 7 = 579 * 7 = 4053
+        result.Content.Should().Contain("4053");
         result.Steps.Should().Contain(s => s.Phase == AgentStepPhase.Action && s.ToolName == "calculator");
     }
 
@@ -85,6 +87,101 @@ public sealed class LiveModelTests
         trace.Content.Should().NotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public async Task 真实模型_同一会话连续提问_第二次带上历史()
+    {
+        var environment = LiveEnvironment.TryCreate();
+        if (environment is null)
+        {
+            return;
+        }
+
+        var model = CreateModel(environment);
+        var options = new AgentOptions { Stream = false, MaxIterations = 3 };
+        var store = new InMemorySessionStore();
+
+        var agent = CreateAgent(model, new ToolRegistry(), options, sessions: store);
+
+        await agent.ResumeAsync("live-session", "我叫小明，请记住我的名字。");
+        var second = await agent.ResumeAsync("live-session", "我叫什么名字？");
+
+        second.Content.Should().Contain("小明");
+
+        var session = await store.GetOrCreateAsync("live-session");
+        session.Messages.Should().Contain(m => m.Role == ChatRole.User && m.Content.Contains("我叫小明"));
+    }
+
+    [Fact]
+    public async Task 真实模型_读写沙箱文件_落盘成功且越权路径被拒()
+    {
+        var environment = LiveEnvironment.TryCreate();
+        if (environment is null)
+        {
+            return;
+        }
+
+        var sandbox = Path.Combine(Path.GetTempPath(), $"live-sandbox-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(sandbox);
+
+        try
+        {
+            var toolOptions = new ToolOptions { SandboxRoot = sandbox };
+            var tools = new ToolRegistry();
+            tools.Register(new WriteFileTool(toolOptions));
+            tools.Register(new ReadFileTool(toolOptions));
+
+            var model = CreateModel(environment);
+            var options = new AgentOptions { Stream = false, MaxIterations = 6 };
+
+            var agent = CreateAgent(model, tools, options);
+            var result = await agent.RunAsync(
+                "请把内容 \"hello-live\" 写入 sandbox 目录下的 live.txt，然后读出来确认。");
+
+            result.Content.Should().NotBeNullOrWhiteSpace();
+            File.Exists(Path.Combine(sandbox, "live.txt")).Should().BeTrue();
+
+            // 越权路径必须被沙箱拒绝，不能写到临时目录之外。
+            var escaped = Path.Combine(Path.GetTempPath(), $"escaped-{Guid.NewGuid():N}.txt");
+            var readTool = new ReadFileTool(toolOptions);
+
+            var act = async () => await readTool.ExecuteAsync(new ToolCall
+            {
+                Id = "c1",
+                FunctionName = "read_file",
+                ArgumentsJson = System.Text.Json.JsonSerializer.Serialize(new { path = escaped }),
+            });
+
+            await act.Should().ThrowAsync<ToolExecutionException>();
+        }
+        finally
+        {
+            if (Directory.Exists(sandbox))
+            {
+                Directory.Delete(sandbox, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task 真实模型_纯对话_不触发任何工具()
+    {
+        var environment = LiveEnvironment.TryCreate();
+        if (environment is null)
+        {
+            return;
+        }
+
+        var model = CreateModel(environment);
+        var options = new AgentOptions { Stream = false, MaxIterations = 3 };
+        var tools = new ToolRegistry();
+        tools.Register(new CalculatorTool());
+
+        var agent = CreateAgent(model, tools, options);
+        var result = await agent.RunAsync("用一句话解释什么是幂等性，不要调用任何工具。");
+
+        result.Steps.Should().NotContain(s => s.Phase == AgentStepPhase.Action);
+    }
+
     private static OpenAiChatModel CreateModel(LiveEnvironment environment) =>
         new(
             new HttpClient(),
@@ -100,7 +197,8 @@ public sealed class LiveModelTests
         OpenAiChatModel model,
         IToolRegistry tools,
         AgentOptions options,
-        ITraceSink? trace = null)
+        ITraceSink? trace = null,
+        ISessionStore? sessions = null)
     {
         var strategy = ReasoningStrategyFactory.Create(ReActMode.NativeToolCall, model, options);
 
@@ -125,6 +223,7 @@ public sealed class LiveModelTests
             new ReActPromptBuilder(ReActMode.NativeToolCall),
             new ExponentialBackoffRetryPolicy(1, TimeSpan.FromSeconds(2)),
             options,
-            trace ?? NullTraceSink.Instance);
+            trace ?? NullTraceSink.Instance,
+            sessions);
     }
 }

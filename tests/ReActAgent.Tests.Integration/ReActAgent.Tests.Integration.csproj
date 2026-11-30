@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
     <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
     <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj" />
   </ItemGroup>
