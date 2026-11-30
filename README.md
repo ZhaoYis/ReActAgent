@@ -50,12 +50,18 @@ src/
 ├── ReActAgent.Abstractions   领域模型 + 端口接口 + 异常体系（零第三方依赖）
 ├── ReActAgent.Core            ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪
 ├── ReActAgent.OpenAI          OpenAI 协议适配器（DTO、映射、HTTP、SSE）
-├── ReActAgent.Tools           工具实现、注册表、JSON Schema 生成
+├── ReActAgent.Tools           工具实现、注册表、JSON Schema 生成、技能装载
 ├── ReActAgent.Mcp             MCP 客户端（自实现 JSON-RPC 2.0）
 └── ReActAgent.Cli             演示宿主（唯一允许写控制台的项目）
 tests/
 ├── ReActAgent.Tests           单元测试（零网络）
 └── ReActAgent.Tests.Integration  集成测试（需环境变量，缺失时自动跳过）
+samples/
+└── skills/demo-skill/         示例技能（SKILL.md 格式参考）
+scripts/
+├── check-coverage.sh          覆盖率门禁
+├── check-secrets.sh           密钥扫描
+└── check_coverage.py          覆盖率汇总与阈值判定
 ```
 
 依赖方向严格单向内：`Cli → (Core | OpenAI | Tools | Mcp) → Abstractions`。

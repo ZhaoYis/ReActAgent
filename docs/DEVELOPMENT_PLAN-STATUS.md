@@ -134,3 +134,39 @@ Agent 支持装载外部技能包（skill）：一个技能是一个含 `SKILL.m
 真实模型（MiniMax-M3.1-Flash）端到端验证：系统提示词出现技能清单 →
 模型调用 `load_skill(name="demo-skill")` → 轨迹记录该行动且观测为技能正文 →
 模型按正文逐条核对并给出结论。共 3 轮迭代、8689 token。
+
+## 7. 全面复核记录（2026-12）
+
+> 对全项目做了一轮"损坏 / 不一致 / 低效 / 不再需要"的复核，逐项处理结果如下。
+
+### 7.1 已修复（有充分证据）
+
+| # | 问题 | 根因 | 处理 |
+|---|---|---|---|
+| 1 | **会话存储锁字典无界增长**（内存泄漏） | `InMemorySessionStore` 为每个会话标识保存一个锁对象，只增不减 | 改为固定 64 条锁条带，同一会话仍互斥，锁内存恒定 |
+| 2 | **轨迹渲染器跨任务状态残留** | `ConsoleRenderer` 是进程单例，流式缓冲区只在输出最终答案时清理；任务异常结束时状态残留 | 新增 `Reset()`，每次任务开始前调用；Cli 首次被单测覆盖 |
+| 3 | **JSONL 轨迹高频写放大** | `StreamWriter` 开启 `AutoFlush`，每个内容增量一次写系统调用 | 内容增量走缓冲，步骤记录与释放时显式刷新 |
+| 4 | **MCP 配置重复绑定** | CLI 把配置绑定了两次，且容器内的 `IOptions<McpOptions>` 无人消费 | 只绑定一次并复用到工具发现与依赖注入 |
+| 5 | **会话列举与删除无宿主入口** | `ISessionStore.ListSessionIdsAsync` / `RemoveAsync` 只有测试在调用 | 交互模式新增 `/sessions` 与 `/session delete <标识>` |
+| 6 | **流式 DTO 文件名与内容不符** | `StreamChunkDto.cs` 内并无该类型 | 重命名为 `DeltaDto.cs` |
+| 7 | **测试输出目录混入含密钥的本地配置** | 引用 Cli 项目时，其配置文件随引用流入测试输出 | Cli 改用自定义 MSBuild 目标复制配置，只影响自身输出与发布目录 |
+
+### 7.2 已同步的文档偏差
+
+| 文档 | 修正内容 |
+|---|---|
+| `DEVELOPMENT_PLAN.md` §2 | 目录树从"目标态"改为当前真实结构（原文有 26 条路径不存在） |
+| `DEVELOPMENT_PLAN.md` §3 | 补 `IToolRegistry.Contains`、`ISessionStore` 的原子更新与列举/删除、`ISkillProvider` |
+| `ARCHITECTURE.md` | 单元测试数量由 107 改为 280+；补 `ISkillProvider` 端口、技能渐进式披露流程、技能相关安全边界与扩展点 |
+| `AGENTS.md` | 依赖表补 `YamlDotNet` 说明；扩展点索引补技能来源；参考文档补 4 份新文档 |
+| `README.md` | 项目结构补 `samples/` 与 `scripts/` |
+| `USAGE.md` | 交互模式指令补 `/sessions` 与 `/session delete` |
+
+### 7.3 已评估但决定不改
+
+| 项 | 原因 |
+|---|---|
+| `ISessionStore` / `IModelProvider` / `AgentSession.Metadata` 在应用路径上未被使用 | 属公开契约与扩展点（计划 §3 明确要求），删除会破坏扩展能力；仅在文档标注 |
+| `Directory.Packages.props` 中 `Microsoft.Extensions.Logging` 无直接引用 | 中央包管理开启传递版本钉定，该条目用于固定传递依赖版本，删除会让版本浮动 |
+| 会话内的系统提示词是首次运行时的快照 | 续接时保持历史一致性比"提示词永远最新"更重要；改写会让历史语义变得不可预测 |
+| 集成测试仍需真实密钥 | 已知限制，缺少环境变量时自动跳过而非失败 |

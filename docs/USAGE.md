@@ -41,7 +41,9 @@ dotnet run --project src/ReActAgent.Cli
 |---|---|
 | `/exit` | 退出 |
 | `/tools` | 列出当前可用工具 |
+| `/sessions` | 列出全部会话 |
 | `/session <标识>` | 切换或创建会话（后续提问带上历史） |
+| `/session delete <标识>` | 删除会话 |
 | `/new` | 开启不带历史的新会话 |
 
 ## 4. 配置项

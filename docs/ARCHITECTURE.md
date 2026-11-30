@@ -23,8 +23,10 @@
 
 - `Abstractions` 零第三方依赖，因此任何宿主（Web、控制台、Worker）都能引用它而不被拖入额外依赖。
 - `Core` 不知道 HTTP 的存在，因此整个 ReAct 循环可以只用假模型做单元测试——
-  仓库里 107 个单元测试全部离线运行。
+  仓库里 280+ 个单元测试全部离线运行。
 - 协议适配独立成项目，使得"换厂商"不需要碰引擎代码。
+- `Tools` 只额外引入 `YamlDotNet`（MIT、零传递依赖）用于解析技能包的 frontmatter，
+  协议适配与 MCP 仍全部手写。
 
 ## 2. 端口与适配器
 
@@ -35,7 +37,8 @@
 | `ITool` | 内置工具 / `McpTool` | 工具统一抽象 |
 | `IToolRegistry` | `ToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | 工具来源可组合 |
 | `ISessionStore` | `InMemorySessionStore` | 会话持久化 |
-| `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` | 轨迹输出 |
+| `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | 技能来源 |
+| `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` | 轨迹输出 |
 
 **关键点：主循环里没有 `if (mode == ...)`。**
 模式差异被封装在 `IReasoningStrategy` 的两个实现里，
@@ -94,6 +97,24 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 **一旦已经向调用方吐出过内容增量，就不再重试**——
 重试会让同一段文本被渲染两次，比直接失败更难理解。
 
+### 3.4 技能的渐进式披露
+
+技能是一份写给模型的操作说明（`SKILL.md`）。它采用**渐进式披露**：
+
+```
+系统提示词：只放技能的 name + description（几十个字）
+     ↓ 模型判断某个技能适用
+load_skill(name) → 工具观测返回技能正文（数千 token）
+     ↓
+模型按正文行动
+```
+
+这样做的原因是：一次性把全部技能正文塞进系统提示词，会让每轮上下文随技能数线性膨胀，
+而多数任务只会用到一两个技能。
+
+**为什么技能能力不需要改主循环**：`load_skill` 就是一个普通工具，
+"读取说明"走的是"工具 → 观测 → 下一轮"的既有通路。
+
 ## 4. 双模式对照
 
 | 维度 | NativeToolCall | Textual |
@@ -112,10 +133,11 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 风险 | 防线 |
 |---|---|
 | 路径穿越 | 先 `Path.GetFullPath` 规范化再校验前缀；解析符号链接链后二次校验 |
-| 网络越权 | 域名白名单 + 仅 http/https + 只读方法 + 超时 + 响应截断 |
+| 网络越权 | 域名白名单 + 仅 http/https + 方法白名单 + 超时 + 响应截断 |
 | 命令注入 | Shell 默认关闭 + 命令黑名单 + 拆分参数数组直接启动（不过 shell） |
-| 密钥泄漏 | 只走环境变量；不写入日志/轨迹/异常信息 |
-| 上下文膨胀 | 工具输出按 `MaxToolOutputChars` 截断 |
+| 密钥泄漏 | 只走环境变量；不写入日志/轨迹/异常信息；提交前用 `scripts/check-secrets.sh` 扫描 |
+| 上下文膨胀 | 工具输出按 `MaxToolOutputChars` 截断；技能只注入元数据、正文按需加载 |
+| 技能提示词注入 | 技能默认关闭；只从显式目录加载；清单为符号链接即拒绝；`load_skill` 只接受技能名不接受路径 |
 
 ## 6. 扩展点
 
@@ -126,4 +148,5 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 新推理方式 | 实现 `IReasoningStrategy`，在 `ReasoningStrategyFactory` 注册 |
 | 新终止条件 | 实现 `ITerminationStrategy`，加入 `CompositeTerminationStrategy` |
 | 持久化会话 | 实现 `ISessionStore`，替换 `InMemorySessionStore` |
+| 新技能来源 | 实现 `ISkillProvider`，替换 `FileSystemSkillProvider` |
 | 外部观测平台 | 实现 `ITraceSink`，如 Langfuse / OpenTelemetry |

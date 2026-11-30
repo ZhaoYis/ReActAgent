@@ -4,6 +4,7 @@
 #
 # 阈值定义在 scripts/check_coverage.py 的 THRESHOLDS 中：
 #   Abstractions ≥ 85%、Core/OpenAI/Tools ≥ 80%、Mcp ≥ 60%。
+#   Cli 是演示宿主（主体是依赖装配），不纳入阈值判定。
 #
 # 依赖：dotnet SDK、python3。覆盖率数据由 coverlet.collector 生成。
 

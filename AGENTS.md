@@ -63,9 +63,12 @@ ReActAgent.Cli
 | `ReActAgent.Abstractions` | 领域模型 + 端口接口 + 异常体系 | **无**（零第三方包） |
 | `ReActAgent.Core` | ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪 | Abstractions |
 | `ReActAgent.OpenAI` | OpenAI 协议适配器（DTO、映射、HTTP、SSE） | Abstractions |
-| `ReActAgent.Tools` | 工具实现、注册表、JSON Schema 生成 | Abstractions |
+| `ReActAgent.Tools` | 工具实现、注册表、JSON Schema 生成、技能装载 | Abstractions |
 | `ReActAgent.Mcp` | MCP 客户端与 MCP 工具注册表 | Abstractions |
 | `ReActAgent.Cli` | 演示宿主、配置装配 | 全部实现层 |
+
+> 第三方包只允许出现在实现层：`Tools` 引入 `YamlDotNet`（MIT、零传递依赖）解析技能包
+> 的 frontmatter；其余协议适配与 MCP 仍全部手写，不引入任何厂商 SDK 或 MCP SDK。
 
 **禁止项（违反即需重构）**
 
@@ -532,6 +535,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的会话存储 | `ISessionStore` | `src/ReActAgent.Core/Sessions/` |
 | 新的追踪输出 | `ITraceSink` | `src/ReActAgent.Core/Observability/` |
 | 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Core/Prompting/` |
+| 新的技能来源 | `ISkillProvider` | `src/ReActAgent.Tools/Skills/` |
 
 ---
 
@@ -541,6 +545,10 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 |---|---|
 | `docs/DEVELOPMENT_PLAN.md` | 路线图、架构设计、里程碑、验收标准、风险表 |
 | `docs/DEVELOPMENT_PLAN-STATUS.md` | 执行进度、与原计划的差异、过程中修复的缺陷、已知限制 |
+| `docs/REMEDIATION_PLAN.md` | 遗留问题的逐项修复计划与执行记录 |
+| `docs/SKILL_DESIGN.md` | 技能注入与使用的设计方案 |
+| `docs/SKILL_IMPLEMENTATION_PLAN.md` | 技能支持的实施任务计划 |
+| `docs/ACCEPTANCE_CHECKLIST.md` | 验收清单（可执行命令） |
 | `docs/ARCHITECTURE.md` | 分层详解与数据流 |
 | `docs/USAGE.md` | 配置项、CLI 用法、工具清单、服务商配置 |
 

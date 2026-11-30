@@ -65,117 +65,81 @@
 
 ---
 
-## 2. 目录结构（目标态）
+## 2. 目录结构（当前态）
+
+> 本节已按最终实现同步。与原始设计稿的差异见
+> [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 第 2 节。
 
 ```
 ReActAgent-Demo/
-├── ReActAgent.sln
-├── Directory.Build.props            # 公共编译属性
-├── Directory.Packages.props         # 中央包版本管理
+├── ReActAgent.slnx                    # 解决方案（.slnx 格式）
+├── Directory.Build.props              # 全仓库编译期约束
+├── Directory.Packages.props           # 中央包版本管理
 ├── .editorconfig
+├── nuget.config                       # 固定包源，避免多源导致的还原不稳定
 ├── .gitignore
 ├── README.md
+├── AGENTS.md                          # 开发规范（强制约束）
 ├── docs/
-│   ├── DEVELOPMENT_PLAN.md          # 本文档
-│   ├── ARCHITECTURE.md              # 架构说明（Phase 7 产出）
-│   └── USAGE.md                     # 使用手册（Phase 8 产出）
+│   ├── DEVELOPMENT_PLAN.md            # 本文档
+│   ├── DEVELOPMENT_PLAN-STATUS.md     # 执行进度与实现差异
+│   ├── REMEDIATION_PLAN.md            # 遗留问题修复计划与执行记录
+│   ├── SKILL_DESIGN.md                # 技能支持设计方案
+│   ├── SKILL_IMPLEMENTATION_PLAN.md   # 技能支持实施任务计划
+│   ├── ACCEPTANCE_CHECKLIST.md        # 验收清单（可执行命令）
+│   ├── ARCHITECTURE.md                # 分层详解与数据流
+│   └── USAGE.md                       # 使用手册
+├── scripts/
+│   ├── check-coverage.sh              # 覆盖率门禁
+│   ├── check-secrets.sh               # 密钥扫描
+│   └── check_coverage.py              # 覆盖率汇总与阈值判定
+├── samples/
+│   └── skills/demo-skill/SKILL.md     # 示例技能
 ├── src/
-│   ├── ReActAgent.Abstractions/
-│   │   ├── Models/
-│   │   │   ├── ChatRole.cs
-│   │   │   ├── ChatMessage.cs
-│   │   │   ├── ToolCall.cs
-│   │   │   ├── ToolDefinition.cs
-│   │   │   ├── ToolResult.cs
-│   │   │   ├── ChatRequest.cs
-│   │   │   ├── ChatResponse.cs
-│   │   │   ├── ChatResponseChunk.cs
-│   │   │   ├── TokenUsage.cs
-│   │   │   └── FinishReason.cs
-│   │   ├── Abstractions/
-│   │   │   ├── IChatModel.cs
-│   │   │   ├── ITool.cs
-│   │   │   ├── IToolRegistry.cs
-│   │   │   ├── IModelProvider.cs
-│   │   │   ├── IAgent.cs
-│   │   │   └── ISessionStore.cs
-│   │   └── Exceptions/
-│   │       ├── ReActException.cs
-│   │       ├── ModelInvocationException.cs
-│   │       ├── ProtocolException.cs
-│   │       ├── ToolNotFoundException.cs
-│   │       ├── ToolExecutionException.cs
-│   │       └── MaxIterationsExceededException.cs
-│   ├── ReActAgent.Core/
-│   │   ├── ReActAgent.cs
-│   │   ├── AgentOptions.cs
-│   │   ├── AgentResult.cs
-│   │   ├── Reasoning/
-│   │   │   ├── IReasoningStrategy.cs
-│   │   │   ├── ReasoningStep.cs
-│   │   │   ├── NativeToolCallStrategy.cs
-│   │   │   ├── TextualReasoningStrategy.cs
-│   │   │   └── Textual/{ThoughtParser,ActionParser,FinalAnswerParser}.cs
-│   │   ├── Termination/
-│   │   │   ├── ITerminationStrategy.cs
-│   │   │   ├── FinalAnswerTerminationStrategy.cs
-│   │   │   ├── MaxIterationsTerminationStrategy.cs
-│   │   │   └── CompositeTerminationStrategy.cs
-│   │   ├── Execution/
-│   │   │   ├── ToolExecutor.cs
-│   │   │   └── ToolExecutionOptions.cs
-│   │   ├── Prompting/
-│   │   │   ├── IPromptBuilder.cs
-│   │   │   └── ReActPromptBuilder.cs
-│   │   ├── Sessions/
-│   │   │   ├── AgentSession.cs
-│   │   │   └── InMemorySessionStore.cs
-│   │   ├── Observability/
-│   │   │   ├── ITraceSink.cs
-│   │   │   ├── AgentStep.cs
-│   │   │   ├── ConsoleTraceSink.cs
-│   │   │   ├── JsonlTraceSink.cs
-│   │   │   └── MemoryTraceSink.cs
-│   │   ├── Resilience/ExponentialBackoffRetryPolicy.cs
-│   │   └── Extensions/ServiceCollectionExtensions.cs
-│   ├── ReActAgent.OpenAI/
-│   │   ├── OpenAiOptions.cs
-│   │   ├── OpenAiChatModel.cs
-│   │   ├── OpenAiModelProvider.cs
-│   │   ├── OpenAiProtocolMapper.cs
-│   │   ├── Dtos/*.cs
-│   │   ├── Streaming/{SseStreamReader,SseEvent}.cs
-│   │   └── Extensions/ServiceCollectionExtensions.cs
-│   ├── ReActAgent.Tools/
-│   │   ├── ToolRegistry.cs
-│   │   ├── CompositeToolRegistry.cs
-│   │   ├── ToolSchemaFactory.cs
-│   │   ├── ToolAttribute.cs
-│   │   ├── Options/ToolOptions.cs
-│   │   └── BuiltIn/{CalculatorTool,DateTimeTool,FileTool,HttpTool,ShellTool}.cs
-│   ├── ReActAgent.Mcp/
-│   │   ├── McpOptions.cs
-│   │   ├── McpClient.cs
-│   │   ├── McpToolRegistry.cs
-│   │   ├── McpTool.cs
-│   │   └── Transports/{IMcpTransport,StdioMcpTransport,HttpMcpTransport}.cs
-│   └── ReActAgent.Cli/
-│       ├── Program.cs
-│       ├── CommandLineOptions.cs
-│       ├── Commands/{ReplCommand,SingleTurnCommand}.cs
-│       ├── ConsoleRenderer.cs
+│   ├── ReActAgent.Abstractions/       # 领域模型 + 端口 + 异常（零第三方依赖）
+│   │   ├── IAgent.cs  IChatModel.cs  IModelProvider.cs
+│   │   ├── ISessionStore.cs  ISkillProvider.cs  ITool.cs  IToolRegistry.cs
+│   │   ├── Exceptions/                # 7 个异常类型
+│   │   └── Models/                    # 17 个领域模型
+│   ├── ReActAgent.Core/               # ReAct 引擎
+│   │   ├── ReActAgent.cs  AgentOptions.cs  TokenUsageTotals.cs
+│   │   ├── Execution/                  # 工具执行器与执行参数
+│   │   ├── Extensions/                 # DI 装配入口
+│   │   ├── Observability/              # 轨迹输出（4 种实现）
+│   │   ├── Prompting/                  # 提示词构建（含技能感知装饰器）
+│   │   ├── Reasoning/                  # 双模式推理策略与文本解析器
+│   │   ├── Resilience/                 # 重试策略
+│   │   ├── Sessions/                   # 内存会话存储与配置
+│   │   └── Termination/                # 终止策略组合
+│   ├── ReActAgent.OpenAI/             # OpenAI 协议适配
+│   │   ├── OpenAiChatModel.cs  OpenAiModelProvider.cs
+│   │   ├── OpenAiOptions.cs  OpenAiProtocolMapper.cs
+│   │   ├── Dtos/                       # 协议 DTO（internal）
+│   │   ├── Extensions/                 # DI 装配入口
+│   │   └── Streaming/                  # SSE 解析
+│   ├── ReActAgent.Tools/              # 工具层
+│   │   ├── ToolRegistry.cs  CompositeToolRegistry.cs  ToolBase.cs
+│   │   ├── ToolAttribute.cs  ToolDiscovery.cs  ToolSchemaFactory.cs
+│   │   ├── PathSafety.cs               # 路径安全公共逻辑
+│   │   ├── BuiltIn/                    # 6 个内置工具 + 表达式求值器
+│   │   ├── Extensions/                 # DI 装配入口
+│   │   ├── Options/                    # 工具配置
+│   │   └── Skills/                     # 技能装载与 load_skill 工具
+│   ├── ReActAgent.Mcp/                # MCP 客户端（自实现 JSON-RPC 2.0）
+│   │   ├── IMcpTransport.cs  McpClient.cs  McpTool.cs  McpToolRegistry.cs
+│   │   ├── McpToolDescriptor.cs  McpToolRegistryFactory.cs
+│   │   ├── McpOptions.cs  McpProtocol.cs  McpException.cs
+│   │   ├── Extensions/                 # DI 装配入口
+│   │   └── Transports/                 # stdio 与 http 双传输
+│   └── ReActAgent.Cli/                # 演示宿主（唯一允许写控制台的项目）
+│       ├── Program.cs  CommandLineOptions.cs  ConsoleRenderer.cs
 │       └── appsettings.json
 └── tests/
-    ├── ReActAgent.Tests/
-    │   ├── Fakes/{ScriptedChatModel,StubHttpMessageHandler,RecordingTool}.cs
-    │   ├── Core/*.cs
-    │   ├── OpenAI/*.cs
-    │   └── Tools/*.cs
-    └── ReActAgent.Tests.Integration/
-        └── LiveModelTests.cs
+    ├── ReActAgent.Tests/              # 单元测试（零网络）
+    │   ├── Cli/  Core/  Domain/  Fakes/  Mcp/  OpenAI/  Tools/
+    └── ReActAgent.Tests.Integration/   # 集成测试（需环境变量，缺失时自动跳过）
+        ├── LiveEnvironment.cs  LiveModelTests.cs  McpLiveTests.cs
 ```
-
----
 
 ## 3. 核心契约（签名级设计，实施时以此为准）
 
@@ -196,10 +160,11 @@ public interface ITool
     Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default);
 }
 
-// —— 工具注册表（可组合：内置 / MCP / 自定义）
+// —— 工具注册表（可组合：内置 / 技能 / MCP / 自定义）
 public interface IToolRegistry
 {
-    IReadOnlyCollection<ToolDefinition> Definitions { get; }
+    IReadOnlyList<ToolDefinition> Definitions { get; }
+    bool Contains(string name);
     ITool Resolve(string name);                                 // 找不到抛 ToolNotFoundException
 }
 
@@ -224,7 +189,16 @@ public interface ISessionStore
 {
     Task<AgentSession> GetOrCreateAsync(string sessionId, CancellationToken ct = default);
     Task SaveAsync(AgentSession session, CancellationToken ct = default);
-    Task<IReadOnlyList<string>> ListAsync(CancellationToken ct = default);
+    Task<AgentSession> UpdateAsync(string sessionId, Func<AgentSession, AgentSession> updater, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> ListSessionIdsAsync(CancellationToken ct = default);
+    Task<bool> RemoveAsync(string sessionId, CancellationToken ct = default);
+}
+
+// —— 技能来源
+public interface ISkillProvider
+{
+    IReadOnlyList<AgentSkill> List();
+    AgentSkill? Find(string name);                              // 大小写不敏感；未找到返回 null
 }
 ```
 
@@ -235,7 +209,11 @@ public interface ISessionStore
 - `ToolResult`：`ToolCallId + Content + IsError`；失败同样可回填为 `role=tool` 消息。
 - `ChatRequest`：`Messages + Tools + Temperature + MaxTokens + TopP + StopSequences + Stream + ToolChoice + ExtraBody`（`ExtraBody` 用于透传厂商扩展字段，如 `reasoning_content`）。
 - `ChatResponseChunk`：`ContentDelta + ToolCallDeltas(带 Index) + FinishReason + Usage`。
+- `AgentSkill`：`Name + Description + Body + SourcePath? + Resources`（来源路径不进入提示词）。
 - 全部集合属性对外只读（`IReadOnlyList<T>`），杜绝外部篡改。
+
+> 本节签名与 `src/ReActAgent.Abstractions` 保持一致；差异说明见
+> [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 第 2 节。
 
 ---
 

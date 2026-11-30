@@ -12,6 +12,9 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 
 # 项目名 -> 最低行覆盖率（百分比）
+#
+# 只对实现层设定阈值：Cli 是演示宿主，主体是依赖装配而非可测试的业务逻辑，
+# 因此不纳入阈值判定（它在报告中仍会出现，但标记为“无阈值”）。
 THRESHOLDS = {
     "ReActAgent.Abstractions": 85.0,
     "ReActAgent.Core": 80.0,
