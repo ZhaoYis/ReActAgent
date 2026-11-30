@@ -288,8 +288,12 @@ public interface ISessionStore
 
 1. `FinalAnswerTerminationStrategy`：识别最终答案（Native 模式：无 tool_calls 的 assistant 回复；Textual 模式：出现 `Final Answer:`）。
 2. `MaxIterationsTerminationStrategy`：`MaxIterations` 硬上限。
-3. `TimeBudgetTerminationStrategy`（可选）：整体超时预算。
-4. `ConsecutiveErrorTerminationStrategy`（可选）：连续 N 次工具错误即终止，防止死循环。
+3. `ConsecutiveErrorTerminationStrategy`：连续 N 次工具错误即终止，防止死循环。
+
+> **超时预算的落地方式**：整体超时预算未实现为终止策略，而是由
+> `AgentOptions.TaskTimeout` + 取消令牌实现——超时会中止正在进行的模型调用与工具执行，
+> 并抛出 `AgentTimeoutException` 与"用户主动取消"区分开。终止策略只负责"何时收敛"，
+> 超时属于"被迫中止"，语义不同。
 
 ### 4.3 错误与韧性
 
@@ -341,11 +345,11 @@ public interface ISessionStore
 | `calculator` | `expression` | 表达式求值，禁止反射/类型名访问；除零等异常转为错误 Observation |
 | `current_time` | `timezone?` | 默认 UTC+本地 |
 | `read_file` / `write_file` / `list_directory` | `path`, `content?` | 限定在 `ToolOptions.SandboxRoot` 内；拒绝 `..` 穿越与符号链接逃逸；单文件大小上限 |
-| `http_request` | `url`, `method?`, `body?`, `headers?` | 域名白名单 `ToolOptions.AllowedHosts`；仅 http/https；超时上限；响应体截断 |
+| `http_request` | `url`, `method?`, `body?`, `headers?` | 域名白名单 `ToolOptions.AllowedHosts`；方法白名单 `ToolOptions.AllowedMethods`（默认仅 `GET`/`HEAD`，写入类方法需显式放开）；仅 http/https；超时上限；响应体截断 |
 | `run_shell` | `command` | **默认禁用**（`EnableShellTool=false`）；启用需显式配置 + 命令黑名单；执行超时强制 |
 | MCP 工具 | 由服务器提供 | 名称加服务器前缀避免冲突（如 `mcp__github__create_issue`） |
 
-工具注册：既支持 `[Tool]` 特性 + 反射自动注册（`ToolRegistry.AddFromAssembly`），也支持手工 `new` 注入。
+工具注册：既支持 `[Tool]` 特性 + 反射自动注册（`ToolDiscovery.RegisterFromAssembly`），也支持手工 `new` 注入。
 
 ---
 
@@ -354,10 +358,10 @@ public interface ISessionStore
 | 段 | 键 | 默认 | 说明 |
 |---|---|---|---|
 | `OpenAI` | `BaseUrl` | `https://api.openai.com/v1` | OpenAI 兼容地址 |
-| | `ApiKey` | 空 | 优先读 `OPENAI_API_KEY` |
+| | `ApiKey` | 空 | 优先读 `OPENAI_API_KEY`；**禁止写入入库的配置文件** |
 | | `Model` | `gpt-4o-mini` | 优先读 `OPENAI_MODEL` |
 | | `TimeoutSeconds` | `120` | 单次请求超时 |
-| | `MaxRetries` | `3` | 失败重试次数 |
+| | `MaxRetries` | `3` | 失败重试次数（实际配置项为 `Agent:MaxModelRetries`） |
 | | `Organization` | 空 | 可选 |
 | `Agent` | `Mode` | `NativeToolCall` | `NativeToolCall` / `Textual` / `Auto` |
 | | `MaxIterations` | `12` | ReAct 循环上限 |
@@ -366,12 +370,22 @@ public interface ISessionStore
 | | `ParallelToolCalls` | `true` | 同轮多工具并行 |
 | | `Stream` | `true` | 是否流式 |
 | | `SystemPrompt` | 空 | 自定义系统提示词（覆盖默认模板） |
-| | `Session.MaxSessions` | `1000` | 内存会话上限 |
-| | `Session.MaxMessagesPerSession` | `500` | 单会话消息上限 |
+| | `MaxToolOutputChars` | `4000` | 工具输出截断长度 |
+| | `MaxConsecutiveErrors` | `3` | 连续工具错误达该次数即终止 |
+| | `ToolTimeout` | `00:00:30` | 单次工具调用超时 |
+| | `TaskTimeout` | `00:05:00` | 单次任务总时长上限，超时抛 `AgentTimeoutException` |
+| | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
+| `Session` | `MaxSessions` | `1000` | 内存会话上限 |
+| | `MaxMessagesPerSession` | `500` | 单会话消息上限 |
+| | `TimeToLive` | `1.00:00:00` | 会话存活时长 |
 | `Tools` | `SandboxRoot` | `./.sandbox` | 文件工具根目录 |
 | | `AllowedHosts` | 空数组 | HTTP 工具白名单（空 = 禁止 HTTP） |
+| | `AllowedMethods` | `["GET","HEAD"]` | HTTP 允许的请求方法 |
 | | `EnableShellTool` | `false` | Shell 工具开关 |
-| | `MaxToolOutputChars` | `4000` | 工具输出截断长度 |
+| | `MaxFileSizeBytes` | `1048576` | 单文件大小上限 |
+| | `HttpTimeoutSeconds` | `30` | HTTP 请求超时 |
+| | `MaxHttpResponseChars` | `20000` | HTTP 响应体截断长度 |
+| | `ShellTimeoutSeconds` | `30` | Shell 命令超时 |
 | `Mcp` | `Enabled` | `false` | MCP 总开关 |
 | | `Servers[]` | 空 | 服务器列表 |
 | `Tracing` | `Console` | `true` | 控制台轨迹 |
@@ -430,17 +444,23 @@ public interface ISessionStore
 
 | 分类 | 覆盖点 | 位置 |
 |---|---|---|
-| 领域模型 | 不可变性、集合只读、`ToolCall` JSON 保真 | `Core/ModelTests.cs` |
+| 领域模型 | 不可变性、集合只读、`ToolCall` JSON 保真 | `Domain/ModelTests.cs` |
 | ReAct 循环 | 正常收敛、最大迭代、工具错误后自我纠正、多工具并行、空响应 | `Core/ReActAgentTests.cs` |
 | 文本解析 | 大小写、空行、代码块包裹、JSON/文本/数字三种参数、多 Action、缺失字段 | `Core/TextualParserTests.cs` |
 | 终止策略 | Final Answer 命中、迭代上限、连续错误终止 | `Core/TerminationTests.cs` |
 | 工具执行 | 异常→Observation、超时、工具不存在、并发顺序稳定 | `Core/ToolExecutorTests.cs` |
 | 会话 | 创建/续接/隔离、容量截断、并发访问 | `Core/SessionTests.cs` |
+| 依赖注入 | 会话存储注册、协作者可解析、工具与协议层装配 | `Core/ServiceCollectionExtensionsTests.cs`、`Tools/ServiceCollectionExtensionsTests.cs`、`OpenAI/ServiceCollectionExtensionsTests.cs` |
+| 轨迹输出 | 控制台汇聚、JSONL 写入与释放、内存轨迹 | `Core/CompositeTraceSinkTests.cs`、`Core/JsonlTraceSinkTests.cs`、`Core/MemoryTraceSinkTests.cs` |
 | 协议映射 | 请求 JSON 字段（`tools`/`tool_choice`/`stream`）、响应反序列化、未知字段忽略、`ExtraBody` 透传 | `OpenAI/MappingTests.cs` |
 | SSE | 分片边界、空行/`[DONE]`、注释行、tool_call 分片聚合、异常载荷 | `OpenAI/SseParsingTests.cs` |
 | HTTP 层 | 4xx/5xx/429 → 重试与异常映射、超时、非 JSON 响应 | `OpenAI/OpenAiChatModelTests.cs` |
-| 工具实现 | 计算器边界与非法表达式、文件沙箱逃逸拒绝、HTTP 域名白名单拦截、Shell 默认禁用 | `Tools/*.cs` |
-| 集成（需密钥） | 真实模型跑通一轮 ReAct、流式、MCP 工具发现 | `ReActAgent.Tests.Integration/LiveModelTests.cs`，`[Trait("Category","Integration")]`，缺环境变量自动跳过 |
+| 工具实现 | 计算器边界与非法表达式、文件沙箱逃逸拒绝、HTTP 域名白名单与方法白名单拦截、Shell 默认禁用与黑名单 | `Tools/*.cs` |
+| MCP | 握手、工具列举与调用、错误响应、连接关闭、双传输失败路径、服务器降级 | `Mcp/McpClientTests.cs`、`Mcp/McpToolRegistryTests.cs`、`Mcp/HttpMcpTransportTests.cs`、`Mcp/StdioMcpTransportTests.cs` |
+| 集成（需密钥） | 真实模型跑通一轮 ReAct、流式、会话记忆、沙箱读写与越权拒绝、MCP 工具发现 | `ReActAgent.Tests.Integration/LiveModelTests.cs`、`ReActAgent.Tests.Integration/McpLiveTests.cs`，`[Trait("Category","Integration")]`，缺环境变量自动跳过 |
+
+**覆盖率门禁**：`bash scripts/check-coverage.sh` 校验 Abstractions ≥ 85%、Core/OpenAI/Tools ≥ 80%、Mcp ≥ 60%。
+**验收清单**：`docs/ACCEPTANCE_CHECKLIST.md` 把第 15 章的验收标准拆成可执行命令。
 
 **测试原则**：单测默认零网络；HTTP 通过 `StubHttpMessageHandler` 拦截；模型通过 `ScriptedChatModel` 脚本化。
 
@@ -498,10 +518,10 @@ public interface ISessionStore
 - [x] M4 Core 引擎（循环/终止/执行器/重试/提示词）
 - [x] M5 双模式推理策略
 - [x] M6 工具层与内置工具
-- [x] M7 会话记忆与可观测
-- [x] M8 CLI 与配置装配
-- [x] M9 MCP 集成
-- [x] M10 测试补齐（107 个单元测试 + 3 个集成测试）
+- [x] M7 会话记忆与可观测（接线修复见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md) 批次 A）
+- [x] M8 CLI 与配置装配（接线修复见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md) 批次 A）
+- [x] M9 MCP 集成（含三项缺陷修复，见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md)）
+- [x] M10 测试补齐（215 个单元测试 + 8 个集成测试，覆盖率全部达标）
 - [x] M11 文档与最终联调
 
 ---

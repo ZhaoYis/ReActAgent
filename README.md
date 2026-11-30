@@ -36,7 +36,11 @@ export OPENAI_BASE_URL=https://api.openai.com/v1
 export OPENAI_MODEL=gpt-4o-mini
 ```
 
+本机长期使用也可以把私有配置写进 `src/ReActAgent.Cli/appsettings.Development.json`
+（该文件已被 `.gitignore` 排除）；提交前用 `bash scripts/check-secrets.sh` 扫描。
+
 其余配置见 `src/ReActAgent.Cli/appsettings.json`，完整说明见 [docs/USAGE.md](docs/USAGE.md)。
+验收步骤见 [docs/ACCEPTANCE_CHECKLIST.md](docs/ACCEPTANCE_CHECKLIST.md)。
 
 ## 项目结构
 

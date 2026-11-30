@@ -2,6 +2,9 @@
 
 > 记录 `docs/DEVELOPMENT_PLAN.md` 执行过程中**实际实现**与**原计划**的差异，
 > 以及对应的取舍理由。
+>
+> 里程碑全部完成后又做了一轮复核，修复了“代码已写却未接线”的遗留问题，
+> 逐项记录见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md) 与本文第 5 节。
 
 ## 1. 里程碑完成情况
 
@@ -14,11 +17,11 @@
 | M4 Core 引擎 | ✅ | 循环、终止策略、工具执行器、重试策略、提示词 |
 | M5 双模式推理策略 | ✅ | NativeToolCall / Textual + 三个文本解析器 |
 | M6 工具层 | ✅ | 注册表、Schema 生成、6 个内置工具、符号链接防护 |
-| M7 会话记忆与可观测 | ✅ | `InMemorySessionStore`（原子更新）、3 种 TraceSink |
-| M8 CLI 与配置 | ✅ | REPL + 单次模式、DI 装配、ConsoleRenderer |
-| M9 MCP | ✅ | stdio + http 双传输，JSON-RPC 2.0 自实现 |
-| M10 测试 | ✅ | 107 个单元测试 + 3 个集成测试 |
-| M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md |
+| M7 会话记忆与可观测 | ✅ | `InMemorySessionStore`（原子更新）、4 种 TraceSink；接线问题已修复（见第 5 节 A1/A2） |
+| M8 CLI 与配置 | ✅ | REPL + 单次模式、DI 装配、ConsoleRenderer；接线问题已修复（见第 5 节） |
+| M9 MCP | ✅ | stdio + http 双传输，JSON-RPC 2.0 自实现；修复 3 项缺陷（见第 5 节） |
+| M10 测试 | ✅ | 215 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
+| M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md / 验收清单 |
 
 ## 2. 与原计划的主要差异
 
@@ -54,3 +57,39 @@
 | Shell 工具不支持管道与重定向 | 刻意绕过 shell 解析以降低注入风险 |
 | MCP HTTP 传输只取首个 SSE 事件 | 覆盖"一次请求一次响应"的常见用法；流式 MCP 工具未支持 |
 | 集成测试需真实密钥 | 无密钥时 early-return 跳过，不会失败 |
+| 会话存储仅进程内存 | 跨进程续接需替换 `ISessionStore` 实现 |
+
+## 5. 遗留问题修复记录
+
+> 完整的逐项方案见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md)。本节只记录结论。
+
+### 5.1 “代码已写却未接线”的功能失效
+
+| # | 问题 | 根因 | 修复 |
+|---|---|---|---|
+| A1 | **会话记忆完全失效**：`--session`、`/session` 与 `EnableSessionMemory` 全部无效 | `ISessionStore` 从未在 DI 注册，`GetService` 恒返回 null | Core 以 `TryAdd` 注册 `InMemorySessionStore`，新增 `Session` 配置段 |
+| A2 | **JSONL 轨迹无法落盘** | `JsonlTraceSink` 从未被实例化，`Tracing:JsonlPath` 配置项不存在 | 新增 `CompositeTraceSink` 与 `TracingOptions`，CLI 按配置组装输出目标 |
+| A3 | **HTTP 工具的 `Body` 参数从未生效** | 方法白名单硬编码为 GET/HEAD，写入类请求一律被拒 | 新增 `Tools:AllowedMethods` 白名单，允许的方法下真正发送请求体与请求头 |
+| A4 | **任务超时与用户中断无法区分** | 超时同样抛 `OperationCanceledException` | 新增 `AgentTimeoutException`，超时与 Ctrl+C 分别提示 |
+
+### 5.2 复核中发现的真实缺陷
+
+| # | 缺陷 | 影响 | 修复 |
+|---|---|---|---|
+| 1 | `McpClient.InitializeAsync` 在启动读取循环**之前**等待响应 | MCP 握手必然死锁，功能完全不可用 | 读取循环提前到请求之前启动 |
+| 2 | `HttpMcpTransport` 把 `Accept` 当作**内容**头添加 | HTTP 传输每次发送都抛异常，MCP 的 http 模式不可用 | 改用 `HttpRequestMessage` 的请求头 |
+| 3 | `McpToolRegistry` 不释放客户端 | stdio 子进程与 HTTP 连接在进程退出后残留 | 注册表实现 `IAsyncDisposable`，CLI 用 `await using` 持有 |
+| 4 | 集成用例的期望值 `(123+456)*7 = 4977` 算错 | 用例永远无法通过 | 修正为 `4053` |
+
+### 5.3 工程基线
+
+| 项 | 修复前 | 修复后 |
+|---|---|---|
+| 单元测试数量 | 107 | 215 |
+| 集成测试数量 | 3（全部空跑） | 8（已对真实模型验证） |
+| Core 覆盖率 | 78.49% | 88.66% |
+| OpenAI 覆盖率 | 74.65% | 86.74% |
+| Tools 覆盖率 | 55.45% | 82.89% |
+| Mcp 覆盖率 | 0% | 78.16% |
+| 覆盖率门禁 | 无 | `scripts/check-coverage.sh` |
+| 密钥扫描 | 无 | `scripts/check-secrets.sh` |

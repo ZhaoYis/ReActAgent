@@ -4,7 +4,11 @@
 > **代码已写却未接线**、**覆盖率未达标**、**含真实密钥**三类未完成项。
 > 本文档给出逐项修复方案，作为后续提交的执行基线。
 >
-> **状态**：待执行　**基线 commit**：`b106504`
+> **状态**：✅ 已全部执行完毕
+> **基线 commit**：`b106504`　**完成 commit**：`e7a724e`（C1 起）
+> **结论摘要**：4 项接线失效全部修复，测试从 107 增至 215 个，覆盖率全部达标并加门禁；
+> 复核过程中额外发现并修复了 3 个 MCP 真实缺陷（握手死锁、Accept 头误用、客户端泄漏）
+> 与 1 个集成用例的期望值错误。逐条结论见 [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 第 5 节。
 
 ---
 
@@ -33,6 +37,10 @@
 | D2 | 任务超时的异常类型 | 新增 `AgentTimeoutException : ReActException`，与用户 Ctrl+C 的 `OperationCanceledException` 区分 | 需在 Abstractions 新增类型，按规范拆分提交 |
 | D3 | 会话容量配置位置 | 新增 `Session` 配置段（`MaxSessions`/`MaxMessagesPerSession`/`TimeToLive`），与计划 §9 对齐 | 配置项新增，文档同步 |
 | D4 | 密钥治理方式 | `appsettings.json` 恢复为空值 + 真实配置放 `appsettings.Development.json`（gitignored） | 现有本地配置需迁移 |
+
+> 四项决策均按建议方案执行。执行中额外发现两项计划未覆盖的问题，已一并处理：
+> Core 的 DI 装配在未注册日志时会抛异常（已改为日志可选），
+> 以及 MCP 客户端的握手死锁、Accept 头误用与客户端泄漏三个缺陷。
 
 ---
 
@@ -386,24 +394,34 @@ $ grep -rn "ISessionStore\|InMemorySessionStore" src
 
 ---
 
-## 4. 提交清单（按执行顺序）
+## 4. 提交清单（实际执行记录）
 
-| # | 提交信息 | 批次 | 前置 |
+> 执行顺序与原计划略有调整：C1（密钥治理）提到最前执行，以消除密钥误入库的风险；
+> A4 按规范拆成 3 个提交；MCP 部分因复核中发现真实缺陷，额外拆出 3 个修复提交。
+
+| # | 提交信息 | 批次 | 状态 |
 |---|---|---|---|
-| 1 | `feat(abstractions): 新增 AgentTimeoutException` | A | — |
-| 2 | `feat(core): 任务超时时抛出专用异常并移除失效的TimeBudget枚举` | A | 1 |
-| 3 | `fix(cli): 区分任务超时与用户中断的提示` | A | 2 |
-| 4 | `fix(core): 注册会话存储使会话记忆在宿主中真正生效` | A | — |
-| 5 | `feat(core): 新增 CompositeTraceSink 并接入 JSONL 轨迹输出` | A | — |
-| 6 | `feat(tools): HTTP 工具方法白名单可配置并支持请求体与请求头` | A | — |
-| 7 | `test(mcp): 补充 MCP 客户端、传输与工具注册表的单元测试` | B | — |
-| 8 | `test(abstractions): 补充领域模型不可变性与 JSON 保真的单元测试` | B | — |
-| 9 | `test(tools): 补充工具发现、时间工具、Shell 工具与 DI 装配的单元测试` | B | — |
-| 10 | `test(core): 补充轨迹输出与 DI 装配的单元测试` | B | 5 |
-| 11 | `chore(scripts): 增加覆盖率门禁脚本并纳入提交前自检` | B | 7–10 |
-| 12 | `chore(cli): 移除配置文件中的真实密钥并改用不入库的开发环境配置` | C | — |
-| 13 | `test(integration): 补充真实模型与 MCP 服务器的验收用例与执行清单` | C | 4 |
-| 14 | `docs: 同步配置清单、里程碑状态与遗留问题修复记录` | C | 1–13 |
+| 1 | `chore(cli): 移除配置文件中的真实密钥并改用不入库的开发环境配置` | C1 | ✅ `e7a724e` |
+| 2 | `feat(abstractions): 新增 AgentTimeoutException` | A4 | ✅ `98a4c12` |
+| 3 | `feat(core): 任务超时时抛出专用异常并移除失效的TimeBudget枚举` | A4 | ✅ `77fcd3f` |
+| 4 | `fix(cli): 区分任务超时与用户中断的提示` | A4 | ✅ `5148673` |
+| 5 | `fix(core): 依赖注入装配在未注册日志时不再抛出解析异常` | 额外 | ✅ `cdbcc95` |
+| 6 | `fix(core): 注册会话存储使会话记忆在宿主中真正生效` | A1 | ✅ `640d570` |
+| 7 | `feat(core): 新增 CompositeTraceSink 并接入 JSONL 轨迹输出` | A2 | ✅ `796cde1` |
+| 8 | `feat(tools): HTTP 工具方法白名单可配置并支持请求体与请求头` | A3 | ✅ `fd2fa59` |
+| 9 | `fix(mcp): 初始化前启动读取循环避免握手死锁` | 额外 | ✅ `be1f0dc` |
+| 10 | `test(mcp): 补充 MCP 客户端协议流程与 stdio 传输的单元测试` | B1 | ✅ `4a10fdf` |
+| 11 | `fix(mcp): HTTP 传输把Accept错当内容头导致发送必然失败` | B1 | ✅ `452427f` |
+| 12 | `fix(mcp): 注册表释放时一并释放客户端避免子进程残留` | B1 | ✅ `bcf9b13` |
+| 13 | `test(abstractions): 补充领域模型不可变性与 JSON 保真的单元测试` | B2 | ✅ `a80f0dc` |
+| 14 | `test(tools): 补充工具发现、时间工具、Shell 工具与 DI 装配的单元测试` | B3 | ✅ `ed6f989` |
+| 15 | `test(openai): 补充模型提供方与协议层 DI 装配的单元测试` | B3 | ✅ `1f2ccd4` |
+| 16 | `chore(scripts): 增加覆盖率门禁脚本并纳入提交前自检` | B4 | ✅ `2f16f0f` |
+| 17 | `test(integration): 补充真实模型与 MCP 服务器的验收用例与执行清单` | C3 | ✅ `88360eb` |
+| 18 | `docs: 同步配置清单、里程碑状态与遗留问题修复记录` | C2 | ✅ 本次提交 |
+
+**最终结果**：215 个单元测试 + 8 个集成测试全部通过；覆盖率 Abstractions 96.67%、
+Core 88.66%、OpenAI 86.74%、Tools 82.89%、Mcp 78.16%，全部达标。
 
 ## 5. 依赖关系
 
