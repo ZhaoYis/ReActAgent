@@ -1,0 +1,104 @@
+using System.Text;
+using Microsoft.Extensions.Logging;
+using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Models;
+
+namespace ReActAgent.Core.Reasoning;
+
+/// <summary>
+/// 基于原生 function calling 的推理策略。
+/// </summary>
+/// <remarks>
+/// <para><b>提示词格式：</b>不依赖任何私有格式，工具清单通过协议的 <c>tools</c> 字段传递。</para>
+/// <para><b>适用模型能力：</b>要求模型支持 function calling；
+/// 不支持时应改用 <see cref="TextualReasoningStrategy"/>。</para>
+/// <para><b>解析失败的降级：</b>本策略不存在文本解析环节，
+/// 因此没有解析失败的可能；服务端返回协议异常时以异常形式上抛，由 Agent 统一重试。</para>
+/// </remarks>
+public sealed class NativeToolCallStrategy : IReasoningStrategy
+{
+    private readonly IChatModel _model;
+    private readonly AgentOptions _options;
+    private readonly ILogger<NativeToolCallStrategy> _logger;
+
+    /// <summary>
+    /// 使用给定的模型客户端与运行参数初始化策略。
+    /// </summary>
+    /// <param name="model">模型客户端。</param>
+    /// <param name="options">运行参数。</param>
+    /// <param name="logger">可选的日志记录器。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="model"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public NativeToolCallStrategy(IChatModel model, AgentOptions options, ILogger<NativeToolCallStrategy>? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _model = model;
+        _options = options;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<NativeToolCallStrategy>.Instance;
+    }
+
+    /// <summary>
+    /// 基于当前上下文推导下一步行动。
+    /// </summary>
+    /// <param name="context">推理上下文，包含消息历史、可用工具与增量回调。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的推理。</param>
+    /// <returns>本次推理的产出。</returns>
+    /// <exception cref="Abstractions.Exceptions.ModelInvocationException">模型调用失败时抛出。</exception>
+    /// <exception cref="Abstractions.Exceptions.ProtocolException">响应无法解析为约定协议结构时抛出。</exception>
+    public async Task<ReasoningStep> NextStepAsync(ReasoningContext context, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var request = new ChatRequest
+        {
+            Messages = context.Messages,
+            Tools = context.Tools,
+            Temperature = _options.Temperature,
+            MaxTokens = _options.MaxTokens,
+            Stream = _options.Stream,
+        };
+
+        if (!_options.Stream)
+        {
+            var response = await _model.CompleteAsync(request, ct).ConfigureAwait(false);
+            return Build(response.Content, response.ToolCalls, response.Usage);
+        }
+
+        var content = new StringBuilder();
+        var accumulator = new ToolCallAccumulator();
+        TokenUsage? usage = null;
+
+        await foreach (var chunk in _model.StreamAsync(request, ct).ConfigureAwait(false))
+        {
+            if (chunk.ContentDelta.Length > 0)
+            {
+                content.Append(chunk.ContentDelta);
+
+                if (context.OnContentDelta is not null)
+                {
+                    await context.OnContentDelta(chunk.ContentDelta, ct).ConfigureAwait(false);
+                }
+            }
+
+            foreach (var delta in chunk.ToolCallDeltas)
+            {
+                accumulator.Add(delta);
+            }
+
+            // 流式协议把用量放在最后一个分片，这里持续覆盖直到拿到为止。
+            usage ??= chunk.Usage;
+        }
+
+        var toolCalls = accumulator.Build();
+
+        _logger.LogDebug("原生工具调用推理完成。工具调用数 {ToolCalls}", toolCalls.Count);
+
+        return Build(content.ToString(), toolCalls, usage);
+    }
+
+    private static ReasoningStep Build(string content, IReadOnlyList<ToolCall> toolCalls, TokenUsage? usage) =>
+        toolCalls.Count > 0
+            ? ReasoningStep.Action(toolCalls, usage: usage)
+            : ReasoningStep.Final(content, usage: usage);
+}

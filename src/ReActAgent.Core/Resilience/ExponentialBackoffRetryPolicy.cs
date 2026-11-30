@@ -1,0 +1,105 @@
+using Microsoft.Extensions.Logging;
+using ReActAgent.Abstractions.Exceptions;
+
+namespace ReActAgent.Core.Resilience;
+
+/// <summary>
+/// 指数退避重试策略。
+/// </summary>
+/// <remarks>
+/// <para>退避公式为 <c>base × 2^attempt</c>，并叠加 0 到 25% 的随机抖动：
+/// 抖动用于打散多个并发请求的重试时刻，避免形成尖峰。</para>
+/// <para>默认只对限流（429）、服务端错误（5xx）与无状态码的网络故障重试；
+/// 鉴权失败、参数错误等确定性失败不重试。</para>
+/// </remarks>
+public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
+{
+    private readonly int _maxRetries;
+    private readonly TimeSpan _baseDelay;
+    private readonly TimeSpan _maxDelay;
+    private readonly ILogger _logger;
+
+    /// <summary>
+    /// 使用给定的参数初始化重试策略。
+    /// </summary>
+    /// <param name="maxRetries">最大重试次数；小于 0 视为 0。</param>
+    /// <param name="baseDelay">基准延迟；小于等于零表示不等待。</param>
+    /// <param name="maxDelay">单次等待的上限；小于等于零时按基准延迟的 32 倍计算。</param>
+    /// <param name="logger">可选的日志记录器。</param>
+    public ExponentialBackoffRetryPolicy(
+        int maxRetries,
+        TimeSpan baseDelay,
+        TimeSpan? maxDelay = null,
+        ILogger? logger = null)
+    {
+        _maxRetries = Math.Max(0, maxRetries);
+        _baseDelay = baseDelay < TimeSpan.Zero ? TimeSpan.Zero : baseDelay;
+        _maxDelay = maxDelay.HasValue && maxDelay.Value > TimeSpan.Zero ? maxDelay.Value : _baseDelay * 32;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+    }
+
+    /// <summary>
+    /// 执行一个操作，失败时按策略重试。
+    /// </summary>
+    /// <typeparam name="T">操作的返回类型。</typeparam>
+    /// <param name="operation">待执行的操作。</param>
+    /// <param name="shouldRetry">可选的额外重试判定；返回 <see langword="false"/> 表示不再重试。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的重试等待。</param>
+    /// <returns>操作成功后的返回值。</returns>
+    public async Task<T> ExecuteAsync<T>(
+        Func<CancellationToken, Task<T>> operation,
+        Func<Exception, bool>? shouldRetry = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        var predicate = shouldRetry ?? IsRetryable;
+
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await operation(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (attempt < _maxRetries && !ct.IsCancellationRequested && predicate(ex))
+            {
+                var delay = ComputeDelay(attempt);
+                _logger.LogWarning(ex, "调用失败（第 {Attempt} 次尝试），将在 {Delay} 后重试。", attempt + 1, delay);
+                await Task.Delay(delay, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 判断异常是否属于可重试的故障。
+    /// </summary>
+    /// <param name="exception">待判定的异常。</param>
+    /// <returns>可重试返回 <see langword="true"/>。</returns>
+    /// <remarks>
+    /// 限流（429）与服务端错误（5xx）是瞬时故障，重试有意义；
+    /// 鉴权失败（401/403）与地址错误（404）是配置问题，重试只会浪费时间。
+    /// </remarks>
+    private static bool IsRetryable(Exception exception) =>
+        exception is ModelInvocationException { StatusCode: null or 429 } ||
+        exception is ModelInvocationException { StatusCode: >= 500 };
+
+    private TimeSpan ComputeDelay(int attempt)
+    {
+        if (_baseDelay <= TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var multiplier = 1 << Math.Min(attempt, 16);
+        var delay = _baseDelay * multiplier;
+
+        if (delay > _maxDelay)
+        {
+            delay = _maxDelay;
+        }
+
+        // 叠加 0~25% 抖动，打散并发重试的尖峰。
+        var jitterFactor = 1.0 + (Random.Shared.NextDouble() * 0.25);
+        return TimeSpan.FromTicks((long)(delay.Ticks * jitterFactor));
+    }
+}

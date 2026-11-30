@@ -1,0 +1,362 @@
+using Microsoft.Extensions.Logging;
+using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
+using ReActAgent.Core.Execution;
+using ReActAgent.Core.Observability;
+using ReActAgent.Core.Prompting;
+using ReActAgent.Core.Reasoning;
+using ReActAgent.Core.Resilience;
+using ReActAgent.Core.Termination;
+
+namespace ReActAgent.Core;
+
+/// <summary>
+/// 驱动"推理—行动—观测"循环的通用 ReAct 智能体。
+/// </summary>
+/// <remarks>
+/// <para><b>职责边界：</b>本类只负责循环编排——决定何时推理、何时执行工具、
+/// 何时把观测回喂模型、何时收敛并给出最终答案。
+/// 如何推理由 <see cref="IReasoningStrategy"/> 决定，
+/// 何时终止由 <see cref="ITerminationStrategy"/> 决定，
+/// 工具如何执行由 <see cref="ToolExecutor"/> 决定。</para>
+/// <para><b>线程安全：</b>本类无可变状态，允许并发使用；
+/// 但并发使用同一会话标识时，消息历史可能相互覆盖，
+/// 因此建议每个并发任务使用独立的会话标识。</para>
+/// <para><b>失败语义：</b>工具失败会被降级为错误观测回喂模型，不中断流程；
+/// 模型调用失败在重试耗尽后上抛；迭代超限抛出
+/// <see cref="MaxIterationsExceededException"/>。</para>
+/// </remarks>
+public sealed class ReActAgent : IAgent
+{
+    private readonly IReasoningStrategy _strategy;
+    private readonly IToolRegistry _tools;
+    private readonly ITerminationStrategy _termination;
+    private readonly ToolExecutor _executor;
+    private readonly IPromptBuilder _promptBuilder;
+    private readonly IRetryPolicy _retryPolicy;
+    private readonly AgentOptions _options;
+    private readonly ISessionStore? _sessions;
+    private readonly ITraceSink _trace;
+    private readonly ILogger<ReActAgent> _logger;
+
+    /// <summary>
+    /// 使用给定的协作对象初始化智能体。
+    /// </summary>
+    /// <param name="strategy">推理策略。</param>
+    /// <param name="tools">工具注册表。</param>
+    /// <param name="termination">终止策略。</param>
+    /// <param name="executor">工具执行器。</param>
+    /// <param name="promptBuilder">系统提示词构建器。</param>
+    /// <param name="retryPolicy">模型调用重试策略。</param>
+    /// <param name="options">运行参数。</param>
+    /// <param name="trace">可选的轨迹输出目标。</param>
+    /// <param name="sessions">可选的会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
+    /// <param name="logger">可选的日志记录器。</param>
+    /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
+    public ReActAgent(
+        IReasoningStrategy strategy,
+        IToolRegistry tools,
+        ITerminationStrategy termination,
+        ToolExecutor executor,
+        IPromptBuilder promptBuilder,
+        IRetryPolicy retryPolicy,
+        AgentOptions options,
+        ITraceSink? trace = null,
+        ISessionStore? sessions = null,
+        ILogger<ReActAgent>? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(strategy);
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(termination);
+        ArgumentNullException.ThrowIfNull(executor);
+        ArgumentNullException.ThrowIfNull(promptBuilder);
+        ArgumentNullException.ThrowIfNull(retryPolicy);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _strategy = strategy;
+        _tools = tools;
+        _termination = termination;
+        _executor = executor;
+        _promptBuilder = promptBuilder;
+        _retryPolicy = retryPolicy;
+        _options = options;
+        _trace = trace ?? NullTraceSink.Instance;
+        _sessions = sessions;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ReActAgent>.Instance;
+    }
+
+    /// <summary>
+    /// 在全新会话中执行一次 ReAct 任务。
+    /// </summary>
+    /// <param name="userInput">用户的原始输入。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的推理与工具执行。</param>
+    /// <returns>包含最终答案与完整轨迹的执行结果。</returns>
+    /// <exception cref="MaxIterationsExceededException">达到迭代上限仍未产出最终答案时抛出。</exception>
+    /// <exception cref="ModelInvocationException">模型调用失败且重试耗尽时抛出。</exception>
+    public Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default) =>
+        RunInternalAsync(sessionId: null, userInput, ct);
+
+    /// <summary>
+    /// 在既有会话中继续执行一次 ReAct 任务，模型可利用历史上下文。
+    /// </summary>
+    /// <param name="sessionId">会话标识；不存在时会自动创建。</param>
+    /// <param name="userInput">用户的原始输入。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的推理与工具执行。</param>
+    /// <returns>包含最终答案与完整轨迹的执行结果。</returns>
+    /// <exception cref="MaxIterationsExceededException">达到迭代上限仍未产出最终答案时抛出。</exception>
+    /// <exception cref="ModelInvocationException">模型调用失败且重试耗尽时抛出。</exception>
+    public Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
+        RunInternalAsync(sessionId, userInput, ct);
+
+    private async Task<AgentResult> RunInternalAsync(string? sessionId, string userInput, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userInput);
+
+        using var budget = CreateTimeBudget(ct);
+        var token = budget?.Token ?? ct;
+
+        var messages = await BuildInitialMessagesAsync(sessionId, userInput, token).ConfigureAwait(false);
+
+        var steps = new List<AgentStep>();
+        var usage = new TokenUsageTotals();
+        var consecutiveErrors = 0;
+
+        for (var iteration = 0; iteration < _options.MaxIterations; iteration++)
+        {
+            var step = await NextStepWithRetryAsync(messages, token).ConfigureAwait(false);
+            usage.Add(step.Usage);
+
+            if (step.Kind == ReasoningStepKind.FinalAnswer)
+            {
+                return await CompleteAsync(sessionId, messages, steps, usage, iteration, step.FinalAnswer ?? string.Empty, token)
+                    .ConfigureAwait(false);
+            }
+
+            if (step.Kind == ReasoningStepKind.Unknown)
+            {
+                // 模型没有遵守协议格式：回填一条纠正提示让它重来，而不是直接失败。
+                _logger.LogDebug("第 {Iteration} 轮未能解析出行动或答案，回填格式纠正提示。", iteration);
+                messages.Add(ChatMessage.User(
+                    "[系统提示] 上一条回复未能被解析为可执行的行动或最终答案。"
+                    + "请严格按约定格式回复：需要调用工具时输出 Action 与 Action Input；信息足够时直接输出 Final Answer。"));
+                continue;
+            }
+
+            RecordReasoning(iteration, step, steps);
+
+            messages.Add(ChatMessage.Assistant(step.Thought ?? string.Empty, step.ToolCalls));
+            RecordActions(iteration, step.ToolCalls, steps);
+
+            var results = await _executor.ExecuteAsync(step.ToolCalls, token).ConfigureAwait(false);
+            var allFailed = AppendObservations(iteration, step.ToolCalls, results, messages, steps);
+
+            consecutiveErrors = allFailed ? consecutiveErrors + 1 : 0;
+
+            var decision = _termination.ShouldTerminate(new TerminationContext
+            {
+                Iteration = iteration + 1,
+                Messages = messages,
+                HasToolCalls = true,
+                ConsecutiveErrors = consecutiveErrors,
+            });
+
+            if (decision.ShouldTerminate && decision.Reason != TerminationReason.MaxIterations)
+            {
+                _logger.LogInformation("ReAct 循环因 {Reason} 提前终止：{Detail}", decision.Reason, decision.Detail);
+
+                var lastObservation = results.Count > 0 ? results[^1].Content : "Agent 已停止执行。";
+                return await CompleteAsync(sessionId, messages, steps, usage, iteration, lastObservation, token)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        throw new MaxIterationsExceededException(_options.MaxIterations, steps);
+    }
+
+    /// <summary>
+    /// 组装本次任务的消息历史。
+    /// </summary>
+    private async Task<List<ChatMessage>> BuildInitialMessagesAsync(string? sessionId, string userInput, CancellationToken ct)
+    {
+        var messages = new List<ChatMessage>();
+
+        if (_sessions is not null && sessionId is not null && _options.EnableSessionMemory)
+        {
+            var session = await _sessions.GetOrCreateAsync(sessionId, ct).ConfigureAwait(false);
+            messages.AddRange(session.Messages);
+        }
+
+        var systemPrompt = _options.SystemPrompt ?? _promptBuilder.BuildSystemPrompt(_tools.Definitions);
+        if (!messages.Exists(m => m.Role == ChatRole.System))
+        {
+            messages.Insert(0, ChatMessage.System(systemPrompt));
+        }
+
+        messages.Add(ChatMessage.User(userInput));
+        return messages;
+    }
+
+    /// <summary>
+    /// 推导下一步行动，并在可重试故障上重试。
+    /// </summary>
+    /// <remarks>
+    /// 一旦已经把内容增量吐给调用方，就不再重试：
+    /// 重试会让同���段内容被渲染两次，比直接失败更难理解。
+    /// </remarks>
+    private async Task<ReasoningStep> NextStepWithRetryAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct)
+    {
+        var emittedDelta = false;
+
+        var context = new ReasoningContext
+        {
+            Messages = messages,
+            Tools = _tools.Definitions,
+            OnContentDelta = (delta, _) =>
+            {
+                emittedDelta = true;
+                _trace.OnContentDelta(delta);
+                return Task.CompletedTask;
+            },
+        };
+
+        bool ShouldRetry(Exception exception) =>
+            !emittedDelta &&
+            exception is ModelInvocationException { StatusCode: null or 429 or >= 500 };
+
+        return await _retryPolicy.ExecuteAsync(
+            async token =>
+            {
+                emittedDelta = false;
+                return await _strategy.NextStepAsync(context, token).ConfigureAwait(false);
+            },
+            ShouldRetry,
+            ct).ConfigureAwait(false);
+    }
+
+    private void RecordReasoning(int iteration, ReasoningStep step, List<AgentStep> steps)
+    {
+        if (string.IsNullOrWhiteSpace(step.Thought))
+        {
+            return;
+        }
+
+        var traceStep = new AgentStep
+        {
+            Iteration = iteration,
+            Phase = AgentStepPhase.Reasoning,
+            Thought = step.Thought,
+        };
+
+        steps.Add(traceStep);
+        _trace.OnStep(traceStep);
+    }
+
+    private void RecordActions(int iteration, IReadOnlyList<ToolCall> toolCalls, List<AgentStep> steps)
+    {
+        foreach (var call in toolCalls)
+        {
+            var traceStep = new AgentStep
+            {
+                Iteration = iteration,
+                Phase = AgentStepPhase.Action,
+                ToolName = call.FunctionName,
+                ArgumentsJson = call.ArgumentsJson,
+            };
+
+            steps.Add(traceStep);
+            _trace.OnStep(traceStep);
+        }
+    }
+
+    /// <summary>
+    /// 把工具结果回填为消息并记录观测轨迹。
+    /// </summary>
+    /// <returns>本轮全部工具调用是否都失败。</returns>
+    private bool AppendObservations(
+        int iteration,
+        IReadOnlyList<ToolCall> toolCalls,
+        IReadOnlyList<ToolResult> results,
+        List<ChatMessage> messages,
+        List<AgentStep> steps)
+    {
+        var allFailed = results.Count > 0;
+
+        for (var i = 0; i < results.Count; i++)
+        {
+            var result = results[i];
+            var toolName = i < toolCalls.Count ? toolCalls[i].FunctionName : "unknown";
+
+            messages.Add(ChatMessage.Tool(result.ToolCallId, result.Content));
+
+            var traceStep = new AgentStep
+            {
+                Iteration = iteration,
+                Phase = AgentStepPhase.Observation,
+                ToolName = toolName,
+                Observation = result.Content,
+                IsError = result.IsError,
+            };
+
+            steps.Add(traceStep);
+            _trace.OnStep(traceStep);
+
+            if (!result.IsError)
+            {
+                allFailed = false;
+            }
+        }
+
+        return allFailed;
+    }
+
+    private async Task<AgentResult> CompleteAsync(
+        string? sessionId,
+        List<ChatMessage> messages,
+        List<AgentStep> steps,
+        TokenUsageTotals usage,
+        int iteration,
+        string content,
+        CancellationToken ct)
+    {
+        messages.Add(ChatMessage.Assistant(content));
+
+        var traceStep = new AgentStep
+        {
+            Iteration = iteration,
+            Phase = AgentStepPhase.FinalAnswer,
+            FinalAnswer = content,
+        };
+
+        steps.Add(traceStep);
+        _trace.OnStep(traceStep);
+
+        if (_sessions is not null && sessionId is not null && _options.EnableSessionMemory)
+        {
+            await _sessions
+                .UpdateAsync(sessionId, session => session with { Messages = [.. messages] }, ct)
+                .ConfigureAwait(false);
+        }
+
+        return new AgentResult
+        {
+            Content = content,
+            Steps = steps,
+            Usage = usage.Build(),
+            Iterations = iteration + 1,
+            SessionId = sessionId,
+        };
+    }
+
+    private CancellationTokenSource? CreateTimeBudget(CancellationToken ct)
+    {
+        if (_options.TaskTimeout <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        source.CancelAfter(_options.TaskTimeout);
+        return source;
+    }
+}

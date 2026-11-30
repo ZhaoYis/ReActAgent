@@ -1,0 +1,113 @@
+using ReActAgent.Core.Reasoning;
+
+namespace ReActAgent.Core;
+
+/// <summary>
+/// 配置 ReAct 循环的运行参数。
+/// </summary>
+/// <remarks>
+/// 对应配置文件的 <c>Agent</c> 段。所有参数均可通过配置覆盖，
+/// 代码内默认值面向"稳定、低成本、不产生副作用"的通用场景。
+/// </remarks>
+public sealed class AgentOptions
+{
+    /// <summary>
+    /// 配置文件中的配置段名称。
+    /// </summary>
+    public const string SectionName = "Agent";
+
+    /// <summary>
+    /// 获取或设置 ReAct 的推理模式。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="ReActMode.Auto"/> 会依据模型提供方是否支持原生工具调用自动选择。
+    /// </remarks>
+    public ReActMode Mode { get; set; } = ReActMode.NativeToolCall;
+
+    /// <summary>
+    /// 获取或设置单次任务允许的最大迭代轮数。
+    /// </summary>
+    /// <remarks>
+    /// 达到上限仍未产出最终答案时会抛出
+    /// <see cref="Abstractions.Exceptions.MaxIterationsExceededException"/>。
+    /// </remarks>
+    public int MaxIterations { get; set; } = 12;
+
+    /// <summary>
+    /// 获取或设置单次模型调用失败后的最大重试次数。
+    /// </summary>
+    /// <remarks>
+    /// 仅对可重试故障（限流、服务端错误）生效；协议错误不重试。
+    /// </remarks>
+    public int MaxModelRetries { get; set; } = 2;
+
+    /// <summary>
+    /// 获取或设置重试的基准延迟；实际延迟按指数增长并叠加抖动。
+    /// </summary>
+    public TimeSpan RetryBaseDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// 获取或设置采样温度；<see langword="null"/> 表示沿用模型服务端默认值。
+    /// </summary>
+    public double? Temperature { get; set; }
+
+    /// <summary>
+    /// 获取或设置单次回复的最大 token 数。
+    /// </summary>
+    public int? MaxTokens { get; set; }
+
+    /// <summary>
+    /// 获取或设置是否以流式方式调用模型。
+    /// </summary>
+    /// <remarks>
+    /// 流式下工具参数需要跨分片聚合，因此只有在参数完整后才会执行工具。
+    /// </remarks>
+    public bool Stream { get; set; } = true;
+
+    /// <summary>
+    /// 获取或设置是否并行执行同一轮中的多个工具调用。
+    /// </summary>
+    /// <remarks>
+    /// 并行执行能显著降低延迟，但要求工具之间彼此无副作用依赖。
+    /// </remarks>
+    public bool ParallelToolCalls { get; set; } = true;
+
+    /// <summary>
+    /// 获取或设置连续工具错误达到多少次后终止循环。
+    /// </summary>
+    /// <remarks>
+    /// 该阈值用于防止模型在同一个失败工具上反复重试而空耗预算。
+    /// </remarks>
+    public int MaxConsecutiveErrors { get; set; } = 3;
+
+    /// <summary>
+    /// 获取或设置单次工具调用的超时时间。
+    /// </summary>
+    public TimeSpan ToolTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// 获取或设置写入轨迹的工具输出最大字符数，超出部分会被截断。
+    /// </summary>
+    public int MaxToolOutputChars { get; set; } = 4000;
+
+    /// <summary>
+    /// 获取或设置自定义系统提示词。
+    /// </summary>
+    /// <remarks>
+    /// 留空时使用 <c>ReActPromptBuilder</c> 生成的默认提示词。
+    /// </remarks>
+    public string? SystemPrompt { get; set; }
+
+    /// <summary>
+    /// 获取或设置是否启用会话记忆。
+    /// </summary>
+    public bool EnableSessionMemory { get; set; } = true;
+
+    /// <summary>
+    /// 获取或设置单次任务允许的最长执行时间。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="TimeSpan.Zero"/> 表示不限制。
+    /// </remarks>
+    public TimeSpan TaskTimeout { get; set; } = TimeSpan.Zero;
+}
