@@ -89,6 +89,18 @@ dotnet run --project src/ReActAgent.Cli
 | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
 | `TaskTimeout` | `00:05:00` | 单次任务总时长上限 |
 
+### Session 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `MaxSessions` | `1000` | 同时保留的会话数量上限，超出后淘汰最久未更新的会话 |
+| `MaxMessagesPerSession` | `500` | 单会话消息条数上限，超出后丢弃最早的消息 |
+| `TimeToLive` | `1.00:00:00` | 会话存活时长，超时后下次访问视为新会话；`00:00:00` 表示永不过期 |
+
+> 会话存储默认是**进程内存**实现：会话只在同一个 CLI 进程内有效，
+> 退出进程即丢失。交互模式用 `/session <标识>` 切换会话，
+> 单次模式用 `--session <标识>` 指定。
+
 ### Tools 段
 
 | 键 | 默认 | 说明 |

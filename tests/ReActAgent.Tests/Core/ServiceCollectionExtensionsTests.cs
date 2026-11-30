@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
+using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Termination;
 using ReActAgent.Tools;
 
@@ -31,5 +33,71 @@ public sealed class ServiceCollectionExtensionsTests
         provider.GetService<IPromptBuilder>().Should().NotBeNull();
         provider.GetService<ITraceSink>().Should().NotBeNull();
         provider.GetService<ToolExecutor>().Should().NotBeNull();
+    }
+
+    [Fact]
+    public void AddReActAgent_未显式注册会话存储_默认解析出内存会话存储()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        var store = provider.GetService<ISessionStore>();
+
+        store.Should().NotBeNull();
+        store.Should().BeOfType<InMemorySessionStore>();
+    }
+
+    [Fact]
+    public void AddReActAgent_宿主自行注册会话存储_使用宿主的实现()
+    {
+        using var provider = new ServiceCollection()
+            .AddSingleton<ISessionStore, InMemorySessionStore>()
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<ISessionStore>().Should().BeOfType<InMemorySessionStore>();
+    }
+
+    [Fact]
+    public void AddReActAgent_配置会话容量_选项按配置生效()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent(configureSessions: options =>
+            {
+                options.MaxSessions = 2;
+                options.MaxMessagesPerSession = 1;
+                options.TimeToLive = TimeSpan.FromMinutes(5);
+            })
+            .BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
+
+        options.MaxSessions.Should().Be(2);
+        options.MaxMessagesPerSession.Should().Be(1);
+        options.TimeToLive.Should().Be(TimeSpan.FromMinutes(5));
+        provider.GetRequiredService<ISessionStore>().Should().BeOfType<InMemorySessionStore>();
+    }
+
+    [Fact]
+    public async Task ResumeAsync_使用装配出的会话存储_第二次提问带上历史()
+    {
+        var model = new ScriptedChatModel()
+            .EnqueueText("第一个回答")
+            .EnqueueText("第二个回答");
+
+        using var provider = new ServiceCollection()
+            .AddSingleton<IChatModel>(model)
+            .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
+            .AddReActAgent(options => options.Stream = false)
+            .BuildServiceProvider();
+
+        var agent = provider.GetRequiredService<IAgent>();
+
+        await agent.ResumeAsync("session-1", "第一个问题");
+        await agent.ResumeAsync("session-1", "第二个问题");
+
+        model.Requests[1].Messages.Should().Contain(m => m.Role == ChatRole.User && m.Content == "第一个问题");
+        model.Requests[1].Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.Content == "第一个回答");
     }
 }

@@ -10,6 +10,7 @@ using ReActAgent.Core;
 using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
+using ReActAgent.Core.Sessions;
 using ReActAgent.Mcp;
 using ReActAgent.Mcp.Extensions;
 using ReActAgent.OpenAI;
@@ -211,26 +212,28 @@ internal static class Program
             configuration.GetSection(McpOptions.SectionName).Bind(options);
         });
 
-        services.AddReActAgent(options =>
-        {
-            configuration.GetSection(AgentOptions.SectionName).Bind(options);
-
-            if (!string.IsNullOrWhiteSpace(cli.Mode))
+        services.AddReActAgent(
+            options =>
             {
-                if (!Enum.TryParse<ReActMode>(cli.Mode, ignoreCase: true, out var mode))
+                configuration.GetSection(AgentOptions.SectionName).Bind(options);
+
+                if (!string.IsNullOrWhiteSpace(cli.Mode))
                 {
-                    throw new InvalidOperationException(
-                        $"未知的推理模式 '{cli.Mode}'，可选值：native、textual、auto。");
+                    if (!Enum.TryParse<ReActMode>(cli.Mode, ignoreCase: true, out var mode))
+                    {
+                        throw new InvalidOperationException(
+                            $"未知的推理模式 '{cli.Mode}'，可选值：native、textual、auto。");
+                    }
+
+                    options.Mode = mode;
                 }
 
-                options.Mode = mode;
-            }
-
-            if (cli.NoStream.HasValue)
-            {
-                options.Stream = !cli.NoStream.Value;
-            }
-        });
+                if (cli.NoStream.HasValue)
+                {
+                    options.Stream = !cli.NoStream.Value;
+                }
+            },
+            sessions => configuration.GetSection(SessionOptions.SectionName).Bind(sessions));
 
         return services;
     }
