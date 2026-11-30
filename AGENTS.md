@@ -1,86 +1,62 @@
-# AGENTS.md — ReActAgent-Demo 开发规范
+# AGENTS.md — 开发规范
 
-> 本文件是本仓库的**强制性开发规范**，面向所有参与本项目的人与 AI 编码助手。
-> 与 `docs/DEVELOPMENT_PLAN.md`（路线图与架构设计）配套使用：
-> **AGENTS.md = 怎么写代码**，**DEVELOPMENT_PLAN.md = 写什么、按什么顺序写**。
-> 若两者冲突，以 `DEVELOPMENT_PLAN.md` 的架构决策为准；本文件的编码细则可按需演进（改动需在提交信息中说明）。
-
----
-
-## 1. 项目概览
-
-| 项 | 值 |
-|---|---|
-| 用途 | 通用 ReAct（Reasoning + Acting）Agent，C# 实现 |
-| 框架 | .NET 10（`net10.0`，C# 14） |
-| 模型协议 | OpenAI 标准协议 `/v1/chat/completions`（含 `tools` 与 SSE 流式） |
-| 命名空间 | `ReActAgent.*` |
-| 测试 | xUnit + FluentAssertions |
-| 依赖管理 | 中央包版本管理（`Directory.Packages.props`） |
-
-**核心能力**：双 ReAct 模式（原生 function calling / 经典文本 Thought-Action-Observation）、SSE 流式输出、可插拔工具集（含 MCP）、会话记忆、可观测轨迹。
+> 本文件是本仓库的**通用编码规范**，面向所有参与本项目的人与 AI 编码助手。
+> 它只规定"**怎么写代码**"，不描述"**这个项目是做什么的**"。
+>
+> - 业务设计、架构决策、配置项、工具清单 → 见 `docs/ARCHITECTURE.md`、`docs/USAGE.md`
+> - 路线图、里程碑、验收标准 → 见 `docs/DEVELOPMENT_PLAN.md`
+> - 执行进度与已知限制 → 见 `docs/DEVELOPMENT_PLAN-STATUS.md`
+>
+> 若本文件与设计文档冲突，以设计文档的架构决策为准；本文件的编码细则可按需演进。
 
 ---
 
-## 2. 常用命令
+## 1. 环境与常用命令
 
 ```bash
 # 构建（必须零警告）
-dotnet build                    # 整个解决方案
-dotnet build src/ReActAgent.Core
+dotnet build
 
 # 测试
 dotnet test                                     # 全部
-dotnet test tests/ReActAgent.Tests              # 单测（零网络依赖）
-dotnet test --filter "Category!=Integration"    # 排除需要真实密钥的集成测试
-
-# 运行 CLI
-dotnet run --project src/ReActAgent.Cli -- --help
-dotnet run --project src/ReActAgent.Cli -- --mode textual --input "1+1等于几"
+dotnet test --filter "Category!=Integration"    # 排除需要外部凭据的集成测试
 
 # 格式与静态检查（提交前必须执行）
 dotnet format --verify-no-changes
 dotnet format analyzers --verify-no-changes
 ```
 
-**集成测试门控**：集成测试依赖 `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` 环境变量。缺失时必须**跳过**（`Skip`/early-return），绝不允许因为缺密钥而失败。
+**集成测试门控**：依赖真实凭据的集成测试必须读取环境变量判断是否具备条件；
+条件不满足时**跳过**（early-return），绝不允许因缺少凭据而失败。
 
 ---
 
-## 3. 分层与依赖规则（硬性）
+## 2. 分层与依赖规则（硬性）
+
+采用**端口—适配器**（Ports & Adapters）分层，依赖方向严格单向朝内：
 
 ```
-ReActAgent.Cli
-  ├── ReActAgent.Mcp
-  ├── ReActAgent.Tools
-  ├── ReActAgent.Core
-  ├── ReActAgent.OpenAI
-  └── ReActAgent.Abstractions   ← 所有项目最终依赖它
+宿主层（可执行程序 / Web / Worker）
+  ├── 适配器层（协议适配、外部系统集成）
+  └── 核心层（领域逻辑、编排、策略）
+        └── 契约层（领域模型 + 端口接口 + 异常体系）
 ```
 
-| 项目 | 职责 | 允许依赖 |
-|---|---|---|
-| `ReActAgent.Abstractions` | 领域模型 + 端口接口 + 异常体系 | **无**（零第三方包） |
-| `ReActAgent.Core` | ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪 | Abstractions |
-| `ReActAgent.OpenAI` | OpenAI 协议适配器（DTO、映射、HTTP、SSE） | Abstractions |
-| `ReActAgent.Tools` | 工具实现、注册表、JSON Schema 生成 | Abstractions |
-| `ReActAgent.Mcp` | MCP 客户端与 MCP 工具注册表 | Abstractions |
-| `ReActAgent.Cli` | 演示宿主、配置装配 | 全部实现层 |
+| 规则 | 说明 |
+|---|---|
+| 契约层零依赖 | 不得引用任何第三方 NuGet 包，也不得出现 HTTP / 文件系统 / 进程等基础设施细节 |
+| 核心层不依赖适配器 | 核心逻辑不得直接引用具体协议实现或具体外部系统实现 |
+| 适配器层之间不互相依赖 | 各协议实现彼此隔离 |
+| 依赖注入 | 跨层协作一律用构造注入，禁止静态服务定位器与全局单例 |
+| 契约定义在契约层 | 端口接口与领域模型是各层共享的词汇表，必须放在最内层 |
 
-**禁止项（违反即需重构）**
-
-- ❌ `Core` 引用 `OpenAI` / `Tools` / `Mcp` / `Cli`。
-- ❌ `Abstractions` 引用任何第三方 NuGet 包。
-- ❌ 任何实现层之间互相引用（`Tools` ↔ `OpenAI` 也不行）。
-- ❌ 在 `Abstractions` 中出现 HTTP / 文件系统 / 进程等基础设施细节。
-- ❌ 引入任何模型厂商 SDK（OpenAI / Azure / DeepSeek / Qwen 等）——协议必须手写，保持可扩展。
-- ❌ 引入任何 MCP SDK——MCP 走自实现的 JSON-RPC 2.0。
+**为什么重要**：核心逻辑不依赖基础设施，才能在不触网、不依赖真实凭据的条件下被完整测试。
 
 ---
 
-## 4. 编码规范
+## 3. 编译期约束
 
-### 4.1 编译期约束（写在 `Directory.Build.props`，所有项目生效）
+统一写在 `Directory.Build.props`，对所有项目生效：
 
 ```xml
 <TargetFramework>net10.0</TargetFramework>
@@ -90,81 +66,74 @@ ReActAgent.Cli
 <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 <AnalysisLevel>latest</AnalysisLevel>
 <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-<InvariantGlobalization>true</InvariantGlobalization>
-<GenerateDocumentationFile>true</GenerateDocumentationFile>   <!-- 强制生成 XML 文档 -->
-<WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors> <!-- 缺失 XML 文档即报错 -->
+<GenerateDocumentationFile>true</GenerateDocumentationFile>
+<WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
 ```
 
-- **禁止 `#pragma warning disable`、禁止 `NoWarn` 掩盖问题**——有警告就修。
-- 禁止 `<NoWarn>` 添加新的告警抑制项。
-- 开启 `GenerateDocumentationFile` 后，**所有 public/protected 成员缺 XML 文档会编译失败**（CS1591），这是强制约束，不是可选建议。
+- **禁止 `#pragma warning disable`、禁止用 `NoWarn` 掩盖问题**——有警告就修。
+- 禁止新增任何告警抑制项。
+- 开启 `GenerateDocumentationFile` 后，**所有 public / protected 成员缺 XML 文档会编译失败**（CS1591），
+  这是强制约束，不是可选建议。
+- 测试项目可在其自己的 `Directory.Build.props` 中豁免 XML 文档强制（样板代码不应产生噪音），
+  但不得因此放宽其它任何规则。
 
-### 4.2 命名与结构
+---
+
+## 4. 通用编码规范
+
+### 4.1 命名与结构
 
 | 对象 | 规范 | 示例 |
 |---|---|---|
-| 命名空间 | 与目录完全一致 | `ReActAgent.Core.Reasoning` |
-| 类型 | 一个类型一个文件 | `TextualReasoningStrategy.cs` |
-| 接口 | `I` 前缀 | `IToolRegistry` |
-| 异步方法 | `Async` 后缀 + 返回 `Task`/`ValueTask`/`IAsyncEnumerable<T>` | `CompleteAsync` |
-| 布尔属性 | `Is/Has/Can` 前缀 | `IsError`、`SupportsStreaming` |
+| 命名空间 | 与目录完全一致 | `Foo.Bar` ← `src/Foo/Bar/` |
+| 类型 | 一个文件一个顶级类型 | `ThingParser.cs` |
+| 接口 | `I` 前缀 | `IThingStore` |
+| 异步方法 | `Async` 后缀，返回 `Task`/`ValueTask`/`IAsyncEnumerable<T>` | `FetchAsync` |
+| 布尔属性 | `Is`/`Has`/`Can` 前缀 | `IsEnabled`、`HasErrors` |
 | 私有字段 | `_camelCase` | `_httpClient` |
-| 常量 | `PascalCase` | `MaxToolOutputChars` |
+| 常量 | `PascalCase` | `MaxRetryCount` |
 
 - **禁止公开字段**，一律用属性。
-- **禁止 `public set`**（集合属性用 `IReadOnlyList<T>` 只读暴露）。
-- 禁止 `static` 服务定位器 / 全局单例 / `Program` 类静态状态。跨层共享用构造注入。
-- 一个文件只放一个顶级类型（内部小辅助类可放同一文件，但需加 `internal`）。
+- **禁止公开 setter**；集合属性用只读接口（`IReadOnlyList<T>` / `IReadOnlyDictionary<K,V>`）暴露。
+- 禁止 `static` 服务定位器、全局单例、可变静态状态。
+- 一个文件只放一个顶级类型；内部辅助类型可同文件，但需标 `internal`。
 
-### 4.3 不可变性（领域模型层强制）
-
-```csharp
-// ✅ 正确
-public sealed record ChatMessage
-{
-    public required ChatRole Role { get; init; }
-    public required string Content { get; init; }
-    public IReadOnlyList<ToolCall> ToolCalls { get; init; } = [];
-}
-
-// ❌ 错误：可变集合外泄
-public List<ToolCall> ToolCalls { get; set; } = new();
-```
+### 4.2 不可变性
 
 - 领域模型优先 `sealed record` + `init`。
-- 对外集合一律 `IReadOnlyList<T>` / `IReadOnlyDictionary<K,V>`。
-- 需要可变累加的场景（如流式聚合）用**局部可变变量 + 结束时产出不可变结果**，不要让领域模型带 setter 集合。
+- 对外集合一律只读暴露，杜绝外部篡改已构造的对象。
+- 需要可变累加的场景（如流式聚合）：用**局部可变变量**累积，结束时产出不可变结果；
+  不要给领域模型挂带 setter 的集合。
 
-### 4.4 异步与取消
+### 4.3 异步与取消
 
 - 所有可能耗时的方法**必须**接受并透传 `CancellationToken ct = default`。
 - **禁止** `.Result` / `.Wait()` / `.GetAwaiter().GetResult()`（同步入口除外，且需注释说明）。
 - 禁止 `async void`。
-- `Task.WhenAll` 并发执行时，仍需为**每个**任务保留自己的 `ct` 语义；单个任务失败不得取消其它任务的取消源（用 `CancellationTokenSource.CreateLinkedTokenSource` 时注意区分）。
+- 并发执行时，每个任务保留各自的取消语义；**单个任务失败不得连带取消其它任务**。
 
-### 4.5 错误处理
+### 4.4 错误处理
 
 | 场景 | 规范 |
 |---|---|
-| 工具执行失败 | **不抛出**，捕获并转为 `ToolResult(IsError=true, Content="错误: ...")` 回喂模型 |
-| 工具不存在 | 抛 `ToolNotFoundException` → 在 `ToolExecutor` 内捕获 → 转错误 Observation |
-| 工具超时 | `ToolExecutionOptions.Timeout` 到期 → 转错误 Observation |
-| 模型调用失败（5xx/429） | `IRetryPolicy` 指数退避重试；耗尽 → 抛 `ModelInvocationException` |
-| 协议异常（响应非 JSON / 字段缺失） | 抛 `ProtocolException`；由策略层决定是否重试本轮 |
-| 迭代超限 | 抛 `MaxIterationsExceededException`，异常中携带已产生的轨迹 |
+| 可恢复的业务失败 | **不抛出**，捕获后转为失败结果回传给上层，让上层有机会自我纠正 |
+| 资源不存在 / 调用非法 | 抛出语义明确的专用异常，由统一执行层捕获并降级 |
+| 外部服务失败 | 按状态码区分可重试与不可重试，重试耗尽后抛出携带上下文的专用异常 |
+| 协议/数据格式异常 | 抛出协议异常；不要把解析失败伪装成空结果 |
+| 资源上限耗尽 | 抛出携带已产生中间结果的专用异常，便于定位 |
 | 不可恢复的编程错误 | 让异常冒泡，**禁止** catch 后吞掉 |
 
 - **禁止** `catch (Exception) { }` 空吞异常。
-- **禁止** `catch (Exception ex) { Console.WriteLine(ex); }` 裸打印——用 `ILogger` 或 `ITraceSink`。
-- 所有异常类型继承 `ReActException`，并提供有意义的 `Message`（含上下文，如工具名、模型名、HTTP 状态码）。
-- 异常消息**不得**包含 API Key、完整请求体中的敏感头。
+- **禁止** `catch (Exception ex) { Console.WriteLine(ex); }` 裸打印——用日志或追踪设施。
+- 所有自定义异常继承统一的基类异常，并提供**含上下文**的 `Message`（对象名、标识、状态码等）。
+- 异常消息**不得**包含密钥、令牌或完整请求体中的敏感字段。
 
-### 4.6 日志与可观测
+### 4.5 日志与可观测
 
-- 库代码**禁止**直接 `Console.WriteLine`——统一走 `ILogger<T>`（Core/Impl 层）或 `ITraceSink`（Agent 轨迹）。
-- 只有 `Cli` 项目允许直接写控制台。
+- 库代码**禁止**直接写控制台——统一走 `ILogger<T>`（库层）或追踪输出接口（执行轨迹）。
+- 只有宿主层（可执行程序）允许直接写控制台。
 - 日志级别约定：`Debug` 细节 / `Information` 关键状态变更 / `Warning` 降级与可恢复错误 / `Error` 不可恢复。
-- 工具输出、模型回复写入轨迹前必须按 `AgentOptions.MaxToolOutputChars` 截断。
+- 写入轨迹的外部内容必须按配置上限截断，避免轨迹膨胀与敏感信息外泄。
 
 ---
 
@@ -199,10 +168,10 @@ public List<ToolCall> ToolCalls { get; set; } = new();
 
 | 标签 | 何时必填 | 写法要求 |
 |---|---|---|
-| `<summary>` | **总是** | 一句话概括职责，句末加句号；**不要**以类型名开头（`"ReActAgent。"` 是废话） |
+| `<summary>` | **总是** | 一句话概括职责，句末加句号；**不要**以类型名开头（`"Foo。"` 是废话） |
 | `<param name="x">` | 每个参数一个 | 说明语义、取值范围、是否可空、默认值含义 |
 | `<typeparam name="T">` | 泛型类型参数 | 说明类型约束的业务含义 |
-| `<returns>` | 有返回值的方法 | 说明返回内容；异步方法要说明"完成时"的状态（如"模型返回的完整回复"） |
+| `<returns>` | 有返回值的方法 | 说明返回内容；异步方法要说明"完成时"的状态 |
 | `<exception cref="...">` | 会抛出的异常 | 每个可能的异常一行，说明**触发条件**（不只是异常名） |
 | `<remarks>` | 可选 | 放约束、线程安全、副作用、性能注意事项、已知限制 |
 | `<example>` | 可选 | 用法示例，代码块用 `<code>` 包裹 |
@@ -220,14 +189,14 @@ public List<ToolCall> ToolCalls { get; set; } = new();
 
 ```csharp
 /// <summary>
-/// 按 OpenAI Chat Completions 协议发起一次对话补全调用。
+/// 按约定协议发起一次补全调用。
 /// </summary>
-/// <param name="request">补全请求，包含消息历史与可选的工具定义。</param>
-/// <param name="ct">取消令牌，用于中止正在进行的 HTTP 请求。</param>
-/// <returns>模型返回的完整响应，包含生成内容、工具调用与 token 用量。</returns>
-/// <exception cref="ModelInvocationException">网络异常或服务端返回错误状态码，且重试次数已耗尽时抛出。</exception>
+/// <param name="request">补全请求，包含消息历史与可选的定义集合。</param>
+/// <param name="ct">取消令牌，用于中止正在进行的调用。</param>
+/// <returns>返回的完整响应，包含生成内容与用量信息。</returns>
+/// <exception cref="InvocationException">网络异常或服务端返回错误状态码，且重试次数已耗尽时抛出。</exception>
 /// <exception cref="ProtocolException">响应体无法解析为约定的协议结构时抛出。</exception>
-public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken ct = default)
+public Task<Response> CompleteAsync(Request request, CancellationToken ct = default)
 ```
 
 ### 5.4 行注释（`//`）
@@ -236,8 +205,8 @@ public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken c
 
 **应该写**
 
-- 算法/规则的**意图与来源**（"为什么是这个阈值""依据 RFC 规范第 3 节"）
-- 反直觉实现的**原因**（"这里不能并行，因为流式响应的 chunk 顺序有保证"）
+- 算法/规则的**意图与来源**（"为什么是这个阈值""依据规范第 3 节"）
+- 反直觉实现的**原因**（"这里不能并行，因为流式响应的分片顺序有保证"）
 - **临时权衡与后续计划**（配合 TODO）
 - 被刻意跳过的边界情况及理由
 
@@ -249,13 +218,12 @@ public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken c
 
 ```csharp
 // ✅ 解释意图
-// SSE 的 tool_call 分片按 index 归属同一次调用；
-// arguments 是增量片段，必须拼接而非覆盖（协议见 OpenAI 流式文档）。
-toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
+// 分片按序号归属同一次调用；参数是增量片段，必须拼接而非覆盖。
+arguments[index] += delta;
 
 // ❌ 复述代码
 // 拼接参数
-toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
+arguments[index] += delta;
 ```
 
 ### 5.5 块注释（`/* */`）
@@ -303,9 +271,9 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 - 统一模板（标题 + 要点，不超过 10 行）：
 
 ```csharp
-// 用途：SSE 事件流解析器。
-// 关键约束：单条事件可跨 chunk 断裂；tool_call 需按 index 聚合。
-// 协议参考：OpenAI Chat Completions（stream=true）。
+// 用途：事件流解析器。
+// 关键约束：单条事件可跨分片断裂；调用需按序号聚合。
+// 协议参考：见 docs/ARCHITECTURE.md。
 ```
 
 - ❌ 禁止每个文件都套同一个模板头（纯噪声）。
@@ -326,26 +294,27 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 | 事件 | 何时触发、订阅方需做什么 |
 | `const` / `static readonly` | 取值含义与来源 |
 
-### 5.10 本项目专属的注释强制要求
+### 5.10 各层通用的注释强制要求
 
 | 元素 | 强制注释内容 |
 |---|---|
-| `ITool` 实现类 | **副作用声明**：是否写文件 / 执行进程 / 发起网络请求；**失败条件**；**权限与路径约束** |
-| `ITool.ParametersSchema` | 参数语义、必填性、取值范围 |
-| `IChatModel` 实现类 | 是否支持流式、是否线程安全、是否持有需释放的 `HttpClient` |
-| `IReasoningStrategy` 实现类 | 依赖的 prompt 格式、**适用模型能力要求**、**解析失败时的降级行为** |
-| 文本模式解析器 | 每个容错点都要注明"为何要容忍这种脏输入"（例如"部分模型会输出 ```json 包裹"） |
-| OpenAI DTO 字段 | 标注**对应的 OpenAPI 字段路径**，例如 `/// 对应 OpenAI 响应中的 choices[0].message.tool_calls[].function.arguments` |
-| 协议映射方法 | 双向映射的**非对称之处**必须说明（"OpenAI 侧没有 X，故此字段仅在本地保留"） |
-| SSE 聚合逻辑 | 说明 `index` 语义与"arguments 为增量拼接"（**最易错点，必须写**） |
-| `ReActAgent` 主循环 | 关键状态流转处写明"**为何此时继续 / 终止**"，不要写"进入下一轮" |
-| 安全相关代码（路径规范化、域名白名单、命令过滤） | 必须说明**校验规则与存在的理由**，并标注对应安全条款 |
-| 工具执行错误转 Observation 处 | 说明**为什么不让异常冒泡**（ReAct 自我纠正机制） |
+| 外部副作用型组件 | **副作用声明**：是否写文件 / 执行进程 / 发起网络请求；**失败条件**；**权限与路径约束** |
+| 组件的参数契约 | 参数语义、必填性、取值范围 |
+| 外部服务客户端 | 是否支持流式、是否线程安全、是否持有需释放的 HTTP 客户端 |
+| 可插拔策略实现 | 依赖的输入格式、**适用能力要求**、**解析失败时的降级行为** |
+| 文本/协议解析器 | 每个容错点都要注明"为何要容忍这种脏输入" |
+| 协议 DTO 字段 | 标注**对应的协议字段路径**，例如 `/// 对应响应中的 data.items[0].text` |
+| 协议映射方法 | 双向映射的**非对称之处**必须说明（"协议侧没有该字段，故此字段仅在本地保留"） |
+| 流式聚合逻辑 | 说明分片序号语义与"参数为增量拼接"（**最易错点，必须写**） |
+| 主循环 | 关键状态流转处写明"**为何此时继续 / 终止**"，不要写"进入下一轮" |
+| 安全相关代码（路径规范化、域名白名单、命令过滤） | 必须说明**校验规则与存在的理由** |
+| 失败降级处 | 说明**为什么不让异常冒泡**（自我纠正机制） |
 
 ### 5.11 注释语言与排版
 
-- **语言**：面向人的描述用**中文**；标识符、API 名、协议字段名、技术术语（function calling、SSE、JSON-RPC、MCP、tool_call）保留英文原文，不翻译。
+- **语言**：面向人的描述用**中文**；标识符、API 名、协议字段名、技术术语保留英文原文，不翻译。
 - **中英文之间加空格**：`使用 SSE 流式响应` ✅ ／ `使用SSE流式响应` ❌
+  （此处仅示范排版规则，术语本身随项目而定）
 - 描述性文字用中文全角标点；代码、路径、命令用半角。
 - 每行注释建议 ≤ 100 字符（与代码行宽一致）；超长说明改为块注释。
 - XML Doc 缩进 4 空格，标签对齐同一层级。
@@ -354,12 +323,12 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 
 | 规范用语 | 避免使用 | 说明 |
 |---|---|---|
-| 工具调用（tool call） | 函数调用 | 仅在指 OpenAI 协议的 `function` 字段时用"function calling" |
-| 观测（observation） | 结果 / 返回值 | ReAct 语境统一用"观测" |
-| 推理步骤（reasoning step） | 思考过程 | 对应 `ReasoningStep` |
-| 终止策略（termination strategy） | 结束条件 | 对应 `ITerminationStrategy` |
-| 工具注册表（tool registry） | 工具管理器 | 对应 `IToolRegistry` |
-| 轨迹（trace） | 日志 | Agent 步进记录用"轨迹"，进程日志用"日志" |
+| 调用请求 | 函数调用 / 请求对象 | 泛指"要求外部组件执行动作" |
+| 观测 | 结果 / 返回值 | 指"执行后回传给决策方的内容" |
+| 推理步骤 | 思考过程 | 指"一次决策的产出" |
+| 终止策略 | 结束条件 | 指"判定何时停止循环的规则" |
+| 注册表 | 管理器 | 指"按名称查找组件的集合" |
+| 轨迹 | 日志 | 执行步进记录用"轨迹"，进程日志用"日志" |
 
 ### 5.13 注释评审检查项
 
@@ -377,171 +346,107 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 
 | ❌ 反例 | ✅ 正例 |
 |---|---|
-| `// 调用工具` | `// 工具执行失败不中断流程：转为错误观测回喂，让模型基于错误信息自我纠正` |
-| `/// <summary>ReActAgent 类。</summary>` | `/// <summary>驱动"推理—行动—观测"循环，按终止策略收敛后给出最终答案。</summary>` |
+| `// 调用工具` | `// 执行失败不中断流程：转为失败观测回传，让上层基于错误信息自我纠正` |
+| `/// <summary>Foo 类。</summary>` | `/// <summary>驱动核心循环，按终止策略收敛后给出最终结果。</summary>` |
 | `// TODO: 优化` | `// TODO(zhangsan): 将重试退避改为可配置指数退避 [#58]` |
 | `// 复制自 StackOverflow` | `// 采用 Tony Hoare 的快速选择算法，平均 O(n)，最坏 O(n²)。参考：https://...` |
-| 无注释的 `Path.Combine(sandbox, userPath)` | `// 必须先规范化再校验前缀，否则 ../ 序列可逃逸沙箱（见 AGENTS.md 第 8 章安全规范）` |
+| 无注释的路径拼接 | `// 必须先规范化再校验前缀，否则 ../ 序列可逃逸限定范围（见 AGENTS.md 第 7 章安全规范）` |
 
 ---
 
-## 6. 领域模型与协议约定
-
-### 6.1 OpenAI 协议映射规则
-
-- **领域模型与 wire 格式严格分离**：`ChatMessage` 等是自有模型，`OpenAiProtocolMapper` 负责双向转换。DTO 只在 `ReActAgent.OpenAI` 内部可见（`internal`）。
-- **宽松解析**：未知字段必须忽略而不报错（厂商扩展字段不断变化）。
-- **厂商扩展字段**走 `ChatRequest.ExtraBody`（`Dictionary<string, JsonElement>`）透传，不为单一厂商污染领域模型。
-- `ToolCall.ArgumentsJson` **保留原始 JSON 字符串**，不做 `JsonElement` 往返，避免精度/转义丢失；仅在需要时解析。
-- HTTP 状态码映射：401/403 → 鉴权错误；404 → 地址/模型名错误；429 → 限流（可重试）；5xx → 服务端错误（可重试）。
-
-### 6.2 流式 SSE 关键陷阱（最容易出错的地方）
-
-```
-delta.tool_calls[] 按 index 聚合成同一次调用：
-  id            → 首个分片携带，后续分片可能为 null
-  function.name → 首个分片携带
-  function.arguments → 多个分片增量拼接（不是覆盖！）
-```
-
-**规则**
-
-- tool_call 参数**必须聚合完整后**才能执行工具，绝不能拿半截 JSON 去解析。
-- `data: [DONE]` 结束流；空行分隔事件；忽略 `:` 开头的注释行；容忍跨 chunk 的半行数据。
-- 流式中断 → 本轮视为失败，**不提交半截消息**到会话历史。
-- 必须有非流式降级开关（`AgentOptions.Stream=false`）。
-
-### 6.3 双模式一致性
-
-`NativeToolCall` 与 `Textual` 两种模式必须对 Agent 暴露**相同语义**：`ReasoningStep` 只有两种终态 —— `Action(工具调用集合)` 或 `FinalAnswer(文本)`。
-
-- 新增推理策略必须实现 `IReasoningStrategy`，**不得**在 `ReActAgent` 主循环里写 `if (mode == ...)` 分支。
-- 文本模式的解析器（`ThoughtParser` / `ActionParser` / `FinalAnswerParser`）必须容错：大小写、多余空行、```json 代码块包裹、JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
-
----
-
-## 7. 新增功能的落地清单
-
-### 7.1 新增一个工具
-
-1. 在 `ReActAgent.Tools/BuiltIn/` 新建 `XxxTool.cs`，实现 `ITool`。
-2. `Name` 用 `snake_case`（如 `read_file`），全局唯一。
-3. `ParametersSchema` 手写或用 `ToolSchemaFactory` 由参数对象生成 JSON Schema。
-4. **安全**：文件类工具必须做路径规范化并校验在 `ToolOptions.SandboxRoot` 内，拒绝 `..` 穿越与符号链接逃逸；网络类工具必须校验域名在 `AllowedHosts` 白名单内；Shell 类工具必须默认关闭且受命令黑名单约束。
-5. 抛出的异常由 `ToolExecutor` 统一捕获转 Observation，工具内部**不要**自己吞异常。
-6. 在 `ToolRegistry` 注册；在 `ToolOptions` 增加必要配置项；补单元测试（至少覆盖正常路径 + 越权路径被拒）。
-
-### 7.2 新增一个模型协议适配器（未来扩展）
-
-1. 在 `src/` 新建 `ReActAgent.<Vendor>` 项目。
-2. 实现 `IChatModel`（+ 流式）与 `IModelProvider`。
-3. **禁止**修改 `Abstractions` 与 `Core`（除非新增的是通用能力）。
-4. 在 `Cli` 的 `IModelProvider` 注册表中登记。
-
-### 7.3 新增一个终止条件
-
-1. 实现 `ITerminationStrategy`。
-2. 在 `CompositeTerminationStrategy` 中组合，并在 `AgentOptions` 增加对应配置。
-3. 补单元测试：命中条件时终止、未命中时继续。
-
-### 7.4 新增一个 MCP 传输协议
-
-1. 实现 `IMcpTransport`，返回 JSON-RPC 消息流。
-2. 在 `McpOptions` 增加配置项。
-3. MCP 工具命名统一加服务器前缀（如 `mcp__github__create_issue`）避免冲突。
-4. MCP 服务器不可用时**只告警不中断**主流程。
-
----
-
-## 8. 安全规范（强制）
+## 6. 安全与配置规范
 
 | 项 | 规则 |
 |---|---|
-| API Key | **只**从环境变量读取；配置文件 `ApiKey` 可留空；**禁止**把密钥写入仓库、日志、异常信息、轨迹文件 |
-| 文件访问 | 必须限定在 `ToolOptions.SandboxRoot` 内；先 `Path.GetFullPath` 规范化再校验前缀；拒绝符号链接逃逸 |
-| 网络访问 | 必须域名白名单；仅 `http`/`https`；设置超时；响应体截断 |
-| Shell | 默认禁用；启用需显式配置；命令黑名单；强制超时；禁止交互式命令 |
-| 输出截断 | 工具输出与模型回复写轨迹前按 `MaxToolOutputChars` 截断 |
+| 凭据 | **只**从环境变量读取；配置文件中的对应项可留空；**禁止**把密钥写入仓库、日志、异常信息、轨迹文件 |
+| 文件访问 | 必须限定在配置的白名单根目录内；先规范化再校验前缀；拒绝符号链接逃逸 |
+| 网络访问 | 必须域名白名单；限定协议；设置超时；响应体截断；默认只允许只读方法 |
+| 进程执行 | 默认禁用；启用需显式配置 + 命令黑名单；强制超时；不经 shell 解析 |
+| 输出截断 | 外部内容写入轨迹前按配置上限截断 |
 | 越权 | 任何"拒绝"路径都必须有对应单测覆盖 |
+| 配置校验 | 关键配置项在启动时校验，缺失或非法时给出明确错误而非静默降级 |
 
 ---
 
-## 9. 测试规范
+## 7. 测试规范
 
-- **单测零网络**：所有单元测试不得访问外网。用 `StubHttpMessageHandler` 拦截 HTTP，用 `ScriptedChatModel` 脚本化模型回复。
-- 每个测试项目一个职责；测试类名 `{被测类}Tests`，测试方法名 `方法名_场景_预期`（如 `CompleteAsync_返回429_触发重试后成功`）。
+- **单测零网络**：所有单元测试不得访问外网。用 HTTP 拦截替身拦截请求，用脚本化替身替代真实外部服务。
+- 每个测试项目一个职责；测试类名 `{被测类}Tests`，测试方法名 `方法名_场景_预期`（如 `FetchAsync_返回429_触发重试后成功`）。
 - **AAA 模式**：Arrange / Act / Assert 三段之间空行分隔。
 - 每个缺陷修复必须附带**回归测试**（先写失败测试，再改实现）。
-- 断言用 FluentAssertions：`.Should().Be(...)` / `.Should().Contain(...)`，禁止裸 `Assert.AreEqual`（xUnit 的 `Assert` 风格不采用）。
-- 覆盖率目标：`Core` / `OpenAI` / `Tools` 三个项目 **≥ 80%**。
+- 断言使用 FluentAssertions：`.Should().Be(...)` / `.Should().Contain(...)`，禁止裸 `Assert.AreEqual`。
+- 覆盖率目标：核心层、协议层、工具层三个项目 **≥ 80%**。
 - 集成测试：必须打 `[Trait("Category", "Integration")]` 标记，且在缺少环境变量时**跳过而非失败**。
 
 ---
 
-## 10. 提交与变更规范
+## 8. 提交与变更规范
 
-- **Conventional Commits**：`feat(core): ...` / `fix(openai): ...` / `test(tools): ...` / `docs: ...` / `refactor: ...` / `chore: ...`
-  - scope 用项目名（`core` / `openai` / `tools` / `mcp` / `abstractions` / `cli`）。
+- **Conventional Commits**：`feat(core): ...` / `fix(adapter): ...` / `test: ...` / `docs: ...` / `refactor: ...` / `chore: ...`
+  - scope 用层或项目名。
   - `feat`/`fix` 标题用中文，正文说明动机与影响。
 - **一次提交只做一件事**：接口签名变更与实现变更**分开提交**。
-- 每个 Milestone 至少一次提交，且该提交必须"可编译 + 测试通过"。
+- 每个里程碑至少一次提交，且该提交必须"可编译 + 测试通过"。
 - 提交前自检清单：
   - [ ] `dotnet build` 零警告
   - [ ] `dotnet test` 全绿
   - [ ] `dotnet format --verify-no-changes` 通过
-  - [ ] 无密钥/无 `.DS_Store`/无 `bin`/`obj` 入库
+  - [ ] 无密钥 / 无 `.DS_Store` / 无 `bin`、`obj` 入库
   - [ ] 本次新增的 TODO/FIXME 均带责任人与 issue 链接
-- 进度同步：完成一个 Milestone 后更新 `docs/DEVELOPMENT_PLAN.md` 的执行清单勾选状态。
+- 进度同步：完成一个里程碑后更新 `docs/DEVELOPMENT_PLAN.md` 的执行清单勾选状态。
 
 ---
 
-## 11. 反模式清单（见到即改）
+## 9. 反模式清单（见到即改）
 
 | 反模式 | 正确做法 |
 |---|---|
-| `Core` 里 `if (model is OpenAiChatModel)` | 用 `IChatModel` 端口 + `IModelProvider` 能力声明 |
-| 循环里直接写 `switch (mode)` | 策略模式：`IReasoningStrategy` 多态 |
-| `ToolCall.Arguments` 存 `JsonElement` 往返 | 存原始 `ArgumentsJson` 字符串 |
-| 工具异常直接冒泡终止 Agent | 转错误 Observation 回喂模型 |
+| 核心层里出现 `if (x is ConcreteAdapter)` | 用端口接口 + 能力声明，核心层只认抽象 |
+| 循环里直接写 `switch (mode)` | 策略模式：多态替换分支 |
+| 参数存 `JsonElement` 往返 | 存原始 JSON 字符串，按需再解析 |
+| 组件异常直接冒泡终止整个流程 | 转失败结果回传，让上层自我纠正 |
 | `catch (Exception) { }` | 分类捕获 + 明确处理或冒泡 |
-| 集合属性暴露 `List<T>` | 暴露 `IReadOnlyList<T>` |
-| 在 `Abstractions` 引入 `HttpClient` | 端口接口只留抽象 |
-| 把 API Key 写进 `appsettings.json` 提交 | 环境变量注入 |
-| 流式下拿半截 `arguments` 就执行工具 | 按 `index` 聚合完整后再执行 |
+| 集合属性暴露可变集合 | 暴露只读接口 |
+| 契约层引入 `HttpClient` | 端口接口只留抽象 |
+| 把密钥写进配置文件并提交 | 环境变量注入 |
+| 流式下拿半截参数就消费 | 按分片序号聚合完整后再消费 |
 | 一个类塞 500 行混杂多个职责 | 按职责拆分 + 单一职责 |
 | 注释复述代码（`// 调用工具`） | 注释解释意图与约束 |
 | `// TODO: 优化` 无责任人 | `// TODO(责任人): 具体动作 [#issue]` |
 | 注释掉的死代码留在仓库 | 删除；历史交给 Git |
 | 过期注释与代码行为不一致 | 改代码同步改注释；过期注释比没注释更糟 |
-| 依赖具体实现而非接口 | 依赖 `Abstractions` 中的端口 |
+| 依赖具体实现而非接口 | 依赖契约层中的端口 |
 
 ---
 
-## 12. 扩展点索引（新增能力挂哪里）
+## 10. 扩展指引
 
-| 需求 | 挂载点 | 文件 |
+新增能力时，**先找到正确的挂载点**，不要修改已有核心流程：
+
+| 需求 | 挂载点 | 原则 |
 |---|---|---|
-| 新的模型协议 | `IModelProvider` / `IChatModel` | 新建 `src/ReActAgent.<Vendor>/` |
-| 新的工具 | `ITool` + `ToolRegistry` | `src/ReActAgent.Tools/BuiltIn/` |
-| 新的工具来源（MCP/自定义） | `IToolRegistry` + `CompositeToolRegistry` | `src/ReActAgent.Mcp/` |
-| 新的 ReAct 推理方式 | `IReasoningStrategy` | `src/ReActAgent.Core/Reasoning/` |
-| 新的终止条件 | `ITerminationStrategy` | `src/ReActAgent.Core/Termination/` |
-| 新的重试/熔断策略 | `IRetryPolicy` | `src/ReActAgent.Core/Resilience/` |
-| 新的会话存储 | `ISessionStore` | `src/ReActAgent.Core/Sessions/` |
-| 新的追踪输出 | `ITraceSink` | `src/ReActAgent.Core/Observability/` |
-| 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Core/Prompting/` |
+| 新的协议适配 | 实现契约层的客户端端口 + 提供方端口 | 新建独立项目，不修改已有适配器 |
+| 新的外部能力 | 实现对应的组件端口 + 注册表端口 | 组件自带副作用声明与安全约束 |
+| 新的外部能力来源 | 实现注册表端口，用组合注册表合并 | 与既有来源并列，命名不冲突 |
+| 新的决策方式 | 实现推理策略端口 | 主循环不新增模式分支 |
+| 新的终止条件 | 实现终止策略端口，加入组合策略 | 判定逻辑必须无副作用 |
+| 新的失败处理方式 | 实现重试策略端口 | 只对可重试故障生效 |
+| 新的持久化 | 实现会话存储端口 | 保证同一会话的读改写原子 |
+| 新的观测出口 | 实现追踪输出端口 | 库层不直接写控制台 |
+| 新的提示词形态 | 实现提示词构建端口 | 与推理模式解耦 |
 
 ---
 
-## 13. 参考文档
+## 11. 参考文档
 
 | 文档 | 内容 |
 |---|---|
 | `docs/DEVELOPMENT_PLAN.md` | 路线图、架构设计、里程碑、验收标准、风险表 |
-| `docs/DEVELOPMENT_PLAN-STATUS.md` | 执行进度、与原计划的差异、过程中修复的缺陷、已知限制 |
+| `docs/DEVELOPMENT_PLAN-STATUS.md` | 执行进度、与原计划的差异、已知限制 |
 | `docs/ARCHITECTURE.md` | 分层详解与数据流 |
 | `docs/USAGE.md` | 配置项、CLI 用法、工具清单、服务商配置 |
 
 ---
 
-**规范维护**：本文件随架构演进更新。任何规范变更必须（1）在本文件留痕修改原因，（2）同步 `docs/DEVELOPMENT_PLAN.md` 中受影响章节。
+**规范维护**：本文件随架构演进更新。任何规范变更必须（1）在本文件留痕修改原因，
+（2）确认不与设计文档产生重复或冲突。
