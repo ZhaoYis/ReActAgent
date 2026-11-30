@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
@@ -9,6 +10,7 @@ using ReActAgent.Cli;
 using ReActAgent.Core;
 using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
+using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Mcp;
@@ -18,6 +20,7 @@ using ReActAgent.OpenAI.Extensions;
 using ReActAgent.Tools;
 using ReActAgent.Tools.Extensions;
 using ReActAgent.Tools.Options;
+using ReActAgent.Tools.Skills;
 
 namespace ReActAgent.Cli;
 
@@ -38,7 +41,6 @@ internal static class Program
 
         var configuration = BuildConfiguration();
         var renderer = new ConsoleRenderer();
-        var services = BuildServices(configuration, cli, renderer);
 
         using var bootstrapLoggerFactory = LoggerFactory.Create(builder => builder.AddSimpleConsole(options =>
         {
@@ -50,15 +52,7 @@ internal static class Program
         // 工具发现需要建立连接，而容器解析是同步的。
         await using var mcpRegistry = await CreateMcpRegistryAsync(configuration, bootstrapLoggerFactory).ConfigureAwait(false);
 
-        if (mcpRegistry is not null)
-        {
-            // 后注册的解析会覆盖先前的注册，因此组合注册表成为最终生效的注册表。
-            services.AddSingleton<IToolRegistry>(sp => new CompositeToolRegistry(
-            [
-                sp.GetRequiredService<ToolRegistry>(),
-                mcpRegistry,
-            ]));
-        }
+        var services = BuildServices(configuration, cli, renderer, mcpRegistry);
 
         await using var provider = services.BuildServiceProvider();
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ReActAgent.Cli");
@@ -150,10 +144,15 @@ internal static class Program
     /// <summary>
     /// 组装全部依赖。
     /// </summary>
+    /// <param name="configuration">配置根对象。</param>
+    /// <param name="cli">命令行参数。</param>
+    /// <param name="renderer">控制台轨迹渲染器。</param>
+    /// <param name="mcpRegistry">MCP 工具注册表；未启用 MCP 时为 <see langword="null"/>。</param>
     private static IServiceCollection BuildServices(
         IConfiguration configuration,
         CommandLineOptions cli,
-        ITraceSink renderer)
+        ITraceSink renderer,
+        McpToolRegistry? mcpRegistry)
     {
         var services = new ServiceCollection();
 
@@ -239,6 +238,29 @@ internal static class Program
             configuration.GetSection(McpOptions.SectionName).Bind(options);
         });
 
+        services.AddSkills(options =>
+        {
+            configuration.GetSection(SkillOptions.SectionName).Bind(options);
+        });
+
+        // 工具来源合并：内置工具 → 技能工具 → MCP 工具。
+        // 前者优先，因此内置工具不会被同名工具覆盖。
+        services.AddSingleton<IToolRegistry>(sp =>
+        {
+            var registries = new List<IToolRegistry>
+            {
+                sp.GetRequiredService<ToolRegistry>(),
+                sp.GetRequiredService<SkillToolRegistry>(),
+            };
+
+            if (mcpRegistry is not null)
+            {
+                registries.Add(mcpRegistry);
+            }
+
+            return new CompositeToolRegistry(registries);
+        });
+
         services.AddReActAgent(
             options =>
             {
@@ -261,6 +283,18 @@ internal static class Program
                 }
             },
             sessions => configuration.GetSection(SessionOptions.SectionName).Bind(sessions));
+
+        // 提示词构建器：启用技能时用装饰器追加技能清单，未启用时保持默认构建器。
+        // 装饰器在这里显式构造内部构建器，避免自引用。
+        services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(sp =>
+        {
+            var skillOptions = sp.GetRequiredService<IOptions<SkillOptions>>().Value;
+            var inner = new ReActPromptBuilder(sp.GetRequiredService<IOptions<AgentOptions>>().Value.Mode);
+
+            return skillOptions.Enabled
+                ? new SkillAwarePromptBuilder(inner, sp.GetRequiredService<ISkillProvider>())
+                : inner;
+        }));
 
         return services;
     }

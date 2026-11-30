@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Tools.BuiltIn;
 using ReActAgent.Tools.Options;
+using ReActAgent.Tools.Skills;
 
 namespace ReActAgent.Tools.Extensions;
 
@@ -52,6 +54,57 @@ public static class ServiceCollectionExtensions
         });
 
         services.TryAddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+
+        return services;
+    }
+
+    /// <summary>
+    /// 注册技能支持：技能来源与承载技能工具的注册表。
+    /// </summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="configure">用于配置 <see cref="SkillOptions"/> 的委托。</param>
+    /// <returns>同一服务集合，便于链式调用。</returns>
+    /// <remarks>
+    /// <para>技能未启用时，<see cref="ISkillProvider"/> 返回空清单，
+    /// <see cref="SkillToolRegistry"/> 为空注册表——模型看不到任何技能工具，
+    /// 提示词也不会出现技能清单。</para>
+    /// <para>技能来源在首次解析时扫描目录并缓存，因此目录内容在进程生命周期内不变。</para>
+    /// </remarks>
+    public static IServiceCollection AddSkills(
+        this IServiceCollection services,
+        Action<SkillOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddOptions<SkillOptions>()
+            .Configure(options => configure?.Invoke(options));
+
+        services.TryAddSingleton<ISkillProvider>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<SkillOptions>>().Value;
+
+            // 未启用时直接返回空来源：既不扫描文件系统，也不向模型暴露技能。
+            if (!options.Enabled)
+            {
+                return EmptySkillProvider.Instance;
+            }
+
+            var logger = provider.GetService<ILoggerFactory>()?.CreateLogger<FileSystemSkillProvider>();
+            return new FileSystemSkillProvider(options, logger);
+        });
+
+        services.TryAddSingleton<SkillToolRegistry>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<SkillOptions>>().Value;
+
+            if (!options.Enabled)
+            {
+                return SkillToolRegistry.Empty();
+            }
+
+            var skills = provider.GetRequiredService<ISkillProvider>();
+            return new SkillToolRegistry([new LoadSkillTool(skills, options)]);
+        });
 
         return services;
     }
