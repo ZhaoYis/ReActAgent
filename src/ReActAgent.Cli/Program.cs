@@ -62,6 +62,7 @@ internal static class Program
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ReActAgent.Cli");
 
         var toolRegistry = provider.GetRequiredService<IToolRegistry>();
+        var sessionStore = provider.GetRequiredService<ISessionStore>();
 
         if (cli.ListTools)
         {
@@ -82,7 +83,7 @@ internal static class Program
         try
         {
             return cli.Input is null
-                ? await RunInteractiveAsync(agent, toolRegistry, renderer, cli.SessionId, cts.Token).ConfigureAwait(false)
+                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, cli.SessionId, cts.Token).ConfigureAwait(false)
                 : await RunSingleTurnAsync(agent, cli, renderer, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -369,6 +370,7 @@ internal static class Program
     /// <param name="agent">智能体。</param>
     /// <param name="toolRegistry">可用工具注册表。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
+    /// <param name="sessionStore">会话存储，用于列举与删除会话。</param>
     /// <param name="initialSessionId">初始会话标识。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>进程退出码。</returns>
@@ -376,13 +378,16 @@ internal static class Program
         IAgent agent,
         IToolRegistry toolRegistry,
         ConsoleRenderer renderer,
+        ISessionStore sessionStore,
         string? initialSessionId,
         CancellationToken ct)
     {
         Console.WriteLine("ReAct Agent 交互模式");
         Console.WriteLine("  /exit      退出");
         Console.WriteLine("  /tools     列出可用工具");
+        Console.WriteLine("  /sessions  列出全部会话");
         Console.WriteLine("  /session <标识> 切换或创建会话");
+        Console.WriteLine("  /session delete <标识> 删除会话");
         Console.WriteLine("  /new       开启不带历史的新会话");
         Console.WriteLine();
 
@@ -416,6 +421,12 @@ internal static class Program
                 continue;
             }
 
+            if (line == "/sessions")
+            {
+                await PrintSessionsAsync(sessionStore, ct).ConfigureAwait(false);
+                continue;
+            }
+
             if (line == "/new")
             {
                 sessionId = null;
@@ -425,8 +436,32 @@ internal static class Program
 
             if (line.StartsWith("/session", StringComparison.Ordinal))
             {
-                sessionId = line["/session".Length..].Trim();
-                sessionId = sessionId.Length == 0 ? null : sessionId;
+                var argument = line["/session".Length..].Trim();
+
+                // "/session delete <标识>"：删除会话并退出当前会话。
+                if (argument.StartsWith("delete", StringComparison.OrdinalIgnoreCase))
+                {
+                    var target = argument["delete".Length..].Trim();
+
+                    if (target.Length == 0)
+                    {
+                        Console.WriteLine("用法：/session delete <标识>");
+                        continue;
+                    }
+
+                    var removed = await sessionStore.RemoveAsync(target, ct).ConfigureAwait(false);
+                    Console.WriteLine(removed ? $"已删除会话：{target}" : $"会话不存在：{target}");
+
+                    if (string.Equals(target, sessionId, StringComparison.Ordinal))
+                    {
+                        sessionId = null;
+                        Console.WriteLine("已切换到无历史的新会话。");
+                    }
+
+                    continue;
+                }
+
+                sessionId = argument.Length == 0 ? null : argument;
                 Console.WriteLine(sessionId is null ? "已切换到无历史的新会话。" : $"当前会话：{sessionId}");
                 continue;
             }
@@ -445,6 +480,32 @@ internal static class Program
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// 打印当前全部会话。
+    /// </summary>
+    /// <param name="sessionStore">会话存储。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>表示异步打印操作的任务。</returns>
+    private static async Task PrintSessionsAsync(ISessionStore sessionStore, CancellationToken ct)
+    {
+        var sessions = await sessionStore.ListSessionIdsAsync(ct).ConfigureAwait(false);
+
+        if (sessions.Count == 0)
+        {
+            Console.WriteLine("当前没有会话。");
+            return;
+        }
+
+        Console.WriteLine($"当前会话（{sessions.Count} 个）：");
+
+        foreach (var id in sessions)
+        {
+            Console.WriteLine($"  {id}");
+        }
+
+        Console.WriteLine();
     }
 
     /// <summary>
