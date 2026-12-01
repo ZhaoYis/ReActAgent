@@ -66,7 +66,9 @@ public sealed class ReActPromptBuilder : IPromptBuilder
             builder.AppendLine("4. 工具返回错误时，根据错误信息调整参数后重试；连续失败则向用户说明原因。");
         }
 
-        if (tools.Count > 0)
+        // 文本模式的工具清单已在上面写入，此处不再重复：
+        // 同一份清单写两遍既白白消耗上下文 token，也会让模型看到两个工具列表。
+        if (_mode != ReActMode.Textual && tools.Count > 0)
         {
             builder.AppendLine();
             builder.AppendLine("可用工具：");
