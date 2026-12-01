@@ -1,5 +1,7 @@
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Core;
+using ReActAgent.Core.Execution;
+using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
 
 namespace ReActAgent.Tests.Core;
@@ -236,5 +238,113 @@ public sealed class ReActAgentTests
         // AgentTimeoutException 不继承 OperationCanceledException，
         // 因此该断言成立即说明用户取消没有被误判成任务超时。
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task RunAsync_工具调用_步骤记录调用标识与耗时()
+    {
+        var model = new ScriptedChatModel()
+            .EnqueueToolCall("echo", """{"text":"x"}""", "call_1")
+            .EnqueueText("完成");
+        var sink = new MemoryTraceSink();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool { Result = "echo:x" }),
+            new AgentOptions { Stream = false },
+            trace: sink);
+
+        await agent.RunAsync("复述 x");
+
+        var action = sink.Steps.Single(s => s.Phase == AgentStepPhase.Action);
+        action.ToolCallId.Should().Be("call_1");
+
+        var observation = sink.Steps.Single(s => s.Phase == AgentStepPhase.Observation);
+        observation.ToolCallId.Should().Be("call_1");
+        observation.Duration.Should().NotBeNull();
+        observation.StartedAt.Should().NotBeNull();
+        observation.CompletedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task RunAsync_工具失败_步骤记录错误身份()
+    {
+        var model = new ScriptedChatModel()
+            .EnqueueToolCall("echo", "{}")
+            .EnqueueText("换一种方式");
+        var sink = new MemoryTraceSink();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool { Failure = new InvalidOperationException("boom") }),
+            new AgentOptions { Stream = false },
+            trace: sink);
+
+        await agent.RunAsync("触发失败");
+
+        var observation = sink.Steps.Single(s => s.Phase == AgentStepPhase.Observation);
+        observation.IsError.Should().BeTrue();
+        observation.ErrorName.Should().Be(ToolErrorNames.Unexpected);
+    }
+
+    [Fact]
+    public async Task RunAsync_正常收敛_最终步骤记录终止原因()
+    {
+        var model = new ScriptedChatModel().EnqueueText("答案");
+        var sink = new MemoryTraceSink();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false },
+            trace: sink);
+
+        await agent.RunAsync("提问");
+
+        var final = sink.Steps.Single(s => s.Phase == AgentStepPhase.FinalAnswer);
+        final.TerminationReason.Should().Be("final_answer");
+        final.Duration.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task RunAsync_正常收敛_事件通道记录轮次与模型调用()
+    {
+        var model = new ScriptedChatModel().EnqueueText("答案");
+        var sink = new MemoryTraceSink();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false },
+            trace: sink);
+
+        await agent.RunAsync("提问");
+
+        sink.Events.Should().Contain(e => e.Type == TraceEventType.TurnStart);
+        sink.Events.Should().Contain(e => e.Type == TraceEventType.TurnEnd);
+        sink.Events.Should().Contain(e => e.Type == TraceEventType.ModelCall);
+
+        var turnEnd = sink.Events.Single(e => e.Type == TraceEventType.TurnEnd);
+        turnEnd.TerminationReason.Should().Be("final_answer");
+    }
+
+    [Fact]
+    public async Task RunAsync_工具调用_事件通道按调用标识配对()
+    {
+        var model = new ScriptedChatModel()
+            .EnqueueToolCall("echo", """{"text":"x"}""", "call_1")
+            .EnqueueText("完成");
+        var sink = new MemoryTraceSink();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool { Result = "echo:x" }),
+            new AgentOptions { Stream = false },
+            trace: sink);
+
+        await agent.RunAsync("复述 x");
+
+        var call = sink.Events.Single(e => e.Type == TraceEventType.ToolCall);
+        var result = sink.Events.Single(e => e.Type == TraceEventType.ToolResult);
+
+        call.ToolCallId.Should().Be("call_1");
+        result.ToolCallId.Should().Be("call_1");
+        result.Observation.Should().Be("echo:x");
+        result.DurationMs.Should().NotBeNull();
     }
 }

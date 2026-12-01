@@ -140,15 +140,35 @@ public sealed class ReActAgent : IAgent
         var usage = new TokenUsageTotals();
         var consecutiveErrors = 0;
 
+        var turnStartedAt = DateTimeOffset.UtcNow;
+        EmitEvent(new TraceEvent
+        {
+            Type = TraceEventType.TurnStart,
+            Timestamp = turnStartedAt,
+        });
+
         for (var iteration = 0; iteration < _options.MaxIterations; iteration++)
         {
+            var modelStartedAt = DateTimeOffset.UtcNow;
             var step = await NextStepWithRetryAsync(messages, token).ConfigureAwait(false);
+            var modelCompletedAt = DateTimeOffset.UtcNow;
+
             usage.Add(step.Usage);
+            RecordModelCall(iteration, step, modelStartedAt, modelCompletedAt);
 
             if (step.Kind == ReasoningStepKind.FinalAnswer)
             {
-                return await CompleteAsync(sessionId, messages, steps, usage, iteration, step.FinalAnswer ?? string.Empty, token)
-                    .ConfigureAwait(false);
+                return await CompleteAsync(
+                    sessionId,
+                    messages,
+                    steps,
+                    usage,
+                    iteration,
+                    step.FinalAnswer ?? string.Empty,
+                    modelStartedAt,
+                    modelCompletedAt,
+                    "final_answer",
+                    token).ConfigureAwait(false);
             }
 
             if (step.Kind == ReasoningStepKind.Unknown)
@@ -161,7 +181,7 @@ public sealed class ReActAgent : IAgent
                 continue;
             }
 
-            RecordReasoning(iteration, step, steps);
+            RecordReasoning(iteration, step, steps, modelStartedAt, modelCompletedAt);
 
             messages.Add(ChatMessage.Assistant(step.Thought ?? string.Empty, step.ToolCalls));
             RecordActions(iteration, step.ToolCalls, steps);
@@ -184,8 +204,18 @@ public sealed class ReActAgent : IAgent
                 _logger.LogInformation("ReAct 循环因 {Reason} 提前终止：{Detail}", decision.Reason, decision.Detail);
 
                 var lastObservation = results.Count > 0 ? results[^1].Content : "Agent 已停止执行。";
-                return await CompleteAsync(sessionId, messages, steps, usage, iteration, lastObservation, token)
-                    .ConfigureAwait(false);
+                var completedAt = DateTimeOffset.UtcNow;
+                return await CompleteAsync(
+                    sessionId,
+                    messages,
+                    steps,
+                    usage,
+                    iteration,
+                    lastObservation,
+                    modelStartedAt,
+                    completedAt,
+                    decision.Reason.ToString(),
+                    token).ConfigureAwait(false);
             }
         }
 
@@ -252,7 +282,12 @@ public sealed class ReActAgent : IAgent
             ct).ConfigureAwait(false);
     }
 
-    private void RecordReasoning(int iteration, ReasoningStep step, List<AgentStep> steps)
+    private void RecordReasoning(
+        int iteration,
+        ReasoningStep step,
+        List<AgentStep> steps,
+        DateTimeOffset startedAt,
+        DateTimeOffset completedAt)
     {
         if (string.IsNullOrWhiteSpace(step.Thought))
         {
@@ -264,14 +299,49 @@ public sealed class ReActAgent : IAgent
             Iteration = iteration,
             Phase = AgentStepPhase.Reasoning,
             Thought = step.Thought,
+            Usage = step.Usage,
+            StartedAt = startedAt,
+            CompletedAt = completedAt,
+            Duration = step.Elapsed ?? completedAt - startedAt,
+            Elapsed = step.Elapsed ?? completedAt - startedAt,
+            TimeToFirstToken = step.TimeToFirstToken,
         };
 
         steps.Add(traceStep);
         _trace.OnStep(traceStep);
     }
 
+    /// <summary>
+    /// 记录一次模型调用的跨度事件。
+    /// </summary>
+    /// <remarks>
+    /// 事件通道承载"模型调用花了多久、首字等了多久、用了多少 token"，
+    /// 这些事实无法从单个阶段步骤里还原。
+    /// </remarks>
+    private void RecordModelCall(
+        int iteration,
+        ReasoningStep step,
+        DateTimeOffset startedAt,
+        DateTimeOffset completedAt)
+    {
+        var elapsed = step.Elapsed ?? completedAt - startedAt;
+
+        EmitEvent(new TraceEvent
+        {
+            Type = TraceEventType.ModelCall,
+            Timestamp = startedAt,
+            Iteration = iteration,
+            Name = step.ModelName,
+            DurationMs = elapsed.TotalMilliseconds,
+            TimeToFirstTokenMs = step.TimeToFirstToken?.TotalMilliseconds,
+            Usage = step.Usage,
+        });
+    }
+
     private void RecordActions(int iteration, IReadOnlyList<ToolCall> toolCalls, List<AgentStep> steps)
     {
+        var dispatchedAt = DateTimeOffset.UtcNow;
+
         foreach (var call in toolCalls)
         {
             var traceStep = new AgentStep
@@ -280,10 +350,22 @@ public sealed class ReActAgent : IAgent
                 Phase = AgentStepPhase.Action,
                 ToolName = call.FunctionName,
                 ArgumentsJson = call.ArgumentsJson,
+                ToolCallId = call.Id,
+                StartedAt = dispatchedAt,
             };
 
             steps.Add(traceStep);
             _trace.OnStep(traceStep);
+
+            EmitEvent(new TraceEvent
+            {
+                Type = TraceEventType.ToolCall,
+                Timestamp = dispatchedAt,
+                Iteration = iteration,
+                Name = call.FunctionName,
+                ToolCallId = call.Id,
+                ArgumentsJson = call.ArgumentsJson,
+            });
         }
     }
 
@@ -304,20 +386,46 @@ public sealed class ReActAgent : IAgent
         {
             var result = results[i];
             var toolName = i < toolCalls.Count ? toolCalls[i].FunctionName : "unknown";
+            var toolCallId = i < toolCalls.Count ? toolCalls[i].Id : result.ToolCallId;
 
             messages.Add(ChatMessage.Tool(result.ToolCallId, result.Content));
+
+            var completedAt = DateTimeOffset.UtcNow;
 
             var traceStep = new AgentStep
             {
                 Iteration = iteration,
                 Phase = AgentStepPhase.Observation,
                 ToolName = toolName,
+                ToolCallId = toolCallId,
                 Observation = result.Content,
                 IsError = result.IsError,
+                ErrorName = result.ErrorName,
+                StartedAt = completedAt,
+                CompletedAt = completedAt,
+                Duration = result.Duration,
+                Elapsed = result.Duration ?? TimeSpan.Zero,
+                IsTruncated = result.IsTruncated,
+                OutputLength = result.OutputLength,
             };
 
             steps.Add(traceStep);
             _trace.OnStep(traceStep);
+
+            EmitEvent(new TraceEvent
+            {
+                Type = TraceEventType.ToolResult,
+                Timestamp = completedAt,
+                Iteration = iteration,
+                Name = toolName,
+                ToolCallId = toolCallId,
+                Observation = result.Content,
+                IsError = result.IsError,
+                ErrorName = result.ErrorName,
+                DurationMs = result.Duration?.TotalMilliseconds,
+                IsTruncated = result.IsTruncated,
+                OutputLength = result.OutputLength,
+            });
 
             if (!result.IsError)
             {
@@ -335,6 +443,9 @@ public sealed class ReActAgent : IAgent
         TokenUsageTotals usage,
         int iteration,
         string content,
+        DateTimeOffset startedAt,
+        DateTimeOffset completedAt,
+        string terminationReason,
         CancellationToken ct)
     {
         messages.Add(ChatMessage.Assistant(content));
@@ -344,10 +455,28 @@ public sealed class ReActAgent : IAgent
             Iteration = iteration,
             Phase = AgentStepPhase.FinalAnswer,
             FinalAnswer = content,
+            StartedAt = startedAt,
+            CompletedAt = completedAt,
+            Duration = completedAt - startedAt,
+            Elapsed = completedAt - startedAt,
+            Usage = usage.Build(),
+            TerminationReason = terminationReason,
         };
 
         steps.Add(traceStep);
         _trace.OnStep(traceStep);
+
+        EmitEvent(new TraceEvent
+        {
+            Type = TraceEventType.TurnEnd,
+            Timestamp = completedAt,
+            Iteration = iteration,
+            Name = terminationReason,
+            TerminationReason = terminationReason,
+            FinalAnswer = content,
+            Usage = usage.Build(),
+            DurationMs = (completedAt - startedAt).TotalMilliseconds,
+        });
 
         if (_sessions is not null && sessionId is not null && _options.EnableSessionMemory)
         {
@@ -364,6 +493,25 @@ public sealed class ReActAgent : IAgent
             Iterations = iteration + 1,
             SessionId = sessionId,
         };
+    }
+
+    /// <summary>
+    /// 向轨迹输出目标发送一条事件。
+    /// </summary>
+    /// <remarks>
+    /// 轨迹是旁路能力：输出目标抛出的异常不能让 Agent 主流程失败，
+    /// 因此这里兜住异常并降级为日志。
+    /// </remarks>
+    private void EmitEvent(TraceEvent traceEvent)
+    {
+        try
+        {
+            _trace.OnEvent(traceEvent);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "轨迹事件写入失败，事件类型 {EventType}。", traceEvent.Type);
+        }
     }
 
     private CancellationTokenSource? CreateTimeBudget(CancellationToken ct)
