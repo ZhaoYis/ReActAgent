@@ -1,9 +1,10 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
-
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -36,7 +37,7 @@ public sealed record ReadFileParameters
 /// <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
 [Tool]
-public sealed class ReadFileTool : ToolBase<ReadFileParameters>
+public sealed class ReadFileTool : ToolBase<ReadFileParameters>, IToolRiskMetadata
 {
     private readonly SandboxPathResolver _resolver;
     private readonly ToolOptions _options;
@@ -108,4 +109,12 @@ public sealed class ReadFileTool : ToolBase<ReadFileParameters>
 
         return content;
     }
+
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
+    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+
 }

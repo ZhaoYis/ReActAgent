@@ -25,4 +25,22 @@ public sealed class ToolExecutionOptions
     /// 截断后的内容既是回喂模型的观测，也是写入轨迹的记录。
     /// </remarks>
     public int MaxOutputChars { get; set; } = 4000;
+
+    /// <summary>
+    /// 获取或设置是否要求危险工具在执行前获得人工确认。
+    /// </summary>
+    /// <remarks>
+    /// <para>默认关闭：开启后没有配置确认器时工具调用一律被拒绝，
+    /// 会直接改变现有行为，因此必须由宿主显式开启。</para>
+    /// <para>开启后，只有风险等级高于只读的工具才会触发确认。</para>
+    /// </remarks>
+    public bool RequireApproval { get; set; }
+
+    /// <summary>
+    /// 获取或设置单次人工确认的等待时长。
+    /// </summary>
+    /// <remarks>
+    /// 超时按拒绝处理：等待确认的交互不能无限期挂起 Agent。
+    /// </remarks>
+    public TimeSpan ApprovalTimeout { get; set; } = TimeSpan.FromSeconds(60);
 }

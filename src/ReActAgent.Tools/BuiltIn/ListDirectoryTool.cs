@@ -1,9 +1,10 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
-
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -28,7 +29,7 @@ public sealed record ListDirectoryParameters
 /// <para><b>失败条件：</b>目录不存在或路径越界时抛出 <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
 [Tool]
-public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>
+public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>, IToolRiskMetadata
 {
     private readonly SandboxPathResolver _resolver;
 
@@ -79,4 +80,12 @@ public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>
         var text = string.Join(Environment.NewLine, entries);
         return Task.FromResult(string.IsNullOrEmpty(text) ? "（空目录）" : text);
     }
+
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
+    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+
 }

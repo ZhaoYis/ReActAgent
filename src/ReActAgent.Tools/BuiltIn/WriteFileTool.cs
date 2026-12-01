@@ -1,9 +1,10 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
-
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -43,7 +44,7 @@ public sealed record WriteFileParameters
 /// <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
 [Tool]
-public sealed class WriteFileTool : ToolBase<WriteFileParameters>
+public sealed class WriteFileTool : ToolBase<WriteFileParameters>, IToolRiskMetadata
 {
     private readonly SandboxPathResolver _resolver;
     private readonly ToolOptions _options;
@@ -116,4 +117,11 @@ public sealed class WriteFileTool : ToolBase<WriteFileParameters>
 
         return $"已写入文件 {parameters.Path}，共 {content.Length} 个字符。";
     }
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>写文件恒为 <see cref="ToolRisk.Mutating"/>。</returns>
+    public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+
 }

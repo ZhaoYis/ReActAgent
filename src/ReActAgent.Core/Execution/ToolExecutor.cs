@@ -21,6 +21,7 @@ public sealed class ToolExecutor
     private readonly ToolExecutionOptions _options;
     private readonly IAgentHooks _hooks;
     private readonly AgentHooksOptions _hooksOptions;
+    private readonly IConfirmationProvider? _confirmation;
     private readonly ILogger<ToolExecutor> _logger;
 
     /// <summary>
@@ -31,13 +32,15 @@ public sealed class ToolExecutor
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="hooks">可选的生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
     /// <param name="hooksOptions">可选的钩子行为配置；为 <see langword="null"/> 时使用默认值。</param>
+    /// <param name="confirmation">可选的人工确认器；为 <see langword="null"/> 时需要确认的工具一律被拒绝。</param>
     /// <exception cref="ArgumentNullException"><paramref name="registry"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public ToolExecutor(
         IToolRegistry registry,
         ToolExecutionOptions options,
         ILogger<ToolExecutor>? logger = null,
         IAgentHooks? hooks = null,
-        AgentHooksOptions? hooksOptions = null)
+        AgentHooksOptions? hooksOptions = null,
+        IConfirmationProvider? confirmation = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(options);
@@ -47,6 +50,7 @@ public sealed class ToolExecutor
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolExecutor>.Instance;
         _hooks = hooks ?? NoOpAgentHooks.Instance;
         _hooksOptions = hooksOptions ?? new AgentHooksOptions();
+        _confirmation = confirmation;
     }
 
     /// <summary>
@@ -110,6 +114,18 @@ public sealed class ToolExecutor
                 call.Id,
                 ToolErrorNames.DeniedByHook,
                 $"错误: 工具 {call.FunctionName} 的调用被宿主拒绝，未执行。",
+                stopwatch.Elapsed);
+        }
+
+        var approval = await ApproveAsync(tool, call, ct).ConfigureAwait(false);
+
+        if (!approval)
+        {
+            _logger.LogWarning("工具 {ToolName} 的调用未获人工确认。", call.FunctionName);
+            return Failure(
+                call.Id,
+                ToolErrorNames.DeniedByApproval,
+                $"错误: 工具 {call.FunctionName} 的调用未获确认，未执行。",
                 stopwatch.Elapsed);
         }
 
@@ -215,6 +231,62 @@ public sealed class ToolExecutor
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "工具 {ToolName} 的后置钩子抛出异常。", call.FunctionName);
+        }
+    }
+
+    /// <summary>
+    /// 判断该次工具调用是否需要人工确认，并在需要时征求确认。
+    /// </summary>
+    /// <param name="tool">将要执行的工具。</param>
+    /// <param name="call">待执行的调用。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>允许执行返回 <see langword="true"/>。</returns>
+    /// <remarks>
+    /// 只有风险等级高于只读的工具才需要确认；
+    /// 未声明风险等级的工具按有副作用处理——宁可多问一次，也不放过未知工具。
+    /// 没有配置确认器时一律拒绝：确认能力缺失不应等于默认放行。
+    /// </remarks>
+    private async Task<bool> ApproveAsync(ITool tool, ToolCall call, CancellationToken ct)
+    {
+        if (!_options.RequireApproval)
+        {
+            return true;
+        }
+
+        var risk = tool is IToolRiskMetadata metadata ? metadata.GetRisk(call) : ToolRisk.Mutating;
+
+        if (risk == ToolRisk.ReadOnly)
+        {
+            return true;
+        }
+
+        if (_confirmation is null)
+        {
+            _logger.LogWarning("工具 {ToolName} 需要确认，但当前没有可用的确认器，按拒绝处理。", call.FunctionName);
+            return false;
+        }
+
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutSource.CancelAfter(_options.ApprovalTimeout);
+
+        try
+        {
+            return await _confirmation.ConfirmAsync(call, timeoutSource.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogWarning("工具 {ToolName} 的确认等待超时，按拒绝处理。", call.FunctionName);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            // 确认器异常按拒绝处理：审批环节失效时必须"宁缺毋滥"。
+            _logger.LogError(ex, "工具 {ToolName} 的确认过程出现异常，按拒绝处理。", call.FunctionName);
+            return false;
         }
     }
 

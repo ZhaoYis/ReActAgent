@@ -3,9 +3,11 @@ using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
-
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -53,7 +55,7 @@ public sealed record HttpRequestParameters
 /// 请求超时或网络异常时抛出 <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
 [Tool]
-public sealed class HttpTool : ToolBase<HttpRequestParameters>
+public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadata
 {
     /// <summary>
     /// 最多跟随的重定向跳数。
@@ -464,4 +466,40 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>
             }
         }
     }
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>只读方法为 <see cref="ToolRisk.ReadOnly"/>，其余方法为 <see cref="ToolRisk.Mutating"/>。</returns>
+    /// <remarks>
+    /// 风险随参数变化：同一个工具的 GET 是只读的，POST 会改变外部状态。
+    /// 参数无法解析时按 <see cref="ToolRisk.Mutating"/> 处理——宁可多问一次。
+    /// </remarks>
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(
+                string.IsNullOrWhiteSpace(call.ArgumentsJson) ? "{}" : call.ArgumentsJson);
+
+            if (document.RootElement.TryGetProperty("method", out var method)
+                && method.ValueKind == JsonValueKind.String)
+            {
+                var value = method.GetString();
+
+                if (string.Equals(value, "GET", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(value, "HEAD", StringComparison.OrdinalIgnoreCase))
+                {
+                    return ToolRisk.ReadOnly;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // 参数不是合法 JSON：后续执行会报错，这里按更保守的等级处理。
+        }
+
+        return ToolRisk.Mutating;
+    }
+
 }

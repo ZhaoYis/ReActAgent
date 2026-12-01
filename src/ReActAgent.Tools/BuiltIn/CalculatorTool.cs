@@ -1,8 +1,9 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
-
+using ReActAgent.Abstractions.Models;
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -27,7 +28,7 @@ public sealed record CalculatorParameters
 /// <see cref="ToolExecutionException"/>，由执行器转为错误观测。</para>
 /// </remarks>
 [Tool]
-public sealed class CalculatorTool : ToolBase<CalculatorParameters>
+public sealed class CalculatorTool : ToolBase<CalculatorParameters>, IToolRiskMetadata
 {
     /// <summary>
     /// 获取工具名称。
@@ -67,4 +68,12 @@ public sealed class CalculatorTool : ToolBase<CalculatorParameters>
             throw new ToolExecutionException("表达式计算出现除以零。", ex) { ToolName = Name };
         }
     }
+
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
+    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+
 }

@@ -2,9 +2,10 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Text;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
-
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -32,7 +33,7 @@ public sealed record ShellCommandParameters
 /// <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
 [Tool]
-public sealed class ShellTool : ToolBase<ShellCommandParameters>
+public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetadata
 {
     private readonly ToolOptions _options;
 
@@ -221,4 +222,11 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>
 
         return result;
     }
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>执行进程恒为 <see cref="ToolRisk.Dangerous"/>。</returns>
+    public ToolRisk GetRisk(ToolCall call) => ToolRisk.Dangerous;
+
 }

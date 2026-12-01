@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
     /// <param name="configure">用于配置 <see cref="AgentOptions"/> 的委托。</param>
     /// <param name="configureSessions">用于配置 <see cref="SessionOptions"/> 的委托。</param>
     /// <param name="configureHooks">用于配置 <see cref="AgentHooksOptions"/> 的委托。</param>
+    /// <param name="configureExecution">用于配置 <see cref="ToolExecutionOptions"/> 的委托；后注册的配置覆盖先注册的。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
     /// <para>本方法只注册与具体模型协议无关的部分；
@@ -38,7 +39,8 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         Action<AgentOptions>? configure = null,
         Action<SessionOptions>? configureSessions = null,
-        Action<AgentHooksOptions>? configureHooks = null)
+        Action<AgentHooksOptions>? configureHooks = null,
+        Action<ToolExecutionOptions>? configureExecution = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -57,12 +59,16 @@ public static class ServiceCollectionExtensions
                 execution.Timeout = agent.Value.ToolTimeout;
                 execution.AllowParallel = agent.Value.ParallelToolCalls;
                 execution.MaxOutputChars = agent.Value.MaxToolOutputChars;
-            });
+            })
+            .Configure(options => configureExecution?.Invoke(options));
 
         services.TryAddSingleton<ITraceSink>(NullTraceSink.Instance);
 
         // 生命周期钩子默认不做任何事：宿主可自行注册实现来拦截工具调用或观察流程。
         services.TryAddSingleton<IAgentHooks>(NoOpAgentHooks.Instance);
+
+        // 确认器默认一律拒绝：审批能力缺失时不应等于默认放行。
+        services.TryAddSingleton<IConfirmationProvider>(DenyByDefaultConfirmationProvider.Instance);
 
         // 会话存储必须注册：否则 Agent 拿到的会是 null，会话记忆形同虚设。
         // 默认仍是内存存储：落盘是有副作用的行为，必须由配置显式开启。
@@ -140,7 +146,8 @@ public static class ServiceCollectionExtensions
             var logger = provider.GetService<ILogger<ToolExecutor>>();
             var hooks = provider.GetService<IAgentHooks>();
             var hooksOptions = provider.GetRequiredService<IOptions<AgentHooksOptions>>().Value;
-            return new ToolExecutor(registry, options, logger, hooks, hooksOptions);
+            var confirmation = provider.GetService<IConfirmationProvider>();
+            return new ToolExecutor(registry, options, logger, hooks, hooksOptions, confirmation);
         });
 
         services.TryAddSingleton<IReasoningStrategy>(provider =>

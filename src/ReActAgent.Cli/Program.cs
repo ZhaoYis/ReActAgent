@@ -286,7 +286,16 @@ internal static class Program
                     options.Stream = !cli.NoStream.Value;
                 }
             },
-            sessions => configuration.GetSection(SessionOptions.SectionName).Bind(sessions));
+            sessions => configuration.GetSection(SessionOptions.SectionName).Bind(sessions),
+            execution => configuration.GetSection("Approval").Bind(execution));
+
+        // 人工确认：只有在交互式终端里才注册控制台确认器。
+        // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
+        // 因此这种情况下继续沿用默认的"一律拒绝"实现。
+        if (configuration.GetValue<bool>("Approval:RequireApproval") && !Console.IsInputRedirected)
+        {
+            services.AddSingleton<IConfirmationProvider, ConsoleConfirmationProvider>();
+        }
 
         // 提示词构建器：启用技能时用装饰器追加技能清单，未启用时保持默认构建器。
         // 装饰器在这里显式构造内部构建器，避免自引用。
