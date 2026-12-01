@@ -11,6 +11,36 @@ using ReActAgent.Core.Execution;
 public sealed class ToolConfirmationTests
 {
     [Fact]
+    public async Task 默认配置_有副作用的工具被拒绝_不执行()
+    {
+        var tool = new MutatingTool();
+        var executor = new ToolExecutor(
+            ToolRegistryBuilder.Build(tool),
+            new ToolExecutionOptions());
+
+        var results = await executor.ExecuteAsync([Call("mutating")]);
+
+        // 默认没有确认器：审批能力缺失不等于默认放行。
+        tool.Calls.Should().BeEmpty();
+        results[0].ErrorName.Should().Be(ToolErrorNames.DeniedByApproval);
+        results[0].Content.Should().Contain("没有可用的确认器");
+    }
+
+    [Fact]
+    public async Task 默认配置_只读工具仍然直接执行()
+    {
+        var tool = new ReadOnlyTool();
+        var executor = new ToolExecutor(
+            ToolRegistryBuilder.Build(tool),
+            new ToolExecutionOptions());
+
+        var results = await executor.ExecuteAsync([Call("read_only")]);
+
+        tool.Calls.Should().HaveCount(1);
+        results[0].IsError.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task RequireApproval关闭_工具直接执行()
     {
         var tool = new RecordingTool();

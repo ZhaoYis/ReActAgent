@@ -137,13 +137,13 @@ public sealed class ToolExecutor
 
         var approval = await ApproveAsync(tool, call, sessionId, ct).ConfigureAwait(false);
 
-        if (!approval)
+        if (approval.Reason is { } reason)
         {
-            _logger.LogWarning("工具 {ToolName} 的调用未获人工确认。", call.FunctionName);
+            _logger.LogWarning("工具 {ToolName} 的调用未获人工确认：{Reason}", call.FunctionName, reason);
             return Failure(
                 call.Id,
                 ToolErrorNames.DeniedByApproval,
-                $"错误: 工具 {call.FunctionName} 的调用未获确认，未执行。",
+                $"错误: 工具 {call.FunctionName} 的调用未获确认（{reason}），未执行。",
                 stopwatch.Elapsed);
         }
 
@@ -265,18 +265,18 @@ public sealed class ToolExecutor
     /// 未声明风险等级的工具按有副作用处理——宁可多问一次，也不放过未知工具。
     /// 没有配置确认器时一律拒绝：确认能力缺失不应等于默认放行。
     /// </remarks>
-    private async Task<bool> ApproveAsync(ITool tool, ToolCall call, string? sessionId, CancellationToken ct)
+    private async Task<ApprovalDecision> ApproveAsync(ITool tool, ToolCall call, string? sessionId, CancellationToken ct)
     {
         if (!_options.RequireApproval)
         {
-            return true;
+            return ApprovalDecision.Approved;
         }
 
         var risk = tool is IToolRiskMetadata metadata ? metadata.GetRisk(call) : ToolRisk.Mutating;
 
         if (risk == ToolRisk.ReadOnly)
         {
-            return true;
+            return ApprovalDecision.Approved;
         }
 
         if (sessionId is not null && _grants is not null)
@@ -286,7 +286,7 @@ public sealed class ToolExecutor
                 if (await _grants.IsGrantedAsync(sessionId, call.FunctionName, ct).ConfigureAwait(false))
                 {
                     // 本会话已授权该工具：不必重复打扰用户。
-                    return true;
+                    return ApprovalDecision.Approved;
                 }
             }
             catch (Exception ex)
@@ -299,7 +299,7 @@ public sealed class ToolExecutor
         if (_confirmation is null)
         {
             _logger.LogWarning("工具 {ToolName} 需要确认，但当前没有可用的确认器，按拒绝处理。", call.FunctionName);
-            return false;
+            return ApprovalDecision.Denied("当前没有可用的确认器");
         }
 
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -307,7 +307,9 @@ public sealed class ToolExecutor
 
         try
         {
-            return await _confirmation.ConfirmAsync(call, timeoutSource.Token).ConfigureAwait(false);
+            var approved = await _confirmation.ConfirmAsync(call, timeoutSource.Token).ConfigureAwait(false);
+
+            return approved ? ApprovalDecision.Approved : ApprovalDecision.Denied("已被拒绝");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -316,14 +318,33 @@ public sealed class ToolExecutor
         catch (OperationCanceledException)
         {
             _logger.LogWarning("工具 {ToolName} 的确认等待超时，按拒绝处理。", call.FunctionName);
-            return false;
+            return ApprovalDecision.Denied("确认等待超时");
         }
         catch (Exception ex)
         {
             // 确认器异常按拒绝处理：审批环节失效时必须"宁缺毋滥"。
             _logger.LogError(ex, "工具 {ToolName} 的确认过程出现异常，按拒绝处理。", call.FunctionName);
-            return false;
+            return ApprovalDecision.Denied("确认过程出错");
         }
+    }
+
+    /// <summary>
+    /// 人工确认的判定结果。
+    /// </summary>
+    /// <param name="Reason">被拒绝的原因；放行时为 <see langword="null"/>。</param>
+    private readonly record struct ApprovalDecision(string? Reason)
+    {
+        /// <summary>
+        /// 获取放行的判定结果。
+        /// </summary>
+        public static ApprovalDecision Approved => new(null);
+
+        /// <summary>
+        /// 构造一个带原因的拒绝结果。
+        /// </summary>
+        /// <param name="reason">拒绝原因。</param>
+        /// <returns>拒绝结果。</returns>
+        public static ApprovalDecision Denied(string reason) => new(reason);
     }
 
     /// <summary>

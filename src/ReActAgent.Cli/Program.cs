@@ -294,9 +294,23 @@ internal static class Program
         // 人工确认：只有在交互式终端里才注册控制台确认器。
         // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
         // 因此这种情况下继续沿用默认的"一律拒绝"实现。
-        if (configuration.GetValue<bool>("Approval:RequireApproval") && !Console.IsInputRedirected)
+        var approvalRequired = configuration.GetValue<bool>("Approval:RequireApproval");
+
+        if (approvalRequired)
         {
-            services.AddSingleton<IConfirmationProvider, ConsoleConfirmationProvider>();
+            if (!Console.IsInputRedirected)
+            {
+                services.AddSingleton<IConfirmationProvider, ConsoleConfirmationProvider>();
+            }
+            else
+            {
+                // 非交互环境下危险工具会被直接拒绝，必须提前说清楚，
+                // 否则用户只会看到"工具未获确认"却不知道原因。
+                Console.WriteLine("提示：已启用危险操作人工确认，但当前输入被重定向（非交互终端），");
+                Console.WriteLine("      有副作用的工具调用会被直接拒绝。需要执行时请在交互式终端运行，");
+                Console.WriteLine("      或在配置中设置 Approval:RequireApproval=false 关闭审批。");
+                Console.WriteLine();
+            }
         }
 
         // 提示词构建器：启用技能时用装饰器追加技能清单，未启用时保持默认构建器。

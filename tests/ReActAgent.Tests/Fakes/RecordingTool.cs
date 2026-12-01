@@ -7,7 +7,7 @@ namespace ReActAgent.Tests.Fakes;
 /// <summary>
 /// 记录调用过程的测试工具。
 /// </summary>
-public sealed class RecordingTool : ITool
+public sealed class RecordingTool : ITool, IToolRiskMetadata
 {
     /// <summary>
     /// 获取已收到的调用请求。
@@ -43,6 +43,13 @@ public sealed class RecordingTool : ITool
     /// 获取描述工具参数结构的 JSON Schema。
     /// </summary>
     public JsonElement ParametersSchema => JsonDocument.Parse("""{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}""").RootElement.Clone();
+
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>回显工具不改变外部状态，恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
+    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
 
     /// <summary>
     /// 记录调用并返回预设结果。
