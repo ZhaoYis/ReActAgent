@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    跨进程锁竞争探针：测试辅助程序，不属于产品代码。
+
+    用途：以 FileShare.None 独占打开指定的锁文件并保持一段时间，
+    用于验证会话存储的跨进程互斥是否真的生效（见 FileSystemSessionStoreTests）。
+    本工程不引用任何项目依赖，因此构建不需要网络。
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

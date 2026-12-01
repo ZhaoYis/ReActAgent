@@ -8,6 +8,7 @@
     <Project Path="src/ReActAgent.Tools/ReActAgent.Tools.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ReActAgent.SessionProbe/ReActAgent.SessionProbe.csproj" />
     <Project Path="tests/ReActAgent.Tests.Integration/ReActAgent.Tests.Integration.csproj" />
     <Project Path="tests/ReActAgent.Tests/ReActAgent.Tests.csproj" />
   </Folder>

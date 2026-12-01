@@ -26,16 +26,6 @@ namespace ReActAgent.Core.Sessions;
 /// </remarks>
 public sealed class FileSystemSessionStore : ISessionStore
 {
-    /// <summary>
-    /// 获取跨进程文件锁的重试间隔。
-    /// </summary>
-    private static readonly TimeSpan LockRetryDelay = TimeSpan.FromMilliseconds(50);
-
-    /// <summary>
-    /// 获取跨进程文件锁的最大重试次数。
-    /// </summary>
-    private const int LockRetryCount = 40;
-
     private readonly string _rootPath;
     private readonly long _maxSessionFileBytes;
     private readonly TimeSpan _timeToLive;
@@ -385,38 +375,9 @@ public sealed class FileSystemSessionStore : ISessionStore
         try
         {
             var lockPath = GetSessionPath(sessionId) + ".lock";
+            var fileLock = await SessionFileLock.AcquireAsync(lockPath, sessionId, ct).ConfigureAwait(false);
 
-            for (var attempt = 0; ; attempt++)
-            {
-                ct.ThrowIfCancellationRequested();
-
-                try
-                {
-                    var stream = new FileStream(
-                        lockPath,
-                        FileMode.OpenOrCreate,
-                        FileAccess.ReadWrite,
-                        FileShare.None,
-                        bufferSize: 1,
-                        FileOptions.DeleteOnClose);
-
-                    return new FileLockHandle(gate, stream);
-                }
-                catch (IOException) when (attempt < LockRetryCount)
-                {
-                    // 另一个进程正持有该会话的锁：稍候重试。
-                    await Task.Delay(LockRetryDelay, ct).ConfigureAwait(false);
-                }
-                catch (IOException ex)
-                {
-                    // 锁的释放统一由外层 catch 处理，这里只负责转换异常。
-                    throw new SessionStorageException(
-                        $"会话 {sessionId} 的文件锁获取失败：{ex.Message}", ex)
-                    {
-                        SessionId = sessionId,
-                    };
-                }
-            }
+            return new FileLockHandle(gate, fileLock);
         }
         catch
         {
@@ -455,13 +416,13 @@ public sealed class FileSystemSessionStore : ISessionStore
     private sealed class FileLockHandle : IDisposable
     {
         private readonly SemaphoreSlim _gate;
-        private readonly FileStream _stream;
+        private readonly SessionFileLock _fileLock;
         private bool _disposed;
 
-        public FileLockHandle(SemaphoreSlim gate, FileStream stream)
+        public FileLockHandle(SemaphoreSlim gate, SessionFileLock fileLock)
         {
             _gate = gate;
-            _stream = stream;
+            _fileLock = fileLock;
         }
 
         public void Dispose()
@@ -475,7 +436,7 @@ public sealed class FileSystemSessionStore : ISessionStore
 
             try
             {
-                _stream.Dispose();
+                _fileLock.Dispose();
             }
             finally
             {

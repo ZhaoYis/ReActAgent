@@ -210,6 +210,23 @@ public sealed class FileSystemSessionStoreTests
     }
 
     [Fact]
+    public async Task 释放锁后_锁文件仍然保留_避免并发进程各自建锁导致互斥失效()
+    {
+        using var sandbox = new TempSandbox();
+        var store = new FileSystemSessionStore(sandbox.Root);
+
+        await store.SaveAsync(new AgentSession
+        {
+            SessionId = "locked",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        });
+
+        // 锁文件若随释放被删除，并发进程会各自建出不同的锁文件，互斥随之失效。
+        Directory.GetFiles(sandbox.Root, "*.lock").Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task 元数据_往返后保持不变()
     {
         using var sandbox = new TempSandbox();

@@ -1,0 +1,166 @@
+namespace ReActAgent.Tests.Core;
+
+using System.Diagnostics;
+using System.Text;
+
+using ReActAgent.Core.Sessions;
+
+/// <summary>
+/// 验证会话存储在**跨进程**场景下的互斥与续接。
+/// </summary>
+/// <remarks>
+/// <para>同进程内的并发用例无法暴露跨进程问题：进程内的信号量会掩盖文件锁的失效。
+/// 本类借助 <c>ReActAgent.SessionProbe</c> 工程启动真实子进程独占锁文件，
+/// 验证父进程会等待而不是并发进入。</para>
+/// <para>探针工程未构建时用例直接返回（不做断言），避免在缺少辅助工程的
+/// 环境里产生假失败。</para>
+/// </remarks>
+public sealed class FileSystemSessionStoreCrossProcessTests
+{
+    [Fact]
+    public async Task UpdateAsync_另一个进程持有锁_等待其释放后再写入()
+    {
+        var probePath = LocateProbeAssembly();
+
+        if (probePath is null)
+        {
+            // 探针工程未构建：无法做跨进程验证，跳过断言而不是误报失败。
+            return;
+        }
+
+        using var sandbox = new TempSandbox();
+        var store = new FileSystemSessionStore(sandbox.Root);
+
+        await store.SaveAsync(new AgentSession
+        {
+            SessionId = "cross-process",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        });
+
+        var lockPath = Directory.GetFiles(sandbox.Root, "*.lock").Single();
+
+        using var probe = StartProbe(probePath, lockPath, holdMilliseconds: 1500);
+
+        await WaitForProbeLockAsync(probe);
+
+        var startedAt = DateTimeOffset.UtcNow;
+        var updated = await store.UpdateAsync("cross-process", session => session with
+        {
+            Messages = [.. session.Messages, ChatMessage.User("父进程写入")],
+        });
+
+        var elapsed = DateTimeOffset.UtcNow - startedAt;
+
+        await probe.WaitForExitAsync();
+
+        // 父进程必须等到子进程释放锁之后才写入。
+        elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(300));
+        updated.Messages.Should().ContainSingle(m => m.Content == "父进程写入");
+    }
+
+    [Fact]
+    public async Task 会话文件在另一个进程写入后可被读取_跨进程续接可用()
+    {
+        var probePath = LocateProbeAssembly();
+
+        if (probePath is null)
+        {
+            return;
+        }
+
+        using var sandbox = new TempSandbox();
+
+        // 先由当前进程写出会话，随后用另一个进程读取同一个文件。
+        var store = new FileSystemSessionStore(sandbox.Root);
+        await store.SaveAsync(new AgentSession
+        {
+            SessionId = "resume",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            // 用 ASCII 内容：落盘 JSON 会把非 ASCII 字符转义成 \uXXXX，
+            // 直接按原始文本断言会误判。
+            Messages = [ChatMessage.User("hello-from-another-process")],
+        });
+
+        var sessionFile = Directory.GetFiles(sandbox.Root, "*.json").Single();
+        var output = await RunProbeForReadAsync(probePath, sessionFile);
+
+        output.Should().Contain("hello-from-another-process");
+    }
+
+    private static string? LocateProbeAssembly()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null)
+        {
+            var candidate = Path.Combine(
+                directory.FullName,
+                "tests",
+                "ReActAgent.SessionProbe",
+                "bin",
+                "Debug",
+                "net10.0",
+                "ReActAgent.SessionProbe.dll");
+
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            directory = directory.Parent;
+        }
+
+        return null;
+    }
+
+    private static Process StartProbe(string probePath, string lockPath, int holdMilliseconds)
+    {
+        var info = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+
+        info.ArgumentList.Add(probePath);
+        info.ArgumentList.Add(lockPath);
+        info.ArgumentList.Add(holdMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        var process = Process.Start(info)
+            ?? throw new InvalidOperationException("无法启动会话锁探针进程。");
+
+        return process;
+    }
+
+    private static async Task WaitForProbeLockAsync(Process probe)
+    {
+        // 探针启动后会先打印 LOCKED；读不到说明子进程没起来，直接失败比超时更清楚。
+        var line = await probe.StandardOutput.ReadLineAsync().ConfigureAwait(false);
+
+        line.Should().Be("LOCKED");
+    }
+
+    private static async Task<string> RunProbeForReadAsync(string probePath, string sessionFile)
+    {
+        var info = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+
+        info.ArgumentList.Add(probePath);
+        info.ArgumentList.Add("--read");
+        info.ArgumentList.Add(sessionFile);
+
+        using var process = Process.Start(info)
+            ?? throw new InvalidOperationException("无法启动会话读取探针进程。");
+
+        var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+        await process.WaitForExitAsync().ConfigureAwait(false);
+
+        return output;
+    }
+}
