@@ -26,6 +26,14 @@ public sealed class SdkMcpClientFactory : IMcpClientFactory
         ArgumentNullException.ThrowIfNull(options);
 
         var transport = new SdkMcpTransportFactory().Create(options);
-        return new McpClient(transport, options.Name, logger, loggerFactory);
+
+        // 握手超时必须显式传入：SDK 默认 60 秒，
+        // 不传就等于让配置里的 TimeoutSeconds 在握手阶段失效。
+        return new McpClient(
+            transport,
+            options.Name,
+            logger,
+            loggerFactory,
+            TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds)));
     }
 }

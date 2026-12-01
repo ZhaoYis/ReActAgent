@@ -79,6 +79,14 @@ public sealed class McpClient : IAsyncDisposable
     public string ServerName => _serverName;
 
     /// <summary>
+    /// 获取握手超时；为 <see langword="null"/> 时表示沿用 SDK 默认值。
+    /// </summary>
+    /// <remarks>
+    /// 仅供单元测试断言配置是否真正接线到握手阶段。
+    /// </remarks>
+    internal TimeSpan? InitializationTimeout => _initializationTimeout;
+
+    /// <summary>
     /// 建立连接并完成 MCP 初始化握手。
     /// </summary>
     /// <param name="ct">取消令牌，用于中止正在进行的连接建立。</param>

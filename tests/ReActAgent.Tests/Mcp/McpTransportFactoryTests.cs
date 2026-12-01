@@ -233,4 +233,37 @@ public sealed class McpTransportFactoryTests
 
         act.Should().Throw<McpException>().Which.Message.Should().Contain("RedirectUri");
     }
+
+    [Fact]
+    public void Create_配置了握手超时_超时值真正传给客户端()
+    {
+        // 握手超时若不显式传入就会退回 SDK 默认值（60 秒），
+        // 配置里的 TimeoutSeconds 等于形同虚设。
+        var factory = new SdkMcpClientFactory();
+
+        var client = factory.Create(new McpServerOptions
+        {
+            Name = "demo",
+            Transport = "http",
+            Url = "https://example.com/mcp",
+            TimeoutSeconds = 12,
+        });
+
+        client.InitializationTimeout.Should().Be(TimeSpan.FromSeconds(12));
+    }
+
+    [Fact]
+    public void Create_未配置握手超时_取SDK默认值而不是零()
+    {
+        var factory = new SdkMcpClientFactory();
+
+        var client = factory.Create(new McpServerOptions
+        {
+            Name = "demo",
+            Transport = "http",
+            Url = "https://example.com/mcp",
+        });
+
+        client.InitializationTimeout.Should().Be(TimeSpan.FromSeconds(30));
+    }
 }
