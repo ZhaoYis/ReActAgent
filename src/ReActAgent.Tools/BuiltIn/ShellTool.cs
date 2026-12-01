@@ -109,11 +109,13 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>
             throw new ToolExecutionException($"无法启动命令 '{arguments[0]}'：{ex.Message}", ex) { ToolName = Name };
         }
 
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
-        var stderrTask = process.StandardError.ReadToEndAsync(ct);
-
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutSource.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.ShellTimeoutSeconds)));
+
+        // 读取任务必须挂在超时令牌上：否则超时杀进程后，
+        // 读取任务会一直挂着直到管道关闭，留下无人观察的任务。
+        var stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutSource.Token);
+        var stderrTask = process.StandardError.ReadToEndAsync(timeoutSource.Token);
 
         try
         {
