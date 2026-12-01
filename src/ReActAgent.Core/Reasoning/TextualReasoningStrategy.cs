@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions;
@@ -65,6 +66,10 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
         string content;
         TokenUsage? usage = null;
 
+        // 计时使用单调时钟：系统时间调整不会让耗时出现负值或跳变。
+        var stopwatch = Stopwatch.StartNew();
+        TimeSpan? timeToFirstToken = null;
+
         if (_options.Stream)
         {
             // 仍然采用流式：文本增量实时透出给调用方，但协议解析必须等全文到齐。
@@ -78,6 +83,8 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
                 {
                     continue;
                 }
+
+                timeToFirstToken ??= stopwatch.Elapsed;
 
                 builder.Append(chunk.ContentDelta);
                 lastUsage = chunk.Usage ?? lastUsage;
@@ -108,7 +115,11 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
 
         if (parsed.FinalAnswer is not null)
         {
-            return ReasoningStep.Final(parsed.FinalAnswer, parsed.Thought, usage);
+            return ReasoningStep.Final(parsed.FinalAnswer, parsed.Thought, usage) with
+            {
+                Elapsed = stopwatch.Elapsed,
+                TimeToFirstToken = timeToFirstToken,
+            };
         }
 
         if (parsed.Actions.Count > 0)
@@ -122,7 +133,11 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
                 })
                 .ToList();
 
-            return ReasoningStep.Action(toolCalls, parsed.Thought, usage);
+            return ReasoningStep.Action(toolCalls, parsed.Thought, usage) with
+            {
+                Elapsed = stopwatch.Elapsed,
+                TimeToFirstToken = timeToFirstToken,
+            };
         }
 
         // 既没有行动也没有答案：说明模型没有遵守协议格式，交由 Agent 纠正。
@@ -131,6 +146,8 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
             Kind = ReasoningStepKind.Unknown,
             Thought = string.IsNullOrWhiteSpace(content) ? null : content,
             Usage = usage,
+            Elapsed = stopwatch.Elapsed,
+            TimeToFirstToken = timeToFirstToken,
         };
     }
 }

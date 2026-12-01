@@ -33,6 +33,36 @@ public sealed record ReasoningStep
     public TokenUsage? Usage { get; init; }
 
     /// <summary>
+    /// 获取本次模型调用自身的耗时；未记录时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 该值覆盖请求发出到响应到齐的全过程，包含服务端排队与网络往返。
+    /// </remarks>
+    public TimeSpan? Elapsed { get; init; }
+
+    /// <summary>
+    /// 获取本次模型调用的首字延迟；非流式调用或没有任何增量时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 首字延迟从请求发出计到首个增量到达，是区分"服务端慢"与"模型思考久"的关键指标。
+    /// 测不到时必须留空而不是估算。
+    /// </remarks>
+    public TimeSpan? TimeToFirstToken { get; init; }
+
+    /// <summary>
+    /// 获取实际完成本次调用的模型标识；服务端未返回时为 <see langword="null"/>。
+    /// </summary>
+    public string? ModelName { get; init; }
+
+    /// <summary>
+    /// 获取服务端分配的响应标识；服务端未返回时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 该标识用于与服务端日志对账，是排查"请求到底发没发出去"的唯一凭据。
+    /// </remarks>
+    public string? ResponseId { get; init; }
+
+    /// <summary>
     /// 创建一次工具调用行动。
     /// </summary>
     /// <param name="toolCalls">请求执行的工具调用集合。</param>

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions;
@@ -59,18 +60,35 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
             Stream = _options.Stream,
         };
 
+        // 计时使用单调时钟：系统时间调整不会让耗时出现负值或跳变。
+        var stopwatch = Stopwatch.StartNew();
+
         if (!_options.Stream)
         {
             var response = await _model.CompleteAsync(request, ct).ConfigureAwait(false);
-            return Build(response.Content, response.ToolCalls, response.Usage);
+
+            // 非流式调用无法测得首字延迟：整体耗时包含生成，无法拆出等待首字的时长。
+            return Build(response.Content, response.ToolCalls, response.Usage) with
+            {
+                Elapsed = stopwatch.Elapsed,
+                ModelName = response.Model,
+                ResponseId = response.ResponseId,
+            };
         }
 
         var content = new StringBuilder();
         var accumulator = new ToolCallAccumulator();
         TokenUsage? usage = null;
+        TimeSpan? timeToFirstToken = null;
 
         await foreach (var chunk in _model.StreamAsync(request, ct).ConfigureAwait(false))
         {
+            // 首个有内容的分片即视为首字：工具调用分片同样是模型产出的开始信号。
+            if (timeToFirstToken is null && (chunk.ContentDelta.Length > 0 || chunk.ToolCallDeltas.Count > 0))
+            {
+                timeToFirstToken = stopwatch.Elapsed;
+            }
+
             if (chunk.ContentDelta.Length > 0)
             {
                 content.Append(chunk.ContentDelta);
@@ -94,7 +112,11 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
 
         _logger.LogDebug("原生工具调用推理完成。工具调用数 {ToolCalls}", toolCalls.Count);
 
-        return Build(content.ToString(), toolCalls, usage);
+        return Build(content.ToString(), toolCalls, usage) with
+        {
+            Elapsed = stopwatch.Elapsed,
+            TimeToFirstToken = timeToFirstToken,
+        };
     }
 
     private static ReasoningStep Build(string content, IReadOnlyList<ToolCall> toolCalls, TokenUsage? usage) =>
