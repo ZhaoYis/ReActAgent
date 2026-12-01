@@ -8,6 +8,7 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Cli;
 using ReActAgent.Core;
+using ReActAgent.Core.Execution;
 using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Prompting;
@@ -65,6 +66,7 @@ internal static class Program
 
         var toolRegistry = provider.GetRequiredService<IToolRegistry>();
         var sessionStore = provider.GetRequiredService<ISessionStore>();
+        var grants = provider.GetRequiredService<IToolGrantStore>();
 
         if (cli.ListTools)
         {
@@ -85,7 +87,7 @@ internal static class Program
         try
         {
             return cli.Input is null
-                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, tracingOptions, cli.SessionId, cts.Token).ConfigureAwait(false)
+                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, grants, tracingOptions, cli.SessionId, cts.Token).ConfigureAwait(false)
                 : await RunSingleTurnAsync(agent, cli, renderer, tracingOptions, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -395,6 +397,7 @@ internal static class Program
     /// <param name="toolRegistry">可用工具注册表。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
     /// <param name="sessionStore">会话存储，用于列举与删除会话。</param>
+    /// <param name="grants">会话级工具授权记录。</param>
     /// <param name="tracing">轨迹配置。</param>
     /// <param name="initialSessionId">初始会话标识。</param>
     /// <param name="ct">取消令牌。</param>
@@ -404,6 +407,7 @@ internal static class Program
         IToolRegistry toolRegistry,
         ConsoleRenderer renderer,
         ISessionStore sessionStore,
+        IToolGrantStore grants,
         TracingOptions tracing,
         string? initialSessionId,
         CancellationToken ct)
@@ -415,6 +419,8 @@ internal static class Program
         Console.WriteLine("  /session <标识> 切换或创建会话");
         Console.WriteLine("  /session delete <标识> 删除会话");
         Console.WriteLine("  /new       开启不带历史的新会话");
+        Console.WriteLine("  /grant <工具名>   允许当前会话直接调用该工具（跳过重复确认）");
+        Console.WriteLine("  /revoke <工具名>  撤销当前会话对该工具的授权");
         Console.WriteLine();
 
         var sessionId = initialSessionId;
@@ -457,6 +463,12 @@ internal static class Program
             {
                 sessionId = null;
                 Console.WriteLine("已切换到无历史的新会话。");
+                continue;
+            }
+
+            if (line.StartsWith("/grant", StringComparison.Ordinal) || line.StartsWith("/revoke", StringComparison.Ordinal))
+            {
+                await HandleGrantCommandAsync(line, sessionId, grants, ct).ConfigureAwait(false);
                 continue;
             }
 
@@ -508,6 +520,46 @@ internal static class Program
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// 处理授权与撤销授权命令。
+    /// </summary>
+    /// <param name="line">用户输入的命令行。</param>
+    /// <param name="sessionId">当前会话标识。</param>
+    /// <param name="grants">会话级工具授权记录。</param>
+    /// <param name="ct">取消令牌。</param>
+    private static async Task HandleGrantCommandAsync(
+        string line,
+        string? sessionId,
+        IToolGrantStore grants,
+        CancellationToken ct)
+    {
+        var isGrant = line.StartsWith("/grant", StringComparison.Ordinal);
+        var argument = line[(isGrant ? "/grant".Length : "/revoke".Length)..].Trim();
+
+        if (argument.Length == 0)
+        {
+            Console.WriteLine($"用法：{(isGrant ? "/grant" : "/revoke")} <工具名>");
+            return;
+        }
+
+        if (sessionId is null)
+        {
+            Console.WriteLine("当前没有会话：请先执行 /session <标识> 切换或创建会话。");
+            return;
+        }
+
+        if (isGrant)
+        {
+            await grants.GrantAsync(sessionId, argument, ct).ConfigureAwait(false);
+            Console.WriteLine($"已授权当前会话直接调用：{argument}");
+        }
+        else
+        {
+            await grants.RevokeAsync(sessionId, argument, ct).ConfigureAwait(false);
+            Console.WriteLine($"已撤销当前会话对 {argument} 的授权。");
+        }
     }
 
     /// <summary>

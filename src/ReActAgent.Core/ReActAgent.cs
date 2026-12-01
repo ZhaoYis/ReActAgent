@@ -214,7 +214,7 @@ public sealed class ReActAgent : IAgent
             messages.Add(ChatMessage.Assistant(step.Thought ?? string.Empty, step.ToolCalls));
             RecordActions(iteration, step.ToolCalls, steps);
 
-            var results = await _executor.ExecuteAsync(step.ToolCalls, token).ConfigureAwait(false);
+            var results = await _executor.ExecuteAsync(step.ToolCalls, sessionId, token).ConfigureAwait(false);
             var allFailed = AppendObservations(iteration, step.ToolCalls, results, messages, steps);
 
             consecutiveErrors = allFailed ? consecutiveErrors + 1 : 0;

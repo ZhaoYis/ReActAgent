@@ -70,6 +70,10 @@ public static class ServiceCollectionExtensions
         // 确认器默认一律拒绝：审批能力缺失时不应等于默认放行。
         services.TryAddSingleton<IConfirmationProvider>(DenyByDefaultConfirmationProvider.Instance);
 
+        // 会话级授权记录：复用会话元数据，不额外引入持久化机制。
+        services.TryAddSingleton<IToolGrantStore>(provider =>
+            new SessionMetadataGrantStore(provider.GetRequiredService<ISessionStore>()));
+
         // 会话存储必须注册：否则 Agent 拿到的会是 null，会话记忆形同虚设。
         // 默认仍是内存存储：落盘是有副作用的行为，必须由配置显式开启。
         services.TryAddSingleton<ISessionStore>(provider =>
@@ -147,7 +151,8 @@ public static class ServiceCollectionExtensions
             var hooks = provider.GetService<IAgentHooks>();
             var hooksOptions = provider.GetRequiredService<IOptions<AgentHooksOptions>>().Value;
             var confirmation = provider.GetService<IConfirmationProvider>();
-            return new ToolExecutor(registry, options, logger, hooks, hooksOptions, confirmation);
+            var grants = provider.GetService<IToolGrantStore>();
+            return new ToolExecutor(registry, options, logger, hooks, hooksOptions, confirmation, grants);
         });
 
         services.TryAddSingleton<IReasoningStrategy>(provider =>

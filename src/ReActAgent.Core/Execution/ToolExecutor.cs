@@ -22,6 +22,7 @@ public sealed class ToolExecutor
     private readonly IAgentHooks _hooks;
     private readonly AgentHooksOptions _hooksOptions;
     private readonly IConfirmationProvider? _confirmation;
+    private readonly IToolGrantStore? _grants;
     private readonly ILogger<ToolExecutor> _logger;
 
     /// <summary>
@@ -33,6 +34,7 @@ public sealed class ToolExecutor
     /// <param name="hooks">可选的生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
     /// <param name="hooksOptions">可选的钩子行为配置；为 <see langword="null"/> 时使用默认值。</param>
     /// <param name="confirmation">可选的人工确认器；为 <see langword="null"/> 时需要确认的工具一律被拒绝。</param>
+    /// <param name="grants">可选的会话级授权记录；用于跳过已授权工具的重复确认。</param>
     /// <exception cref="ArgumentNullException"><paramref name="registry"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public ToolExecutor(
         IToolRegistry registry,
@@ -40,7 +42,8 @@ public sealed class ToolExecutor
         ILogger<ToolExecutor>? logger = null,
         IAgentHooks? hooks = null,
         AgentHooksOptions? hooksOptions = null,
-        IConfirmationProvider? confirmation = null)
+        IConfirmationProvider? confirmation = null,
+        IToolGrantStore? grants = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(options);
@@ -51,6 +54,7 @@ public sealed class ToolExecutor
         _hooks = hooks ?? NoOpAgentHooks.Instance;
         _hooksOptions = hooksOptions ?? new AgentHooksOptions();
         _confirmation = confirmation;
+        _grants = grants;
     }
 
     /// <summary>
@@ -60,8 +64,22 @@ public sealed class ToolExecutor
     /// <param name="ct">取消令牌，用于中止正在进行的执行。</param>
     /// <returns>与输入一一对应的执行结果；顺序与输入一致。</returns>
     /// <exception cref="OperationCanceledException">调用方取消时抛出。</exception>
+    public Task<IReadOnlyList<ToolResult>> ExecuteAsync(
+        IReadOnlyList<ToolCall> calls,
+        CancellationToken ct = default) =>
+        ExecuteAsync(calls, sessionId: null, ct);
+
+    /// <summary>
+    /// 在指定会话上下文中执行一批工具调用。
+    /// </summary>
+    /// <param name="calls">待执行的调用请求。</param>
+    /// <param name="sessionId">会话标识；用于查询该会话内已授权的工具，可为 <see langword="null"/>。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的执行。</param>
+    /// <returns>与输入一一对应的执行结果；顺序与输入一致。</returns>
+    /// <exception cref="OperationCanceledException">调用方取消时抛出。</exception>
     public async Task<IReadOnlyList<ToolResult>> ExecuteAsync(
         IReadOnlyList<ToolCall> calls,
+        string? sessionId,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(calls);
@@ -75,7 +93,7 @@ public sealed class ToolExecutor
         {
             // 并行执行：每个调用各自持有独立的超时令牌源，
             // 单个工具失败不影响其它工具，超时也不会连带取消其它工具。
-            var tasks = calls.Select(call => ExecuteOneAsync(call, ct)).ToArray();
+            var tasks = calls.Select(call => ExecuteOneAsync(call, sessionId, ct)).ToArray();
             var results = await Task.WhenAll(tasks).ConfigureAwait(false);
             return results;
         }
@@ -83,13 +101,13 @@ public sealed class ToolExecutor
         var sequential = new List<ToolResult>(calls.Count);
         foreach (var call in calls)
         {
-            sequential.Add(await ExecuteOneAsync(call, ct).ConfigureAwait(false));
+            sequential.Add(await ExecuteOneAsync(call, sessionId, ct).ConfigureAwait(false));
         }
 
         return sequential;
     }
 
-    private async Task<ToolResult> ExecuteOneAsync(ToolCall call, CancellationToken ct)
+    private async Task<ToolResult> ExecuteOneAsync(ToolCall call, string? sessionId, CancellationToken ct)
     {
         // 计时使用单调时钟：系统时间调整不会让耗时出现负值或跳变。
         var stopwatch = Stopwatch.StartNew();
@@ -117,7 +135,7 @@ public sealed class ToolExecutor
                 stopwatch.Elapsed);
         }
 
-        var approval = await ApproveAsync(tool, call, ct).ConfigureAwait(false);
+        var approval = await ApproveAsync(tool, call, sessionId, ct).ConfigureAwait(false);
 
         if (!approval)
         {
@@ -239,6 +257,7 @@ public sealed class ToolExecutor
     /// </summary>
     /// <param name="tool">将要执行的工具。</param>
     /// <param name="call">待执行的调用。</param>
+    /// <param name="sessionId">会话标识；用于查询已授权的工具，可为 <see langword="null"/>。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>允许执行返回 <see langword="true"/>。</returns>
     /// <remarks>
@@ -246,7 +265,7 @@ public sealed class ToolExecutor
     /// 未声明风险等级的工具按有副作用处理——宁可多问一次，也不放过未知工具。
     /// 没有配置确认器时一律拒绝：确认能力缺失不应等于默认放行。
     /// </remarks>
-    private async Task<bool> ApproveAsync(ITool tool, ToolCall call, CancellationToken ct)
+    private async Task<bool> ApproveAsync(ITool tool, ToolCall call, string? sessionId, CancellationToken ct)
     {
         if (!_options.RequireApproval)
         {
@@ -258,6 +277,23 @@ public sealed class ToolExecutor
         if (risk == ToolRisk.ReadOnly)
         {
             return true;
+        }
+
+        if (sessionId is not null && _grants is not null)
+        {
+            try
+            {
+                if (await _grants.IsGrantedAsync(sessionId, call.FunctionName, ct).ConfigureAwait(false))
+                {
+                    // 本会话已授权该工具：不必重复打扰用户。
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                // 授权记录读取失败不应阻断调用：退回正常的确认流程。
+                _logger.LogWarning(ex, "读取会话 {SessionId} 的工具授权记录失败。", sessionId);
+            }
         }
 
         if (_confirmation is null)
