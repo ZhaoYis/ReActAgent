@@ -157,6 +157,7 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `SummarizeAfterMessages` | `0` | 消息条数超过该值时触发滚动摘要；`0` 表示关闭 |
 | `KeepRecentMessages` | `20` | 滚动摘要时保留的最近消息条数下限（实际可能略多，压缩点必须落在回合边界上） |
 | `MaxSummaryChars` | `2000` | 单条摘要文本的最大字符数 |
+| `KeepOriginalMessages` | `false` | 压缩后是否保留被摘要的原始消息（便于复核摘要是否失真，代价是上下文体积回升） |
 
 > 会话存储默认是**进程内存**实现：会话只在同一个 CLI 进程内有效，
 > 退出进程即丢失。交互模式用 `/session <标识>` 切换会话，
@@ -168,7 +169,7 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `RequireApproval` | `false` | 是否要求有副作用的工具在执行前获得人工确认 |
+| `RequireApproval` | `true` | 是否要求有副作用的工具在执行前获得人工确认（默认拒绝比默认放行更安全） |
 | `ApprovalTimeout` | `00:01:00` | 单次确认的等待时长，超时按拒绝处理 |
 
 > 开启后，只有风险等级高于只读的工具才会触发确认；
@@ -191,6 +192,18 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `MaxHttpResponseChars` | `20000` | HTTP 响应截断 |
 | `ShellTimeoutSeconds` | `30` | Shell 超时 |
 | `ShellCommandBlacklist` | `rm`、`rmdir`、`del`、`format`、`mkfs`、`shutdown`、`reboot`、`halt`、`dd`、`chown`、`chmod`、`kill`、`killall`、`mv`、`curl`、`wget` | 按命令名匹配的黑名单，命中即拒绝执行 |
+
+### Embedding 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `BaseUrl` | `https://api.openai.com/v1` | 向量化服务地址（与聊天模型分开配置，避免互相覆盖） |
+| `ApiKey` | 空 | 向量化服务凭据；同样只从环境变量注入 |
+| `Model` | `text-embedding-3-small` | 嵌入模型标识 |
+| `TimeoutSeconds` | `120` | 单次请求超时 |
+
+> 该段只在使用嵌入模型时生效；默认不注册向量化服务（`AddOpenAiEmbeddingModel` 需显式调用）。
+> 本项目只提供"文本 → 向量"，不含文档切分、向量存储与相似度检索。
 
 ### Pricing 段
 

@@ -336,7 +336,7 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 
 | 元素 | 强制注释内容 |
 |---|---|
-| `ITool` 实现类 | **副作用声明**：是否写文件 / 执行进程 / 发起网络请求；**失败条件**；**权限与路径约束** |
+| `ITool` 实现类 | **副作用声明**：是否写文件 / 执行进程 / 发起网络请求；**失败条件**；**权限与路径约束**；**风险等级**（实现 `IToolRiskMetadata` 时说明该等级对应哪些调用形态） |
 | `ITool.ParametersSchema` | 参数语义、必填性、取值范围 |
 | `IChatModel` 实现类 | 是否支持流式、是否线程安全、是否持有需释放的 `HttpClient` |
 | `IReasoningStrategy` 实现类 | 依赖的 prompt 格式、**适用模型能力要求**、**解析失败时的降级行为** |
@@ -540,6 +540,11 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的追踪输出 | `ITraceSink` | `src/ReActAgent.Core/Observability/` |
 | 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Core/Prompting/` |
 | 新的技能来源 | `ISkillProvider` | `src/ReActAgent.Tools/Skills/` |
+| 新的生命周期拦截点 | `IAgentHooks` | `src/ReActAgent.Abstractions/IAgentHooks.cs` |
+| 新的危险操作审批 | `IConfirmationProvider` + `IToolRiskMetadata` | `src/ReActAgent.Abstractions/` |
+| 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
+| 新的上下文压缩方式 | `IMessageSummarizer` | `src/ReActAgent.Abstractions/IMessageSummarizer.cs` |
+| 新的向量化来源 | `IEmbeddingModel` | `src/ReActAgent.Abstractions/IEmbeddingModel.cs` |
 
 ---
 

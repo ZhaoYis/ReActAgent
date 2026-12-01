@@ -80,6 +80,10 @@
 
 ### M2-c 危险操作人工确认（D1）
 
+> **实施偏离**：审批开关放在 Core 的 `ToolExecutionOptions`（配置段 `Approval`），
+> 而非规格里写的"复用 `ToolOptions` 开关"——Tools 层不得引用 Core（AGENTS.md §3），
+> 无法反向复用；两个配置项各管一段，避免同一语义散落在两处。
+
 > **状态：✅ 已落地**
 
 - **为什么必须**：工具集里已有写文件、HTTP（可发写请求）、Shell；

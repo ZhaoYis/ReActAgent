@@ -30,6 +30,25 @@
 
 ## 2. 端口与适配器
 
+### 会话持久化与上下文
+
+会话存储有两个实现：`InMemorySessionStore`（进程内，默认）与 `FileSystemSessionStore`（落盘，跨进程可续接）。
+两者使用同一套裁剪规则：按**完整回合**丢弃最旧的消息，系统提示词永不裁剪——
+按条数硬截断会切出"工具结果找不到对应调用请求"的非法序列。
+
+上下文有界由三层共同保证：`ContextTrimmer` 在请求前按字符预算裁剪；
+`SummarizingSessionStore` 在写入时把早期对话压缩为摘要（摘要内容写入轨迹以便复核）；
+会话文件本身还有体积上限，超限时写入失败而不是静默丢历史。
+
+### 危险操作的门禁
+
+工具调用在真正执行前要过两道门：`ToolCallGuard` 先问宿主钩子（`IAgentHooks`）是否否决，
+再按工具自报的风险等级决定是否需要人工确认（`IConfirmationProvider`）。
+未声明风险等级的工具按有副作用处理；没有确认器时一律拒绝；
+会话内已授权的工具（`IToolGrantStore`）跳过重复确认。
+
+
+
 | 端口（Abstractions） | 适配器 | 说明 |
 |---|---|---|
 | `IChatModel` | `OpenAiChatModel` | 屏蔽协议差异 |
@@ -171,7 +190,9 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 网络越权 | 域名白名单 + 仅 http/https + 方法白名单 + 超时 + 响应截断 |
 | 命令注入 | Shell 默认关闭 + 命令黑名单 + 拆分参数数组直接启动（不过 shell） |
 | 密钥泄漏 | 只走环境变量；不写入日志/轨迹/异常信息；提交前用 `scripts/check-secrets.sh` 扫描 |
-| 上下文膨胀 | 工具输出按 `MaxToolOutputChars` 截断；技能只注入元数据、正文按需加载 |
+| 上下文膨胀 | 工具输出按 `MaxToolOutputChars` 截断；技能只注入元数据、正文按需加载；请求前按"完整回合"裁剪历史，必要时滚动摘要 |
+| 危险操作被模型擅自执行 | 工具自报风险等级（`IToolRiskMetadata`）；有副作用的工具执行前需人工确认（`IConfirmationProvider`），默认拒绝；确认可按会话授权 |
+| 会话落盘泄漏 | 会话文件名由标识摘要派生；Unix 下目录 `0700`、文件 `0600`；密钥只走环境变量 |
 | 技能提示词注入 | 技能默认关闭；只从显式目录加载；清单为符号链接即拒绝；`load_skill` 只接受技能名不接受路径 |
 
 ## 6. 扩展点
@@ -185,3 +206,6 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 持久化会话 | 实现 `ISessionStore`，替换 `InMemorySessionStore` |
 | 新技能来源 | 实现 `ISkillProvider`，替换 `FileSystemSkillProvider` |
 | 外部观测平台 | 实现 `ITraceSink`，如 Langfuse / OpenTelemetry |
+| 流程拦截与审批 | 实现 `IAgentHooks`（观察/拒绝）与 `IConfirmationProvider`（人工确认），在 `ToolCallGuard` 处生效 |
+| 会话压缩 | 实现 `IMessageSummarizer`，由 `SummarizingSessionStore` 在写入时调用 |
+| 向量化 | 实现 `IEmbeddingModel`（只做"文本→向量"，不含检索） |
