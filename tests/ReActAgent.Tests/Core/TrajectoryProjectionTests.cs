@@ -122,4 +122,30 @@ public sealed class TrajectoryProjectionTests
     {
         TrajectoryProjection.Project([]).Should().BeEmpty();
     }
+
+    [Fact]
+    public void Project_工具调用缺少调用标识_结果作为独立片段保留()
+    {
+        var start = DateTimeOffset.UtcNow;
+
+        var segments = TrajectoryProjection.Project([
+            new TraceEvent
+            {
+                Type = TraceEventType.ToolCall,
+                Timestamp = start,
+                Name = "read_file",
+            },
+            new TraceEvent
+            {
+                Type = TraceEventType.ToolResult,
+                Timestamp = start.AddMilliseconds(30),
+                Name = "read_file",
+                Observation = "内容",
+            },
+        ]);
+
+        // 没有调用标识就无法配对：调用与结果各自成段，信息不丢失。
+        segments.Should().HaveCount(2);
+        segments.Should().OnlyContain(s => s.Kind == TrajectorySegmentKind.Tool);
+    }
 }

@@ -34,7 +34,13 @@ public static class TrajectoryProjection
                     break;
 
                 case TraceEventType.ToolCall:
-                    pendingTools[traceEvent.ToolCallId ?? Guid.NewGuid().ToString("N")] = segments.Count;
+                    // 没有调用标识就无法与结果配对，不登记为待配对项：
+                    // 结果会作为独立片段保留，不会丢失信息。
+                    if (traceEvent.ToolCallId is not null)
+                    {
+                        pendingTools[traceEvent.ToolCallId] = segments.Count;
+                    }
+
                     segments.Add(ToolSegment(traceEvent));
                     break;
 
