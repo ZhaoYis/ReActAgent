@@ -7,11 +7,16 @@ namespace ReActAgent.Tools.Skills;
 /// <para><b>为什么需要专门解析：</b>配置文件由宿主从应用目录读取，
 /// 而配置里的相对路径若只按当前工作目录解析，两者基准不一致：
 /// 从别的目录启动就会指向不存在的路径，技能被静默跳过。</para>
-/// <para><b>解析顺序：</b>绝对路径直接使用；相对路径依次尝试
-/// 当前工作目录 → 应用目录，取第一个存在者。</para>
-/// <para><b>不做仓库根目录猜测：</b>向上查找解决方案文件或 <c>.git</c> 之类的标记
-/// 属于隐式行为，会让"配置写在哪、相对于谁"变得不可预期；
-/// 基准只有当前工作目录与应用目录两个，含义明确。</para>
+/// <para><b>解析顺序：</b></para>
+/// <list type="number">
+/// <item>绝对路径：直接使用。</item>
+/// <item><c>~</c> 开头的路径：展开为用户主目录后按绝对路径处理。</item>
+/// <item>其它相对路径：从当前工作目录开始<b>逐级向上</b>查找，
+/// 每一级都试一次该相对路径，第一个真实存在的目录胜出；
+/// 全部找不到时再尝试应用目录。</item>
+/// </list>
+/// <para><b>向上查找：</b>与 Git 查找仓库根、包管理器查找依赖目录的做法一致，
+/// 让 <c>./samples/skills</c> 这类配置在仓库的任意子目录下都能命中。</para>
 /// </remarks>
 internal static class SkillDirectoryResolver
 {
@@ -50,9 +55,8 @@ internal static class SkillDirectoryResolver
             return false;
         }
 
-        foreach (var baseDirectory in CandidateBases())
+        foreach (var candidate in EnumerateCandidates(expanded))
         {
-            var candidate = Path.GetFullPath(Path.Combine(baseDirectory, expanded));
             tried.Add(candidate);
 
             if (Directory.Exists(candidate))
@@ -68,19 +72,25 @@ internal static class SkillDirectoryResolver
     }
 
     /// <summary>
-    /// 列出相对路径的候选基准目录，按优先级排列。
+    /// 枚举相对路径的候选绝对路径：先从当前工作目录逐级向上，再试应用目录。
     /// </summary>
-    private static IEnumerable<string> CandidateBases()
+    /// <param name="relativePath">相对路径。</param>
+    /// <returns>候选绝对路径序列。</returns>
+    private static IEnumerable<string> EnumerateCandidates(string relativePath)
     {
-        var current = Directory.GetCurrentDirectory();
-        yield return current;
+        var current = new DirectoryInfo(Directory.GetCurrentDirectory());
+
+        while (current is not null)
+        {
+            yield return Path.GetFullPath(Path.Combine(current.FullName, relativePath));
+            current = current.Parent;
+        }
 
         var applicationRoot = AppContext.BaseDirectory;
 
-        if (!string.IsNullOrEmpty(applicationRoot)
-            && !string.Equals(applicationRoot, current, StringComparison.Ordinal))
+        if (!string.IsNullOrEmpty(applicationRoot))
         {
-            yield return applicationRoot;
+            yield return Path.GetFullPath(Path.Combine(applicationRoot, relativePath));
         }
     }
 

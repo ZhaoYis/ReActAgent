@@ -65,12 +65,10 @@ public sealed class SkillDirectoryResolverTests
     }
 
     [Fact]
-    public void TryResolve_相对路径不存在_不做仓库根猜测只按工作目录与应用目录尝试()
+    public void TryResolve_相对路径在上层目录存在_逐级向上找到它()
     {
-        // 上层目录带着解决方案文件，但解析不应因此向上猜测仓库根：
-        // 基准只有当前工作目录与应用目录两个，含义必须明确。
+        // 构造目录结构：repo/samples/skills，进程工作目录在 repo/src/app 下。
         var repository = CreateTempDirectory();
-        File.WriteAllText(Path.Combine(repository, "ReActAgent.slnx"), string.Empty);
         Directory.CreateDirectory(Path.Combine(repository, "samples", "skills"));
         var workingDirectory = Path.Combine(repository, "src", "app");
         Directory.CreateDirectory(workingDirectory);
@@ -82,10 +80,12 @@ public sealed class SkillDirectoryResolverTests
             Directory.SetCurrentDirectory(workingDirectory);
             var ok = SkillDirectoryResolver.TryResolve("./samples/skills", out var resolved, out var attempts);
 
-            ok.Should().BeFalse();
-            resolved.Should().BeNull();
-            attempts.Should().HaveCount(2);
-            attempts[0].Should().StartWith(Path.GetFullPath(Directory.GetCurrentDirectory()));
+            ok.Should().BeTrue();
+            resolved.Should().NotBeNull();
+            resolved.Should().EndWith(Path.Combine("samples", "skills"));
+
+            // 向上查找：先命中工作目录这一级，再命中它的父级……
+            attempts.Should().HaveCountGreaterThan(1);
         }
         finally
         {
@@ -95,22 +95,25 @@ public sealed class SkillDirectoryResolverTests
     }
 
     [Fact]
-    public void TryResolve_相对路径_候选基准为当前工作目录与应用目录()
+    public void TryResolve_相对路径在当前目录存在_优先命中当前目录()
     {
+        var root = CreateTempDirectory();
+        Directory.CreateDirectory(Path.Combine(root, "skills"));
         var original = Directory.GetCurrentDirectory();
 
         try
         {
-            Directory.SetCurrentDirectory(original);
-            SkillDirectoryResolver.TryResolve("./不存在的目录", out _, out var attempts).Should().BeFalse();
+            Directory.SetCurrentDirectory(root);
+            var ok = SkillDirectoryResolver.TryResolve("./skills", out var resolved, out var attempts);
 
-            attempts.Should().HaveCount(2);
-            attempts[0].Should().StartWith(Path.GetFullPath(Directory.GetCurrentDirectory()));
-            attempts[1].Should().StartWith(Path.GetFullPath(AppContext.BaseDirectory));
+            ok.Should().BeTrue();
+            resolved.Should().Be(Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "skills")));
+            attempts.Should().HaveCount(1);
         }
         finally
         {
             Directory.SetCurrentDirectory(original);
+            Directory.Delete(root, recursive: true);
         }
     }
 
