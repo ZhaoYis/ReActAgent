@@ -171,7 +171,8 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
   "Command": "npx",
   "Arguments": ["-y", "@modelcontextprotocol/server-github"],
   "Environment": { "GITHUB_TOKEN": "..." },
-  "TimeoutSeconds": 30
+  "TimeoutSeconds": 30,
+  "WorkingDirectory": "/tmp"
 }
 ```
 
@@ -180,6 +181,35 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 ```json
 { "Name": "remote", "Transport": "http", "Url": "http://localhost:8931/mcp" }
 ```
+
+`Transport` 可选值：
+
+| 值 | 含义 |
+|---|---|
+| `stdio` | 启动子进程，通过其 stdin/stdout 通信 |
+| `http` / `https` | 自动探测：优先 Streamable HTTP，服务端不支持时回退 SSE |
+| `streamable-http` | 强制使用 Streamable HTTP |
+| `sse` | 强制使用旧版 SSE |
+
+HTTP 传输还可配置附加请求头与 OAuth：
+
+```json
+{
+  "Name": "remote",
+  "Transport": "https",
+  "Url": "https://mcp.example.com/mcp",
+  "Headers": { "X-Tenant": "team-a" },
+  "OAuth": {
+    "ClientId": "demo-client",
+    "RedirectUri": "http://localhost:8931/callback",
+    "Scopes": [ "mcp:read" ]
+  }
+}
+```
+
+> OAuth 的授权服务器由 MCP 端点按协议自动发现，不在配置中指定；
+> `RedirectUri` 必填（授权码需要回传到该地址换取令牌）。
+> 密钥类内容请改用环境变量，不要写进配置文件。
 
 MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__create_issue`。
 某个服务器不可用时只记录告警并跳过，不影响主流程。

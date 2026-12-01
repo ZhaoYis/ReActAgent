@@ -8,7 +8,7 @@
 ┌────────────────────────────────────────────────────────────┐
 │  ReActAgent.Cli         装配、渲染、交互                    │
 ├────────────────────────────────────────────────────────────┤
-│  ReActAgent.Mcp         MCP 客户端（JSON-RPC 2.0）          │
+│  ReActAgent.Mcp         MCP 客户端（官方 SDK 适配层）        │
 │  ReActAgent.Tools       内置工具 + 注册表 + Schema          │
 ├────────────────────────────────────────────────────────────┤
 │  ReActAgent.Core        ReAct 循环 / 策略 / 终止 / 记忆     │
@@ -25,8 +25,8 @@
 - `Core` 不知道 HTTP 的存在，因此整个 ReAct 循环可以只用假模型做单元测试——
   仓库里 280+ 个单元测试全部离线运行。
 - 协议适配独立成项目，使得"换厂商"不需要碰引擎代码。
-- `Tools` 只额外引入 `YamlDotNet`（MIT、零传递依赖）用于解析技能包的 frontmatter，
-  协议适配与 MCP 仍全部手写。
+- `Tools` 只额外引入 `YamlDotNet`（MIT、零传递依赖）用于解析技能包的 frontmatter；
+  `Mcp` 只额外引入官方 MCP C# SDK 的 `ModelContextProtocol.Core`（Apache-2.0），协议细节由 SDK 承担。
 
 ## 2. 端口与适配器
 
@@ -36,6 +36,20 @@
 | `IModelProvider` | `OpenAiModelProvider` | 声明能力位（流式/原生工具调用） |
 | `ITool` | 内置工具 / `McpTool` | 工具统一抽象 |
 | `IToolRegistry` | `ToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | 工具来源可组合 |
+
+### MCP 适配层
+
+MCP 协议由官方 SDK（`ModelContextProtocol.Core` 2.4.0）实现，本项目只保留适配层：
+
+| 组件 | 职责 |
+|---|---|
+| `McpTransportFactory` | 把 `McpServerOptions` 映射为 SDK 传输：`StdioClientTransport` / `HttpClientTransport`（自动探测、SSE 回退、会话恢复、附加头、OAuth） |
+| `McpClient` | 封装 SDK 客户端：握手、列工具、调工具；把 SDK 异常映射为 `McpException` |
+| `McpContentExtractor` | 把 SDK 的多态内容块（文本/图片/音频/嵌入资源）转换为文本观测 |
+| `McpToolRegistry : IToolRegistry` | 把远端工具映射为 `ITool`，与内置工具在 Agent 侧完全等价 |
+
+设计约束：SDK 类型不越过 `ReActAgent.Mcp` 的边界；参数一律以 `JsonElement` 承载，
+避免 JSON→CLR 对象→JSON 往返造成数值精度丢失。
 | `ISessionStore` | `InMemorySessionStore` | 会话持久化 |
 | `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | 技能来源 |
 | `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` | 轨迹输出 |

@@ -229,3 +229,51 @@ Agent 支持装载外部技能包（skill）：一个技能是一个含 `SKILL.m
 - 时间轴按真实时间绘制出两段模型调用与一段失败工具，模型段区分等待首字（`░`）与解码（`█`），
   图例给出每段的起止时刻、耗时与首字延迟；
 - JSONL 落盘 9 行事件，`seq` 连续、`type` 区分事件类别，工具调用与结果通过 `toolCallId` 配对。
+
+## 9. MCP 接入官方 SDK（2026-12）
+
+> 调研与实施计划见 [MCP_SDK_REFACTOR_PLAN.md](MCP_SDK_REFACTOR_PLAN.md)。
+
+### 9.1 背景
+
+MCP 此前是自实现的 JSON-RPC 2.0：自己维护请求 id 匹配、读取循环、初始化握手与两种传输。
+代价是协议细节全部由本仓库承担，且已产生"HTTP 传输只取首个 SSE 事件"等已知限制——
+既不支持 Streamable HTTP 的会话管理，也不支持服务端的版本协商与自动分页。
+
+### 9.2 变更内容
+
+| 维度 | 变更前 | 变更后 |
+|---|---|---|
+| 协议实现 | 自实现 JSON-RPC 2.0（`McpClient` + `McpProtocol` + 两个传输类，1384 行） | 官方 `ModelContextProtocol.Core` 2.4.0（Apache-2.0） |
+| 本项目保留 | 协议细节全部自研 | 适配层：`McpTransportFactory`、`McpClient`、`McpContentExtractor`、`McpToolRegistry` |
+| 握手 | 固定协议版本 `2024-11-05`，不协商 | SDK 自动协商（`server/discover` 优先，失败回退 `initialize`） |
+| HTTP 传输 | 只取首个 SSE 事件，无会话管理 | Streamable HTTP + SSE 自动回退 + 会话恢复 + 断线重连 + 附加头 + OAuth |
+| 工具列举 | 只取第一页 | SDK 自动翻页 |
+| 工具结果 | 只拼接文本块，其余原样返回 JSON | 文本块拼接；结构化内容转 JSON；图片/音频/嵌入资源转占位说明 |
+| 参数传递 | 原始 JSON 透传 | 仍为原文语义：值以 `JsonElement` 承载，避免数值精度丢失 |
+| 错误语义 | 自定义 `McpException` | SDK 异常统一映射为 `McpException`；服务端 `isError` 结果转为异常（→ 错误观测） |
+| 依赖 | 零第三方包 | 官方 SDK（Core 包，只取客户端能力） |
+
+### 9.3 与原设计的差异
+
+| # | 差异 | 理由 |
+|---|---|---|
+| 1 | 删除 `IMcpTransport` 抽象 | SDK 已提供 `IClientTransport`；保留两套抽象只会造成行为分叉 |
+| 2 | `McpClient` 构造参数由 `IMcpTransport` 改为 `McpServerOptions` | `IMcpTransport` 已删除；对外仍保留 `InitializeAsync` / `ListToolsAsync` / `CallToolAsync` / `ServerName` |
+| 3 | 只引入 `ModelContextProtocol.Core`，不引入主包 | 主包带入宿主与 DI 扩展，本项目只做客户端 |
+| 4 | 规范条款同步修订 | `AGENTS.md` 原禁止任何 MCP SDK；改为"只允许官方 SDK"，并在规范变更记录中留痕 |
+| 5 | 不保留回退开关 | 用户明确要求彻底删除自实现，避免长期存在两条协议路径 |
+
+### 9.4 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| Sampling 相关内容块不再展开 | 协议 2026-07-28 已废弃该特性，SDK 将其标记为过时并禁止引用，统一落入占位说明 |
+| OAuth 回调需宿主提供 | SDK 只负责发起授权与换取令牌，回调地址必须由宿主监听并转交 |
+| 不支持 MCP 服务端功能 | 本项目只做客户端 |
+
+### 9.5 验证结果
+
+- 单元测试总数由 346 变为 352：删除自实现传输的 12 个用例，新增传输映射、内容提取与 SDK 客户端的 18 个用例。
+- MCP 项目覆盖率 77.12%（阈值 60%）。
+- 集成测试 `McpLiveTests` 改用 SDK 传输，缺少 `MCP_TEST_COMMAND` 时自动跳过。

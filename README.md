@@ -51,7 +51,7 @@ src/
 ├── ReActAgent.Core            ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪
 ├── ReActAgent.OpenAI          OpenAI 协议适配器（DTO、映射、HTTP、SSE）
 ├── ReActAgent.Tools           工具实现、注册表、JSON Schema 生成、技能装载
-├── ReActAgent.Mcp             MCP 客户端（自实现 JSON-RPC 2.0）
+├── ReActAgent.Mcp             MCP 客户端（官方 MCP C# SDK 适配层）
 └── ReActAgent.Cli             演示宿主（唯一允许写控制台的项目）
 tests/
 ├── ReActAgent.Tests           单元测试（零网络）
@@ -65,6 +65,9 @@ scripts/
 ```
 
 依赖方向严格单向内：`Cli → (Core | OpenAI | Tools | Mcp) → Abstractions`。
+
+第三方依赖：`Tools` 引入 `YamlDotNet`（MIT）解析技能包 frontmatter；
+`Mcp` 引入官方 MCP C# SDK 的 `ModelContextProtocol.Core` 2.4.0（Apache-2.0），协议实现由 SDK 承担。
 
 ## 开发
 
