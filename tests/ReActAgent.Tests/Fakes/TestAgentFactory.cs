@@ -27,6 +27,7 @@ public static class TestAgentFactory
     /// <param name="sessions">会话存储。</param>
     /// <param name="retryPolicy">重试策略。</param>
     /// <param name="hooks">生命周期钩子。</param>
+    /// <param name="costEstimator">费用估算器。</param>
     /// <returns>构造好的 Agent。</returns>
     public static ReActAgent.Core.ReActAgent Create(
         IChatModel model,
@@ -36,7 +37,8 @@ public static class TestAgentFactory
         ITraceSink? trace = null,
         ISessionStore? sessions = null,
         IRetryPolicy? retryPolicy = null,
-        IAgentHooks? hooks = null)
+        IAgentHooks? hooks = null,
+        CostEstimator? costEstimator = null)
     {
         options ??= new AgentOptions();
         options.Mode = mode;
@@ -68,6 +70,7 @@ public static class TestAgentFactory
             trace ?? NullTraceSink.Instance,
             sessions,
             NullLogger<ReActAgent.Core.ReActAgent>.Instance,
-            hooks);
+            hooks,
+            costEstimator);
     }
 }

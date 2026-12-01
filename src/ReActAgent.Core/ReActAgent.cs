@@ -41,6 +41,7 @@ public sealed class ReActAgent : IAgent
     private readonly ISessionStore? _sessions;
     private readonly ITraceSink _trace;
     private readonly IAgentHooks _hooks;
+    private readonly CostEstimator? _costEstimator;
     private readonly ILogger<ReActAgent> _logger;
 
     /// <summary>
@@ -57,6 +58,7 @@ public sealed class ReActAgent : IAgent
     /// <param name="sessions">可选的会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="hooks">可选的生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
+    /// <param name="costEstimator">可选的费用估算器；为 <see langword="null"/> 时不给出费用估算。</param>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
     public ReActAgent(
         IReasoningStrategy strategy,
@@ -69,7 +71,8 @@ public sealed class ReActAgent : IAgent
         ITraceSink? trace = null,
         ISessionStore? sessions = null,
         ILogger<ReActAgent>? logger = null,
-        IAgentHooks? hooks = null)
+        IAgentHooks? hooks = null,
+        CostEstimator? costEstimator = null)
     {
         ArgumentNullException.ThrowIfNull(strategy);
         ArgumentNullException.ThrowIfNull(tools);
@@ -90,6 +93,7 @@ public sealed class ReActAgent : IAgent
         _sessions = sessions;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ReActAgent>.Instance;
         _hooks = hooks ?? NoOpAgentHooks.Instance;
+        _costEstimator = costEstimator;
     }
 
     /// <summary>
@@ -145,6 +149,9 @@ public sealed class ReActAgent : IAgent
         var usage = new TokenUsageTotals();
         var consecutiveErrors = 0;
 
+        // 记录本次执行实际使用的模型：费用估算按模型单价换算。
+        string? modelName = null;
+
         var turnStartedAt = DateTimeOffset.UtcNow;
         EmitEvent(new TraceEvent
         {
@@ -164,6 +171,7 @@ public sealed class ReActAgent : IAgent
             var modelCompletedAt = DateTimeOffset.UtcNow;
 
             usage.Add(step.Usage);
+            modelName ??= string.IsNullOrWhiteSpace(step.ModelName) ? null : step.ModelName;
             RecordModelCall(iteration, step, modelStartedAt, modelCompletedAt);
             await NotifyReasoningCompletedAsync(step, token).ConfigureAwait(false);
 
@@ -196,6 +204,7 @@ public sealed class ReActAgent : IAgent
                     modelStartedAt,
                     modelCompletedAt,
                     finalReason,
+                    modelName,
                     token).ConfigureAwait(false);
             }
 
@@ -252,6 +261,7 @@ public sealed class ReActAgent : IAgent
                     modelStartedAt,
                     completedAt,
                     decision.Reason.ToWireName(),
+                    modelName,
                     token).ConfigureAwait(false);
             }
         }
@@ -522,6 +532,7 @@ public sealed class ReActAgent : IAgent
         DateTimeOffset startedAt,
         DateTimeOffset completedAt,
         string terminationReason,
+        string? modelName,
         CancellationToken ct)
     {
         var messages = batch.Messages;
@@ -566,13 +577,16 @@ public sealed class ReActAgent : IAgent
 
         await NotifyFinalAnswerAsync(content, ct).ConfigureAwait(false);
 
+        var totalUsage = usage.Build();
+
         return new AgentResult
         {
             Content = content,
             Steps = steps,
-            Usage = usage.Build(),
+            Usage = totalUsage,
             Iterations = iteration + 1,
             SessionId = sessionId,
+            EstimatedCost = _costEstimator?.Estimate(totalUsage, modelName),
         };
     }
 

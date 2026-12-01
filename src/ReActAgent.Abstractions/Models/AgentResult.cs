@@ -29,4 +29,15 @@ public sealed record AgentResult
     /// 获取本次执行关联的会话标识；未启用会话记忆时为 <see langword="null"/>。
     /// </summary>
     public string? SessionId { get; init; }
+
+    /// <summary>
+    /// 获取本次执行的估算费用（美元）。
+    /// </summary>
+    /// <remarks>
+    /// <para>该值基于 token 用量与单价表估算，不含阶梯价与缓存折扣，
+    /// 只能用于量级判断，不是账单金额。</para>
+    /// <para>模型未知或未配置单价时为 <see langword="null"/>：
+    /// "未知"与"零成本"必须区分开。</para>
+    /// </remarks>
+    public decimal? EstimatedCost { get; init; }
 }

@@ -367,6 +367,11 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine($"迭代 {result.Iterations} 轮，token 用量 {result.Usage?.TotalTokens ?? 0}。");
 
+        if (result.EstimatedCost is { } cost)
+        {
+            Console.WriteLine($"估算费用 {cost:F6} 美元。");
+        }
+
         return 0;
     }
 

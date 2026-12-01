@@ -26,6 +26,7 @@ public static class ServiceCollectionExtensions
     /// <param name="configureSessions">用于配置 <see cref="SessionOptions"/> 的委托。</param>
     /// <param name="configureHooks">用于配置 <see cref="AgentHooksOptions"/> 的委托。</param>
     /// <param name="configureExecution">用于配置 <see cref="ToolExecutionOptions"/> 的委托；后注册的配置覆盖先注册的。</param>
+    /// <param name="configurePricing">用于配置 <see cref="PricingOptions"/> 的委托。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
     /// <para>本方法只注册与具体模型协议无关的部分；
@@ -40,7 +41,8 @@ public static class ServiceCollectionExtensions
         Action<AgentOptions>? configure = null,
         Action<SessionOptions>? configureSessions = null,
         Action<AgentHooksOptions>? configureHooks = null,
-        Action<ToolExecutionOptions>? configureExecution = null)
+        Action<ToolExecutionOptions>? configureExecution = null,
+        Action<PricingOptions>? configurePricing = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -49,6 +51,9 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<SessionOptions>()
             .Configure(options => configureSessions?.Invoke(options));
+
+        services.AddOptions<PricingOptions>()
+            .Configure(options => configurePricing?.Invoke(options));
 
         services.AddOptions<AgentHooksOptions>()
             .Configure(options => configureHooks?.Invoke(options));
@@ -69,6 +74,25 @@ public static class ServiceCollectionExtensions
 
         // 确认器默认一律拒绝：审批能力缺失时不应等于默认放行。
         services.TryAddSingleton<IConfirmationProvider>(DenyByDefaultConfirmationProvider.Instance);
+
+        // 费用估算器：配置里的单价覆盖内置默认值，其余模型沿用内置表。
+        services.TryAddSingleton<CostEstimator>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<PricingOptions>>().Value;
+            var prices = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var (name, price) in new CostEstimator().Prices)
+            {
+                prices[name] = price;
+            }
+
+            foreach (var (name, price) in options.Prices)
+            {
+                prices[name] = price;
+            }
+
+            return new CostEstimator(prices);
+        });
 
         // 会话级授权记录：复用会话元数据，不额外引入持久化机制。
         services.TryAddSingleton<IToolGrantStore>(provider =>
@@ -180,7 +204,8 @@ public static class ServiceCollectionExtensions
                 provider.GetRequiredService<ITraceSink>(),
                 provider.GetService<ISessionStore>(),
                 logger,
-                provider.GetService<IAgentHooks>());
+                provider.GetService<IAgentHooks>(),
+                provider.GetService<CostEstimator>());
         });
 
         return services;
