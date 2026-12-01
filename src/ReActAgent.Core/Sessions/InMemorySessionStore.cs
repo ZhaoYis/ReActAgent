@@ -231,21 +231,50 @@ public sealed class InMemorySessionStore : ISessionStore
     /// <summary>
     /// 在会话数超限时淘汰最久未更新的会话。
     /// </summary>
+    /// <remarks>
+    /// 常态是“写一个、淘汰一个”，此时只需找出最旧的那一个，
+    /// 单趟扫描就够，不必把全部会话排序。
+    /// </remarks>
     private void EnforceCapacity()
     {
-        if (_sessions.Count <= _maxSessions)
+        var excess = _sessions.Count - _maxSessions;
+        if (excess <= 0)
         {
             return;
         }
 
-        var oldest = _sessions
-            .OrderBy(kvp => kvp.Value.UpdatedAt)
-            .Take(_sessions.Count - _maxSessions)
-            .Select(kvp => kvp.Key);
+        var victims = excess == 1
+            ? FindOldestSessionKey() is { } oldest ? [oldest] : []
+            : _sessions
+                .OrderBy(kvp => kvp.Value.UpdatedAt)
+                .Take(excess)
+                .Select(kvp => kvp.Key)
+                .ToArray();
 
-        foreach (var key in oldest)
+        foreach (var key in victims)
         {
             _sessions.TryRemove(key, out _);
         }
+    }
+
+    /// <summary>
+    /// 找出最久未更新的会话标识。
+    /// </summary>
+    /// <returns>最久未更新的会话标识；没有会话时返回 <see langword="null"/>。</returns>
+    private string? FindOldestSessionKey()
+    {
+        string? oldestKey = null;
+        var oldestAt = DateTimeOffset.MaxValue;
+
+        foreach (var kvp in _sessions)
+        {
+            if (kvp.Value.UpdatedAt <= oldestAt)
+            {
+                oldestAt = kvp.Value.UpdatedAt;
+                oldestKey = kvp.Key;
+            }
+        }
+
+        return oldestKey;
     }
 }
