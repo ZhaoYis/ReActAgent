@@ -11,12 +11,26 @@ namespace ReActAgent.Core.Observability;
 /// <para>本实现只做形态匹配，不解析上下文：
 /// 宁可漏掉罕见形态，也不能因为过度匹配把正常内容大面积打码。</para>
 /// </remarks>
-internal static partial class SecretRedactor
+internal static class SecretRedactor
 {
     /// <summary>
     /// 脱敏后的占位文本。
     /// </summary>
     public const string Placeholder = "***REDACTED***";
+
+    // 这里刻意不用源生成正则：生成的匹配器会把上百行机器码归到本程序集，
+    // 覆盖率统计会被大量永远命不中的生成代码稀释。
+    private static readonly Regex ApiKeyPattern = new(
+        @"sk-[A-Za-z0-9_\-]{16,}",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly Regex BearerPattern = new(
+        @"(?<prefix>\b[Bb]earer\s+)[A-Za-z0-9._\-]{8,}",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly Regex KeyValuePattern = new(
+        @"(?<name>\b(?:api[_-]?key|secret|password|passwd|token)\b\s*[:=]\s*)""?[^\s""',;]{6,}",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>
     /// 把文本中疑似密钥的片段替换为占位文本。
@@ -30,20 +44,9 @@ internal static partial class SecretRedactor
             return text;
         }
 
-        var result = ApiKeyPattern().Replace(text, Placeholder);
-        result = BearerPattern().Replace(result, m => $"{m.Groups["prefix"].Value}{Placeholder}");
-        result = KeyValuePattern().Replace(result, m => $"{m.Groups["name"].Value}{Placeholder}");
+        var result = ApiKeyPattern.Replace(text, Placeholder);
+        result = BearerPattern.Replace(result, m => $"{m.Groups["prefix"].Value}{Placeholder}");
+        result = KeyValuePattern.Replace(result, m => $"{m.Groups["name"].Value}{Placeholder}");
         return result;
     }
-
-    [GeneratedRegex(@"sk-[A-Za-z0-9_\-]{16,}", RegexOptions.CultureInvariant)]
-    private static partial Regex ApiKeyPattern();
-
-    [GeneratedRegex(@"(?<prefix>\b[Bb]earer\s+)[A-Za-z0-9._\-]{8,}", RegexOptions.CultureInvariant)]
-    private static partial Regex BearerPattern();
-
-    [GeneratedRegex(
-        @"(?<name>\b(?:api[_-]?key|secret|password|passwd|token)\b\s*[:=]\s*)""?[^\s""',;]{6,}",
-        RegexOptions.CultureInvariant)]
-    private static partial Regex KeyValuePattern();
 }
