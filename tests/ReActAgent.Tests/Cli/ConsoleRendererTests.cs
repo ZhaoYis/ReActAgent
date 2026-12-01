@@ -1,4 +1,6 @@
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Cli;
+using ReActAgent.Core.Observability;
 
 namespace ReActAgent.Tests.Cli;
 
@@ -56,5 +58,115 @@ public sealed class ConsoleRendererTests
 
         renderer.HasStreamedContent.Should().BeFalse();
         renderer.StreamedContent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void OnStep_推理阶段_输出思考与耗时()
+    {
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.Reasoning,
+            Thought = "先查天气",
+            Duration = TimeSpan.FromMilliseconds(120),
+            TimeToFirstToken = TimeSpan.FromMilliseconds(30),
+        });
+
+        var line = renderer.Lines.Should().ContainSingle(l => l.Contains("思考")).Subject;
+        line.Should().Contain("先查天气");
+        line.Should().Contain("耗时 120ms");
+        line.Should().Contain("首字 30ms");
+    }
+
+    [Fact]
+    public void OnStep_观测失败_输出错误身份()
+    {
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.Observation,
+            ToolName = "read_file",
+            Observation = "文件不存在",
+            IsError = true,
+            ErrorName = "tool_not_found",
+            Duration = TimeSpan.FromMilliseconds(5),
+        });
+
+        var line = renderer.Lines.Should().ContainSingle(l => l.Contains("错误")).Subject;
+        line.Should().Contain("tool_not_found");
+        line.Should().Contain("耗时 5ms");
+    }
+
+    [Fact]
+    public void OnStep_迭代变化_输出轮次分隔行()
+    {
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "一" });
+        renderer.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.Reasoning, Thought = "二" });
+
+        renderer.Lines.Should().ContainSingle(l => l.Contains("第 1 轮"));
+        renderer.Lines.Should().ContainSingle(l => l.Contains("第 2 轮"));
+    }
+
+    [Fact]
+    public void OnStep_最终答案_输出用量汇总与终止原因()
+    {
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.FinalAnswer,
+            FinalAnswer = "答案",
+            Usage = new TokenUsage { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 },
+            TerminationReason = "final_answer",
+        });
+
+        var summary = renderer.Lines.Should().Contain(l => l.Contains("汇总")).Subject;
+        summary.Should().Contain("token 15");
+        summary.Should().Contain("终止原因 final_answer");
+    }
+
+    [Fact]
+    public void OnEvent_重试事件_实时提示并收集事件()
+    {
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnEvent(new TraceEvent
+        {
+            Type = TraceEventType.ModelRetry,
+            Timestamp = DateTimeOffset.UtcNow,
+            ErrorName = "model_rate_limited",
+            Attempt = 1,
+        });
+
+        renderer.Events.Should().HaveCount(1);
+        renderer.Lines.Should().ContainSingle().Which.Should().Contain("重试");
+    }
+
+    [Fact]
+    public void Reset_清空事件与已渲染行()
+    {
+        var renderer = new ConsoleRenderer();
+        renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "一" });
+        renderer.OnEvent(new TraceEvent { Type = TraceEventType.TurnStart, Timestamp = DateTimeOffset.UtcNow });
+
+        renderer.Reset();
+
+        renderer.Lines.Should().BeEmpty();
+        renderer.Events.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(5, "5ms")]
+    [InlineData(1500, "1.50s")]
+    public void FormatDuration_按量级选择单位(int milliseconds, string expected)
+    {
+        ConsoleRenderer.FormatDuration(TimeSpan.FromMilliseconds(milliseconds)).Should().Be(expected);
     }
 }
