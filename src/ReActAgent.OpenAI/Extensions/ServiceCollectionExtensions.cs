@@ -53,4 +53,46 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// 注册基于 OpenAI 协议的向量化实现。
+    /// </summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="configure">用于配置 <see cref="OpenAiOptions"/> 的委托；模型名需指向嵌入模型。</param>
+    /// <returns>同一服务集合，便于链式调用。</returns>
+    /// <remarks>
+    /// <para>默认不注册：绝大多数宿主不需要向量化，
+    /// 多注册一个 HTTP 依赖没有意义。</para>
+    /// <para>本方法不提供检索能力——文档切分、向量存储与相似度检索各有独立抽象，
+    /// 不应混进"向量化"这一个端口里。</para>
+    /// </remarks>
+    public static IServiceCollection AddOpenAiEmbeddingModel(
+        this IServiceCollection services,
+        Action<OpenAiOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddOptions<OpenAiOptions>()
+            .Configure(options => configure?.Invoke(options));
+
+        services.AddHttpClient(OpenAiEmbeddingModel.HttpClientName, (provider, client) =>
+        {
+            OpenAiOptions options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        });
+
+        services.AddSingleton<IEmbeddingModel>(provider =>
+        {
+            var factory = provider.GetRequiredService<IHttpClientFactory>();
+            OpenAiOptions options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
+            ILogger<OpenAiEmbeddingModel> logger = provider.GetRequiredService<ILogger<OpenAiEmbeddingModel>>();
+            return new OpenAiEmbeddingModel(
+                factory.CreateClient(OpenAiEmbeddingModel.HttpClientName),
+                options,
+                logger);
+        });
+
+        return services;
+    }
 }
