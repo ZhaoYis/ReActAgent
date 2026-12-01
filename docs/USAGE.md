@@ -51,9 +51,13 @@ dotnet run --project src/ReActAgent.Cli
 配置文件：`src/ReActAgent.Cli/appsettings.json`（也支持 `appsettings.{Environment}.json`）。
 
 > 下面各表的“默认”列指**配置项缺省时的取值**（代码里的默认值）。
-> 本仓库自带的 `appsettings.json` 覆盖了其中几项：`Mcp:Enabled=true`、`Skills:Enabled=true`、
-> `Tracing:ShowTimeline=false`，且 `Mcp:Servers` 预置了一个示例服务器。
-> 想体验完全缺省的行为，把这几项改回 `false` / `false` / `true` 并清空服务器列表即可。
+> 本仓库自带的 `appsettings.json` 覆盖了其中几项：`Skills:Enabled=true`
+> （只扫描仓库内的 `./samples/skills` 示例技能）、`Skills:Directories=["./samples/skills"]`、
+> `Tracing:ShowTimeline=false`。
+> 想体验完全缺省的行为，把这几项改回 `false` / `[]` / `true` 即可。
+>
+> MCP 默认关闭且不预置任何服务器：接入第三方 MCP 服务等于把对方的工具
+> 引入模型的可调用范围，属于需要显式确认的决定。
 
 ### 本地私有配置（不入库）
 

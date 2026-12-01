@@ -22,7 +22,7 @@ dotnet run --project src/ReActAgent.Cli -- --list-tools
 | **流式输出** | SSE 增量输出；流式下工具参数按 `index` 跨分片聚合，聚合完整才执行工具 |
 | **可插拔工具集** | 内置计算器/时间/文件/HTTP/Shell 工具；MCP 服务器工具与内置工具完全等价 |
 | **会话记忆** | `ISessionStore` 抽象，首版为内存实现，同会话的读改写原子化 |
-| **技能装载** | 渐进式披露：提示词只放技能清单，正文按需用 `load_skill` 加载；默认关闭 |
+| **技能装载** | 渐进式披露：提示词只放技能清单，正文按需用 `load_skill` 加载；默认关闭，仓库示例配置只扫描 `samples/skills` |
 | **自我纠正** | 工具异常/超时/不存在一律转为错误观测回喂模型，而不是中断流程 |
 | **可观测** | `ITraceSink` 抽象：控制台渲染、JSONL 落盘、内存记录 |
 | **协议中立** | 不引入任何厂商 SDK；换服务商只改 `BaseUrl` + `Model` |
@@ -85,6 +85,8 @@ bash scripts/check-secrets.sh     # 密钥扫描
 | 文档 | 内容 |
 |---|---|
 | [AGENTS.md](AGENTS.md) | 开发规范（强制约束） |
+| [REVIEW.md](REVIEW.md) | 评审规则：失败红线、必审区域、分档输出 |
+| [docs/REVIEW_CHECKLIST.md](docs/REVIEW_CHECKLIST.md) | AI 评审者的逐条执行清单 |
 | [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | 路线图、里程碑、验收标准、风险表 |
 | [docs/DEVELOPMENT_PLAN-STATUS.md](docs/DEVELOPMENT_PLAN-STATUS.md) | 执行进度、与原计划的差异、已知限制 |
 | [docs/REMEDIATION_PLAN.md](docs/REMEDIATION_PLAN.md) | 遗留问题修复计划与执行记录 |

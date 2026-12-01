@@ -51,6 +51,10 @@ public enum TraceEventType
     /// <summary>
     /// 模型产出了一段流式内容增量。
     /// </summary>
+    /// <remarks>
+    /// 预留类型：内容增量目前由 <see cref="ITraceSink.OnContentDelta"/> 单独上报，
+    /// 不经过事件通道，因此实际轨迹里不会出现该类型的事件。
+    /// </remarks>
     ContentDelta = 7,
 
     /// <summary>
