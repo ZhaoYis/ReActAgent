@@ -4,6 +4,7 @@ using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
+using ReActAgent.Core.Sessions;
 
 namespace ReActAgent.Tests.Core;
 
@@ -368,5 +369,93 @@ public sealed class ReActAgentTests
         var error = sink.Events.Should().ContainSingle(e => e.Type == TraceEventType.Error).Subject;
         error.ErrorName.Should().Be(ModelErrorNames.Unauthorized);
         error.IsError.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ResumeAsync_同一会话并发续接_两边的消息都保留()
+    {
+        // 会话提交必须是“只追加本次新增”：
+        // 用本地全量消息覆盖会话，会把并发续接时另一方写入的消息整段丢掉。
+        var store = new InMemorySessionStore();
+
+        var first = new ScriptedChatModel().EnqueueText("答案一");
+        var second = new ScriptedChatModel().EnqueueText("答案二");
+
+        var firstAgent = TestAgentFactory.Create(
+            first,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false },
+            sessions: store);
+
+        var secondAgent = TestAgentFactory.Create(
+            second,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false },
+            sessions: store);
+
+        await Task.WhenAll(
+            firstAgent.ResumeAsync("shared", "问题一"),
+            secondAgent.ResumeAsync("shared", "问题二"));
+
+        var session = await store.GetOrCreateAsync("shared");
+
+        session.Messages.Should().Contain(m => m.Role == ChatRole.User && m.Content == "问题一");
+        session.Messages.Should().Contain(m => m.Role == ChatRole.User && m.Content == "问题二");
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.Content == "答案一");
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.Content == "答案二");
+    }
+
+    [Fact]
+    public async Task ResumeAsync_连续多轮_消息按顺序累积()
+    {
+        var store = new InMemorySessionStore();
+
+        var model = new ScriptedChatModel().EnqueueText("答案一").EnqueueText("答案二");
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false },
+            sessions: store);
+
+        await agent.ResumeAsync("s", "问题一");
+        await agent.ResumeAsync("s", "问题二");
+
+        var session = await store.GetOrCreateAsync("s");
+
+        // 系统提示词只在首位出现一次，其余消息按轮次顺序累积。
+        session.Messages.Count(m => m.Role == ChatRole.System).Should().Be(1);
+        session.Messages[0].Role.Should().Be(ChatRole.System);
+
+        var sequence = session.Messages
+            .Where(m => m.Role is ChatRole.User or ChatRole.Assistant)
+            .Select(m => $"{m.Role}:{m.Content}")
+            .ToArray();
+
+        sequence.Should().Equal(
+            "User:问题一",
+            "Assistant:答案一",
+            "User:问题二",
+            "Assistant:答案二");
+    }
+
+    [Fact]
+    public async Task RunAsync_模型请求工具_行动步骤记录工具调用()
+    {
+        var model = new ScriptedChatModel()
+            .EnqueueToolCall("echo", """{"text":"x"}""", "call_1")
+            .EnqueueText("完成");
+        var sink = new MemoryTraceSink();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool { Result = "echo:x" }),
+            new AgentOptions { Stream = false },
+            trace: sink);
+
+        await agent.RunAsync("复述 x");
+
+        var action = sink.Steps.Single(s => s.Phase == AgentStepPhase.Action);
+        action.ToolCalls.Should().ContainSingle();
+        action.ToolCalls[0].FunctionName.Should().Be("echo");
+        action.ToolCalls[0].Id.Should().Be("call_1");
     }
 }

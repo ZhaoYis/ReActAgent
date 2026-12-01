@@ -8,8 +8,12 @@ namespace ReActAgent.Core.Termination;
 public sealed record TerminationContext
 {
     /// <summary>
-    /// 获取当前迭代序号，从 0 开始。
+    /// 获取当前迭代序号。
     /// </summary>
+    /// <remarks>
+    /// 该值是**已完成的迭代轮数**，从 1 开始：第一轮结束时为 1。
+    /// 与 <c>AgentStep.Iteration</c>（从 0 开始的步骤下标）不是同一个口径。
+    /// </remarks>
     public required int Iteration { get; init; }
 
     /// <summary>

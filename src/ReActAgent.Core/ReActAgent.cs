@@ -133,7 +133,8 @@ public sealed class ReActAgent : IAgent
 
     private async Task<AgentResult> ExecuteLoopAsync(string? sessionId, string userInput, CancellationToken token)
     {
-        var messages = await BuildInitialMessagesAsync(sessionId, userInput, token).ConfigureAwait(false);
+        var batch = await BuildInitialMessagesAsync(sessionId, userInput, token).ConfigureAwait(false);
+        var messages = batch.Messages;
 
         var steps = new List<AgentStep>();
         var usage = new TokenUsageTotals();
@@ -157,16 +158,31 @@ public sealed class ReActAgent : IAgent
 
             if (step.Kind == ReasoningStepKind.FinalAnswer)
             {
+                // 交给终止策略判定：终止原因以策略的判定为准，
+                // Agent 与策略对“何时收敛”的认知保持一致。
+                var finalDecision = _termination.ShouldTerminate(new TerminationContext
+                {
+                    Iteration = iteration + 1,
+                    Messages = messages,
+                    HasToolCalls = false,
+                    HasFinalAnswer = true,
+                    ConsecutiveErrors = consecutiveErrors,
+                });
+
+                var finalReason = finalDecision.ShouldTerminate
+                    ? finalDecision.Reason.ToWireName()
+                    : TerminationReason.FinalAnswer.ToWireName();
+
                 return await CompleteAsync(
                     sessionId,
-                    messages,
+                    batch,
                     steps,
                     usage,
                     iteration,
                     step.FinalAnswer ?? string.Empty,
                     modelStartedAt,
                     modelCompletedAt,
-                    "final_answer",
+                    finalReason,
                     token).ConfigureAwait(false);
             }
 
@@ -198,22 +214,29 @@ public sealed class ReActAgent : IAgent
                 ConsecutiveErrors = consecutiveErrors,
             });
 
-            if (decision.ShouldTerminate && decision.Reason != TerminationReason.MaxIterations)
+            if (decision.ShouldTerminate)
             {
+                if (decision.Reason == TerminationReason.MaxIterations)
+                {
+                    // 迭代上限由终止策略判定：不再继续消耗预算，
+                    // 直接以异常收敛，异常里带上已产生的轨迹供排查。
+                    break;
+                }
+
                 _logger.LogInformation("ReAct 循环因 {Reason} 提前终止：{Detail}", decision.Reason, decision.Detail);
 
                 var lastObservation = results.Count > 0 ? results[^1].Content : "Agent 已停止执行。";
                 var completedAt = DateTimeOffset.UtcNow;
                 return await CompleteAsync(
                     sessionId,
-                    messages,
+                    batch,
                     steps,
                     usage,
                     iteration,
                     lastObservation,
                     modelStartedAt,
                     completedAt,
-                    decision.Reason.ToString(),
+                    decision.Reason.ToWireName(),
                     token).ConfigureAwait(false);
             }
         }
@@ -224,7 +247,16 @@ public sealed class ReActAgent : IAgent
     /// <summary>
     /// 组装本次任务的消息历史。
     /// </summary>
-    private async Task<List<ChatMessage>> BuildInitialMessagesAsync(string? sessionId, string userInput, CancellationToken ct)
+    /// <param name="sessionId">会话标识；为 <see langword="null"/> 时不启用会话记忆。</param>
+    /// <param name="userInput">用户的原始输入。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>消息装配结果，含回喂模型的消息与本次新增部分的边界。</returns>
+    /// <remarks>
+    /// 装配结果同时记录“本次新增消息从哪里开始”：
+    /// 会话提交时只追加新增部分，用本地全量消息覆盖会话
+    /// 会把并发续接时别的任务写入的消息整段丢掉。
+    /// </remarks>
+    private async Task<MessageBatch> BuildInitialMessagesAsync(string? sessionId, string userInput, CancellationToken ct)
     {
         var messages = new List<ChatMessage>();
 
@@ -235,13 +267,22 @@ public sealed class ReActAgent : IAgent
         }
 
         var systemPrompt = _options.SystemPrompt ?? _promptBuilder.BuildSystemPrompt(_tools.Definitions);
+
+        // 会话里已保存的系统消息优先沿用，保证多轮之间系统提示词稳定。
+        var systemMessage = messages.Find(m => m.Role == ChatRole.System)
+            ?? ChatMessage.System(systemPrompt);
+
         if (!messages.Exists(m => m.Role == ChatRole.System))
         {
-            messages.Insert(0, ChatMessage.System(systemPrompt));
+            messages.Insert(0, systemMessage);
         }
 
+        // 本次新增的消息从用户输入开始。
+        var appendedFrom = messages.Count;
+
         messages.Add(ChatMessage.User(userInput));
-        return messages;
+
+        return new MessageBatch(messages, appendedFrom, systemMessage);
     }
 
     /// <summary>
@@ -367,6 +408,10 @@ public sealed class ReActAgent : IAgent
                 ToolName = call.FunctionName,
                 ArgumentsJson = call.ArgumentsJson,
                 ToolCallId = call.Id,
+
+                // 行动阶段一步对应一次工具调用，这里把该次调用一并记下，
+                // 避免轨迹里出现“有工具名却查不到调用参数”的半截记录。
+                ToolCalls = [call],
                 StartedAt = dispatchedAt,
             };
 
@@ -454,7 +499,7 @@ public sealed class ReActAgent : IAgent
 
     private async Task<AgentResult> CompleteAsync(
         string? sessionId,
-        List<ChatMessage> messages,
+        MessageBatch batch,
         List<AgentStep> steps,
         TokenUsageTotals usage,
         int iteration,
@@ -464,6 +509,7 @@ public sealed class ReActAgent : IAgent
         string terminationReason,
         CancellationToken ct)
     {
+        var messages = batch.Messages;
         messages.Add(ChatMessage.Assistant(content));
 
         var traceStep = new AgentStep
@@ -496,8 +542,10 @@ public sealed class ReActAgent : IAgent
 
         if (_sessions is not null && sessionId is not null && _options.EnableSessionMemory)
         {
+            var appended = messages.Skip(batch.AppendedFrom).ToList();
+
             await _sessions
-                .UpdateAsync(sessionId, session => session with { Messages = [.. messages] }, ct)
+                .UpdateAsync(sessionId, session => AppendToSession(session, batch.SystemMessage, appended), ct)
                 .ConfigureAwait(false);
         }
 
@@ -509,6 +557,31 @@ public sealed class ReActAgent : IAgent
             Iterations = iteration + 1,
             SessionId = sessionId,
         };
+    }
+
+    /// <summary>
+    /// 把本次新增的消息追加到会话当前内容之后。
+    /// </summary>
+    /// <param name="session">会话当前快照（可能已被并发的其它任务更新过）。</param>
+    /// <param name="systemMessage">本次使用的系统提示词消息。</param>
+    /// <param name="appended">本次新增的消息。</param>
+    /// <returns>合并后的会话快照。</returns>
+    /// <remarks>
+    /// 只追加、不覆盖：并发续接同一会话时，其它任务写入的消息必须保留。
+    /// 系统提示词固定在首位：会话里已有则沿用，没有则补一条。
+    /// </remarks>
+    private static AgentSession AppendToSession(
+        AgentSession session,
+        ChatMessage systemMessage,
+        IReadOnlyList<ChatMessage> appended)
+    {
+        var existing = session.Messages;
+
+        var withSystem = existing.Any(m => m.Role == ChatRole.System)
+            ? existing
+            : [systemMessage, .. existing];
+
+        return session with { Messages = [.. withSystem, .. appended] };
     }
 
     /// <summary>
@@ -541,4 +614,19 @@ public sealed class ReActAgent : IAgent
         source.CancelAfter(_options.TaskTimeout);
         return source;
     }
+
+    /// <summary>
+    /// 一次任务的消息装配结果。
+    /// </summary>
+    /// <param name="Messages">回喂模型的完整消息历史：会话历史 + 系统提示词 + 本次新增。</param>
+    /// <param name="AppendedFrom">本次新增消息在 <paramref name="Messages"/> 中的起始下标。</param>
+    /// <param name="SystemMessage">本次使用的系统提示词消息。</param>
+    /// <remarks>
+    /// 会话提交时只追加 <c>Messages[AppendedFrom..]</c>：
+    /// 用本地全量消息覆盖会话，会把并发续接时其它任务写入的消息整段丢掉。
+    /// </remarks>
+    private sealed record MessageBatch(
+        List<ChatMessage> Messages,
+        int AppendedFrom,
+        ChatMessage SystemMessage);
 }
