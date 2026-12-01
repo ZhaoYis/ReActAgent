@@ -31,7 +31,7 @@ public sealed record ShellCommandParameters
 /// <para><b>失败条件：</b>工具未启用、命令命中黑名单、命令不存在或执行超时时抛出
 /// <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
-[Tool(Description = "执行一条本机命令并返回输出。该工具默认关闭。")]
+[Tool]
 public sealed class ShellTool : ToolBase<ShellCommandParameters>
 {
     private readonly ToolOptions _options;

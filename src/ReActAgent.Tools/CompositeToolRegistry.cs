@@ -34,6 +34,11 @@ public sealed class CompositeToolRegistry : IToolRegistry
     /// <remarks>
     /// 同名工具只保留优先级最高者的定义，与 <see cref="Resolve"/> 的查找行为保持一致。
     /// </remarks>
+    /// <remarks>
+    /// 本属性不缓存：子注册表各自独立可变（内置注册表可在运行期注册新工具，
+    /// MCP 注册表会在连接建立后补齐工具），组合层无法知道它们何时变化，
+    /// 缓存只会给出过期定义。各子注册表内部已自行缓存。
+    /// </remarks>
     public IReadOnlyList<ToolDefinition> Definitions
     {
         get

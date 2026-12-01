@@ -42,7 +42,7 @@ public sealed record WriteFileParameters
 /// <para><b>失败条件：</b>路径越界、目录不存在或写入失败时抛出
 /// <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
-[Tool(Description = "向沙箱内的文本文件写入内容，默认覆盖整个文件。")]
+[Tool]
 public sealed class WriteFileTool : ToolBase<WriteFileParameters>
 {
     private readonly SandboxPathResolver _resolver;

@@ -27,7 +27,7 @@ public sealed record ListDirectoryParameters
 /// <para><b>权限与路径约束：</b>路径必须相对于沙箱根目录，越界一律拒绝。</para>
 /// <para><b>失败条件：</b>目录不存在或路径越界时抛出 <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
-[Tool(Description = "列出沙箱内某个目录下的文件与子目录。")]
+[Tool]
 public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>
 {
     private readonly SandboxPathResolver _resolver;

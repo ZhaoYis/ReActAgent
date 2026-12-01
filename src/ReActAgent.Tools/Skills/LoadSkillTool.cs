@@ -42,7 +42,7 @@ public sealed record LoadSkillParameters
 /// <para><b>失败条件：</b>技能不存在、资源未开放、资源路径越界或读取失败时抛出
 /// <see cref="ToolExecutionException"/>，由执行器转换为错误观测回喂模型。</para>
 /// </remarks>
-[Tool(Description = "加载某个技能的完整说明正文。技能清单在系统提示词中，当某个技能适用于当前任务时调用本工具获取详细步骤。")]
+[Tool]
 public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>
 {
     private const int MaxResourceBytes = 1024 * 1024;

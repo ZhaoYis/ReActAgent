@@ -22,7 +22,7 @@ public sealed record DateTimeParameters
 /// <para><b>副作用：</b>无。只读取系统时钟，不写任何外部资源。</para>
 /// <para><b>失败条件：</b>时区标识非法时抛出 <see cref="Abstractions.Exceptions.ToolExecutionException"/>。</para>
 /// </remarks>
-[Tool(Description = "获取当前日期与时间，可指定时区。")]
+[Tool]
 public sealed class DateTimeTool : ToolBase<DateTimeParameters>
 {
     /// <summary>

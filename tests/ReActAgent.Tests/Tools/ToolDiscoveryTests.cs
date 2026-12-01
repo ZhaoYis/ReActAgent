@@ -70,7 +70,7 @@ public sealed class ToolDiscoveryTests
     /// <summary>
     /// 参与自动发现的测试工具。
     /// </summary>
-    [Tool(Description = "用于验证自动发现的测试工具")]
+    [Tool]
     public sealed class DiscoveryTool : ITool
     {
         public string Name => "discovery_demo_tool";
@@ -87,7 +87,7 @@ public sealed class ToolDiscoveryTests
     /// <summary>
     /// 标注了特性但未实现 ITool 的类型，应被跳过。
     /// </summary>
-    [Tool(Description = "不应被发现的类型")]
+    [Tool]
     public sealed class NotATool
     {
     }
@@ -95,7 +95,7 @@ public sealed class ToolDiscoveryTests
     /// <summary>
     /// 标注了特性但缺少无参构造函数的类型，应被跳过。
     /// </summary>
-    [Tool(Description = "不应被发现的类型")]
+    [Tool]
     public sealed class NoDefaultConstructorTool : ITool
     {
         public NoDefaultConstructorTool(string required)

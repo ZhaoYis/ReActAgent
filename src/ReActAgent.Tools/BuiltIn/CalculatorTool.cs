@@ -26,7 +26,7 @@ public sealed record CalculatorParameters
 /// <para><b>失败条件：</b>表达式语法非法、含非法字符或除以零时抛出
 /// <see cref="ToolExecutionException"/>，由执行器转为错误观测。</para>
 /// </remarks>
-[Tool(Description = "计算数学表达式的值，支持加减乘除、取模、幂运算与括号。")]
+[Tool]
 public sealed class CalculatorTool : ToolBase<CalculatorParameters>
 {
     /// <summary>

@@ -35,7 +35,7 @@ public sealed record ReadFileParameters
 /// <para><b>失败条件：</b>文件不存在、超过大小上限或路径越界时抛出
 /// <see cref="ToolExecutionException"/>。</para>
 /// </remarks>
-[Tool(Description = "读取沙箱内的文本文件内容。")]
+[Tool]
 public sealed class ReadFileTool : ToolBase<ReadFileParameters>
 {
     private readonly SandboxPathResolver _resolver;
