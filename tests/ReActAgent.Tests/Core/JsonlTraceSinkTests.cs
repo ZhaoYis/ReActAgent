@@ -43,7 +43,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(path, new TracingOptions { IncludeContentDeltas = true }))
             {
                 sink.OnContentDelta("你好");
             }
@@ -52,6 +52,198 @@ public sealed class JsonlTraceSinkTests
 
             using var document = JsonDocument.Parse(line);
             document.RootElement.GetProperty("delta").GetString().Should().Be("你好");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void OnContentDelta_默认关闭_不落盘以避免写放大()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path))
+            {
+                sink.OnContentDelta("你好");
+            }
+
+            File.ReadAllLines(path).Should().BeEmpty();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void 写入步骤_行含序号时间戳与类型()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path))
+            {
+                sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer, FinalAnswer = "答案" });
+                sink.OnStep(new AgentStep { Iteration = 2, Phase = AgentStepPhase.Action, ToolName = "calculator" });
+            }
+
+            var lines = File.ReadAllLines(path);
+
+            using var first = JsonDocument.Parse(lines[0]);
+            first.RootElement.GetProperty("schemaVersion").GetInt32().Should().Be(JsonlTraceSink.CurrentSchemaVersion);
+            first.RootElement.GetProperty("seq").GetInt64().Should().Be(1);
+            first.RootElement.GetProperty("type").GetString().Should().Be("step.finalanswer");
+            first.RootElement.GetProperty("timestamp").GetDateTimeOffset().Should().NotBe(default);
+
+            using var second = JsonDocument.Parse(lines[1]);
+            second.RootElement.GetProperty("seq").GetInt64().Should().Be(2);
+            second.RootElement.GetProperty("type").GetString().Should().Be("step.action");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void 写入步骤_含耗时与用量字段()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path))
+            {
+                sink.OnStep(new AgentStep
+                {
+                    Iteration = 0,
+                    Phase = AgentStepPhase.Observation,
+                    ToolName = "read_file",
+                    Duration = TimeSpan.FromMilliseconds(12),
+                    Usage = new TokenUsage { PromptTokens = 3, CompletionTokens = 4, TotalTokens = 7 },
+                });
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllLines(path).Single());
+            document.RootElement.GetProperty("durationMs").GetDouble().Should().Be(12);
+            document.RootElement.GetProperty("usage").GetProperty("totalTokens").GetInt32().Should().Be(7);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void 写入事件_按事件类型落盘()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path))
+            {
+                sink.OnEvent(new TraceEvent
+                {
+                    Type = TraceEventType.ToolResult,
+                    Timestamp = DateTimeOffset.UtcNow,
+                    Name = "read_file",
+                    ToolCallId = "call_1",
+                    Observation = "内容",
+                    DurationMs = 5,
+                });
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllLines(path).Single());
+            document.RootElement.GetProperty("type").GetString().Should().Be("tool.result");
+            document.RootElement.GetProperty("toolCallId").GetString().Should().Be("call_1");
+            document.RootElement.GetProperty("durationMs").GetDouble().Should().Be(5);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void 写入含疑似密钥的文本_脱敏后落盘()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path))
+            {
+                sink.OnStep(new AgentStep
+                {
+                    Iteration = 0,
+                    Phase = AgentStepPhase.Observation,
+                    Observation = "使用 sk-abcdefghijklmnopqrstuvwxyz 完成",
+                });
+            }
+
+            var content = File.ReadAllText(path);
+            content.Should().NotContain("sk-abcdefghijklmnopqrstuvwxyz");
+            content.Should().Contain("REDACTED");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void 写入超长文本_按上限截断并标注原始长度()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path, new TracingOptions { MaxEventChars = 50 }))
+            {
+                sink.OnStep(new AgentStep
+                {
+                    Iteration = 0,
+                    Phase = AgentStepPhase.Observation,
+                    Observation = new string('x', 500),
+                });
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllLines(path).Single());
+            var observation = document.RootElement.GetProperty("observation").GetString()!;
+            observation.Length.Should().BeLessThan(120);
+            observation.Should().Contain("已截断");
+            observation.Should().Contain("500");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void 写入含密钥的文本_关闭脱敏时原样落盘()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path, new TracingOptions { RedactSecrets = false }))
+            {
+                sink.OnStep(new AgentStep
+                {
+                    Iteration = 0,
+                    Phase = AgentStepPhase.Observation,
+                    Observation = "使用 sk-abcdefghijklmnopqrstuvwxyz 完成",
+                });
+            }
+
+            File.ReadAllText(path).Should().Contain("sk-abcdefghijklmnopqrstuvwxyz");
         }
         finally
         {
@@ -86,7 +278,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(path, new TracingOptions { IncludeContentDeltas = true }))
             {
                 sink.OnContentDelta("你好");
             }

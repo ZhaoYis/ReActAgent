@@ -176,11 +176,13 @@ internal static class Program
 
         // 轨迹输出在 AddReActAgent 之前注册，确保不会被空实现覆盖。
         // JSONL 写入器用工厂注册，容器才能在退出时关闭文件句柄。
-        services.AddSingleton<JsonlTraceSink>(sp =>
+        services.AddSingleton(sp =>
         {
             var tracing = sp.GetRequiredService<IOptions<TracingOptions>>().Value;
-            return new JsonlTraceSink(tracing.JsonlPath
-                ?? throw new InvalidOperationException("未配置 Tracing:JsonlPath，无法创建 JSONL 轨迹写入器。"));
+            return new JsonlTraceSink(
+                tracing.JsonlPath
+                    ?? throw new InvalidOperationException("未配置 Tracing:JsonlPath，无法创建 JSONL 轨迹写入器。"),
+                tracing);
         });
 
         services.AddSingleton<ITraceSink>(sp =>
