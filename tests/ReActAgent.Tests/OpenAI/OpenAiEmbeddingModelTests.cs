@@ -87,7 +87,7 @@ public sealed class OpenAiEmbeddingModelTests
     private static OpenAiEmbeddingModel CreateModel(StubHttpMessageHandler handler) =>
         new(
             new HttpClient(handler),
-            new OpenAiOptions
+            new OpenAiEmbeddingOptions
             {
                 BaseUrl = "https://example.test/v1",
                 ApiKey = "test-key",

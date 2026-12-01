@@ -38,19 +38,19 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
     };
 
     private readonly HttpClient _httpClient;
-    private readonly OpenAiOptions _options;
+    private readonly OpenAiEmbeddingOptions _options;
     private readonly ILogger<OpenAiEmbeddingModel> _logger;
 
     /// <summary>
     /// 使用给定的 HTTP 客户端与配置初始化向量化实现。
     /// </summary>
     /// <param name="httpClient">用于发起请求的 HTTP 客户端；本类不会释放它。</param>
-    /// <param name="options">连接参数；其中的 <see cref="OpenAiOptions.Model"/> 需指向嵌入模型。</param>
+    /// <param name="options">连接参数；其中的 <see cref="OpenAiEmbeddingOptions.Model"/> 需指向嵌入模型。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <exception cref="ArgumentNullException"><paramref name="httpClient"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public OpenAiEmbeddingModel(
         HttpClient httpClient,
-        OpenAiOptions options,
+        OpenAiEmbeddingOptions options,
         ILogger<OpenAiEmbeddingModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -151,6 +151,11 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
             {
                 request.Headers.Authorization =
                     new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _options.ApiKey);
+            }
+
+            if (!string.IsNullOrWhiteSpace(_options.Organization))
+            {
+                request.Headers.TryAddWithoutValidation("OpenAI-Organization", _options.Organization);
             }
 
             foreach (var (name, value) in _options.ExtraHeaders)

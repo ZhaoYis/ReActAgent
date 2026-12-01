@@ -58,7 +58,7 @@ public static class ServiceCollectionExtensions
     /// 注册基于 OpenAI 协议的向量化实现。
     /// </summary>
     /// <param name="services">服务集合。</param>
-    /// <param name="configure">用于配置 <see cref="OpenAiOptions"/> 的委托；模型名需指向嵌入模型。</param>
+    /// <param name="configure">用于配置 <see cref="OpenAiEmbeddingOptions"/> 的委托；模型名需指向嵌入模型。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
     /// <para>默认不注册：绝大多数宿主不需要向量化，
@@ -68,16 +68,17 @@ public static class ServiceCollectionExtensions
     /// </remarks>
     public static IServiceCollection AddOpenAiEmbeddingModel(
         this IServiceCollection services,
-        Action<OpenAiOptions>? configure = null)
+        Action<OpenAiEmbeddingOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddOptions<OpenAiOptions>()
+        // 使用独立的配置类型：与聊天模型共用一份配置会让后装配的一方覆盖先装配的一方。
+        services.AddOptions<OpenAiEmbeddingOptions>()
             .Configure(options => configure?.Invoke(options));
 
         services.AddHttpClient(OpenAiEmbeddingModel.HttpClientName, (provider, client) =>
         {
-            OpenAiOptions options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
+            OpenAiEmbeddingOptions options = provider.GetRequiredService<IOptions<OpenAiEmbeddingOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });
@@ -85,7 +86,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEmbeddingModel>(provider =>
         {
             var factory = provider.GetRequiredService<IHttpClientFactory>();
-            OpenAiOptions options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
+            OpenAiEmbeddingOptions options = provider.GetRequiredService<IOptions<OpenAiEmbeddingOptions>>().Value;
             ILogger<OpenAiEmbeddingModel> logger = provider.GetRequiredService<ILogger<OpenAiEmbeddingModel>>();
             return new OpenAiEmbeddingModel(
                 factory.CreateClient(OpenAiEmbeddingModel.HttpClientName),
