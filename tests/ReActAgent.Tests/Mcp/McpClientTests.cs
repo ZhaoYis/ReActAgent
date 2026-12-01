@@ -143,6 +143,21 @@ public sealed class McpClientTests
     }
 
     [Fact]
+    public async Task ListToolsAsync_连接前取消_抛出取消异常而不是失败观测()
+    {
+        var transport = CreateTransport();
+        await using var client = new McpClient(transport, "demo");
+
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        var act = async () => await client.ListToolsAsync(cts.Token);
+
+        // 取消必须原样上抛：说成"调用失败"会让调用方无法区分中断与故障。
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
     public void ParseArguments_空文本_返回空字典()
     {
         McpClient.ParseArguments("  ").Should().BeEmpty();

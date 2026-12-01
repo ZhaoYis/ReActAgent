@@ -150,29 +150,21 @@ public sealed class McpClient : IAsyncDisposable
     /// <exception cref="McpException">服务端返回错误时抛出。</exception>
     public async Task<IReadOnlyList<McpToolDescriptor>> ListToolsAsync(CancellationToken ct = default)
     {
-        var client = await EnsureConnectedAsync(ct).ConfigureAwait(false);
-
-        try
+        var descriptors = await ExecuteAsync("列举工具", async client =>
         {
             // SDK 内部自动翻页，这里拿到的是全部工具。
             var tools = await client.ListToolsAsync(cancellationToken: ct).ConfigureAwait(false);
-            var descriptors = new List<McpToolDescriptor>(tools.Count);
+            var result = new List<McpToolDescriptor>(tools.Count);
 
             foreach (var tool in tools)
             {
-                descriptors.Add(new McpToolDescriptor(tool.Name, tool.Description, tool.JsonSchema.Clone()));
+                result.Add(new McpToolDescriptor(tool.Name, tool.Description, tool.JsonSchema.Clone()));
             }
 
-            return descriptors;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (SdkMcpException ex)
-        {
-            throw new McpException($"MCP 服务器 {_serverName} 列举工具失败：{ex.Message}", ex, _serverName);
-        }
+            return result;
+        }, ct).ConfigureAwait(false);
+
+        return descriptors;
     }
 
     /// <summary>
@@ -187,34 +179,60 @@ public sealed class McpClient : IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
 
-        var client = await EnsureConnectedAsync(ct).ConfigureAwait(false);
-
-        try
+        var content = await ExecuteAsync($"调用工具 {toolName}", async client =>
         {
             var result = await client
                 .CallToolAsync(toolName, ParseArguments(argumentsJson), cancellationToken: ct)
                 .ConfigureAwait(false);
 
-            var content = McpContentExtractor.Extract(result);
+            var text = McpContentExtractor.Extract(result);
 
             if (result.IsError is true)
             {
                 // 服务端把失败表达在结果里而不是异常里：转成异常，
                 // 让执行器按"错误观测"回喂模型，而不是把失败当成正常输出。
                 throw new McpException(
-                    $"MCP 服务器 {_serverName} 的工具 {toolName} 返回失败：{content}",
+                    $"MCP 服务器 {_serverName} 的工具 {toolName} 返回失败：{text}",
                     _serverName);
             }
 
-            return content;
+            return text;
+        }, ct).ConfigureAwait(false);
+
+        return content;
+    }
+
+    /// <summary>
+    /// 在已连接的客户端上执行一次调用，并把 SDK 异常统一映射为 <see cref="McpException"/>。
+    /// </summary>
+    /// <typeparam name="T">调用结果类型。</typeparam>
+    /// <param name="operation">操作名称，用于错误说明。</param>
+    /// <param name="action">具体调用。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的连接建立。</param>
+    /// <returns>调用结果。</returns>
+    /// <remarks>
+    /// 取消原样上抛：把用户中断说成"调用失败"会让调用方无法区分中断与故障。
+    /// </remarks>
+    /// <exception cref="McpException">服务端返回协议错误时抛出。</exception>
+    private async Task<T> ExecuteAsync<T>(string operation, Func<SdkMcpClient, Task<T>> action, CancellationToken ct)
+    {
+        var client = await EnsureConnectedAsync(ct).ConfigureAwait(false);
+
+        try
+        {
+            return await action(client).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             throw;
         }
+        catch (McpException)
+        {
+            throw;
+        }
         catch (SdkMcpException ex)
         {
-            throw new McpException($"MCP 服务器 {_serverName} 调用工具 {toolName} 失败：{ex.Message}", ex, _serverName);
+            throw new McpException($"MCP 服务器 {_serverName} {operation} 失败：{ex.Message}", ex, _serverName);
         }
     }
 
