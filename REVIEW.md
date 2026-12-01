@@ -28,7 +28,7 @@
 | `ReActAgent.Core` | ReAct 循环、推理策略、终止策略、重试边界、错误→观测回喂 |
 | `ReActAgent.Tools` | Schema 生成、沙箱/符号链接、工具白名单、技能装载 |
 | `ReActAgent.OpenAI` | SSE 解析、tool_call 分片聚合、错误码映射 |
-| `ReActAgent.Mcp` | JSON-RPC 时序、传输层（stdio/http） |
+| `ReActAgent.Mcp` | SDK 适配层：握手时序、传输映射（stdio/http/sse/streamable-http）、异常映射、参数保真 |
 | 安全相关任何改动 | 路径、进程、HTTP、密钥处理 |
 
 ### 2.2 忽略路径（评审时跳过，不产生噪音）
@@ -56,7 +56,7 @@
 
 - [ ] 宽松解析：未知字段忽略而不报错（厂商扩展字段不断变化）
 - [ ] 厂商扩展走 `ExtraBody` 透传，不污染领域模型
-- [ ] 不引入任何厂商 SDK（OpenAI/Azure/DeepSeek/Qwen）与 MCP SDK——协议必须手写
+- [ ] 不引入任何厂商 SDK（OpenAI/Azure/DeepSeek/Qwen）；MCP 只允许使用官方 `ModelContextProtocol` SDK，禁止其它 MCP 实现
 - [ ] `ToolCall.ArgumentsJson` 保留原始 JSON 字符串，不做 `JsonElement` 往返
 
 ### 3.4 安全

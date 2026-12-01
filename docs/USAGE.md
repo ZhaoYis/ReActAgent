@@ -191,7 +191,10 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `streamable-http` | 强制使用 Streamable HTTP |
 | `sse` | 强制使用旧版 SSE |
 
-HTTP 传输还可配置附加请求头与 OAuth：
+`TimeoutSeconds` 只作用于**建立连接与完成握手**；
+单次工具调用的超时由 Agent 侧的 `Agent:ToolTimeout` 控制（默认 30 秒）。
+
+HTTP 传输还可配置附加请求头、会话恢复与 OAuth：
 
 ```json
 {
@@ -199,8 +202,10 @@ HTTP 传输还可配置附加请求头与 OAuth：
   "Transport": "https",
   "Url": "https://mcp.example.com/mcp",
   "Headers": { "X-Tenant": "team-a" },
+  "SessionId": "上次会话返回的会话标识",
   "OAuth": {
     "ClientId": "demo-client",
+    "ClientSecretEnvironmentVariable": "MCP_CLIENT_SECRET",
     "RedirectUri": "http://localhost:8931/callback",
     "Scopes": [ "mcp:read" ]
   }
@@ -209,7 +214,9 @@ HTTP 传输还可配置附加请求头与 OAuth：
 
 > OAuth 的授权服务器由 MCP 端点按协议自动发现，不在配置中指定；
 > `RedirectUri` 必填（授权码需要回传到该地址换取令牌）。
-> 密钥类内容请改用环境变量，不要写进配置文件。
+> `ClientSecretEnvironmentVariable` 指向存放密钥的环境变量，
+> 配置文件里只留变量名；环境变量缺失时才回退到 `ClientSecret`。
+> 地址只允许 `http`/`https`；协议不受支持时该服务器会被跳过并记录告警。
 
 MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__create_issue`。
 某个服务器不可用时只记录告警并跳过，不影响主流程。

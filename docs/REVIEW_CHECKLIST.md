@@ -17,7 +17,7 @@
 
 ### Standards 轴（代码规范）
 - [ ] 分层依赖合规：`Core` 不引用 `OpenAI/Tools/Mcp/Cli`；`Abstractions` 零第三方包；实现层互不引用
-- [ ] 无厂商 SDK / MCP SDK 引入
+- [ ] 无厂商 SDK 引入；MCP 只使用官方 `ModelContextProtocol` SDK，且 SDK 类型不越过 `ReActAgent.Mcp` 的边界
 - [ ] 编译期约束未被绕过（TreatWarningsAsErrors、CS1591 文档强制）
 - [ ] 代码坏味道（Fowler 基线）：Mysterious Name / Duplicated Code / Feature Envy / Data Clumps / Primitive Obsession / Repeated Switches / Shotgun Surgery / Speculative Generality / Message Chains / Middle Man / Refused Bequest
 - [ ] 注释质量（AGENTS.md 5.13 逐条核对）

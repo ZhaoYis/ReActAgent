@@ -80,3 +80,25 @@ C1 → C2 → C3 → C4 → C5 → C6
 | 参数 JSON 往返失真 | 值用 `JsonElement` 承载，禁止反序列化为 `double`/`long` |
 | 依赖树扩大 | 只引 Core 包；还原后确认无降级告警 |
 | 覆盖率下滑 | 每个新增类型配套单测；Mcp 阈值 60% 保持不变 |
+
+## 评审整改记录
+
+本次改动经双轴评审（Standards / Spec），整改如下：
+
+| # | 来源 | 问题 | 整改 |
+|---|---|---|---|
+| 1 | Standards | `docs/ARCHITECTURE.md` 新增小节插在端口表中间，三行表格脱表 | 小节整体移到表格之后，表格恢复完整 |
+| 2 | Standards | `REVIEW.md` / `docs/REVIEW_CHECKLIST.md` 仍写"不引入 MCP SDK"，与新规范矛盾 | 改为"只允许官方 `ModelContextProtocol` SDK" |
+| 3 | Standards | 新增代码的 XML Doc 使用 `<b>` HTML 标签 | 全部改为普通句式（并顺带清理 Mcp 包的既有写法） |
+| 4 | Standards | 一个文件放多个顶级类型 | 拆为 `IMcpTransportFactory` / `SdkMcpTransportFactory` / `McpTransportMode` / `McpOAuthOptions` |
+| 5 | Standards | 空字典构造重复三处；异常映射形状重复 | 抽出 `EmptyArguments()`，统一异常映射入口 |
+| 6 | Standards | 传输方式用裸字符串 switch | 引入 `McpTransportMode` 枚举 |
+| 7 | Standards | `McpToolRegistryFactory` 只是转发、扩展点不可插拔 | 公开 `IMcpClientFactory` / `SdkMcpClientFactory`，对外暴露可插拔的客户端创建入口，且不外泄 SDK 类型 |
+| 8 | Standards | 释放信号量与并发初始化存在竞态 | 不再释放信号量（无句柄需要释放） |
+| 9 | Spec | 未校验 URL 协议，非 http(s) 会抛裸 `ArgumentException` 并中断主流程 | 传输映射校验协议，统一转 `McpException` |
+| 10 | Spec | `TimeoutSeconds` 语义与实现不符 | 明确为"连接与握手超时"，并映射到 SDK 的 `InitializationTimeout`；单次调用超时归 `Agent:ToolTimeout` |
+| 11 | Spec | 传输映射缺少断言 | 补齐模式、附加头、OAuth、会话标识、协议校验的断言 |
+| 12 | Spec | "会话恢复"只写在文档里没有入口 | 新增 `McpServerOptions.SessionId` → SDK `KnownSessionId` |
+| 13 | Spec | SDK 初始化超时抛 `TimeoutException` 未归一 | 统一映射为 `McpException` |
+| 14 | Spec | `ClientSecret` 只能写在配置文件 | 新增 `ClientSecretEnvironmentVariable`，优先从环境变量读取 |
+| 15 | Spec | 注册表释放路径缺少断言 | 补充"注册表释放后底层传输一并释放"的断言 |

@@ -36,6 +36,9 @@
 | `IModelProvider` | `OpenAiModelProvider` | 声明能力位（流式/原生工具调用） |
 | `ITool` | 内置工具 / `McpTool` | 工具统一抽象 |
 | `IToolRegistry` | `ToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | 工具来源可组合 |
+| `ISessionStore` | `InMemorySessionStore` | 会话持久化 |
+| `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | 技能来源 |
+| `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` | 轨迹输出 |
 
 ### MCP 适配层
 
@@ -43,16 +46,17 @@ MCP 协议由官方 SDK（`ModelContextProtocol.Core` 2.4.0）实现，本项目
 
 | 组件 | 职责 |
 |---|---|
-| `McpTransportFactory` | 把 `McpServerOptions` 映射为 SDK 传输：`StdioClientTransport` / `HttpClientTransport`（自动探测、SSE 回退、会话恢复、附加头、OAuth） |
+| `IMcpClientFactory` / `SdkMcpClientFactory` | 客户端创建入口；公开可插拔，宿主可接管创建过程 |
+| `SdkMcpTransportFactory` | 把 `McpServerOptions` 映射为 SDK 传输：`StdioClientTransport` / `HttpClientTransport`（自动探测、SSE 回退、会话恢复、附加头、OAuth） |
+| `McpTransportMode` | 传输方式枚举，取代散落各处的字符串分支 |
 | `McpClient` | 封装 SDK 客户端：握手、列工具、调工具；把 SDK 异常映射为 `McpException` |
 | `McpContentExtractor` | 把 SDK 的多态内容块（文本/图片/音频/嵌入资源）转换为文本观测 |
 | `McpToolRegistry : IToolRegistry` | 把远端工具映射为 `ITool`，与内置工具在 Agent 侧完全等价 |
 
-设计约束：SDK 类型不越过 `ReActAgent.Mcp` 的边界；参数一律以 `JsonElement` 承载，
-避免 JSON→CLR 对象→JSON 往返造成数值精度丢失。
-| `ISessionStore` | `InMemorySessionStore` | 会话持久化 |
-| `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | 技能来源 |
-| `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` | 轨迹输出 |
+设计约束：SDK 类型不越过 `ReActAgent.Mcp` 的边界（对外只暴露 `McpClient` 与
+`IMcpClientFactory`）；参数一律以 `JsonElement` 承载，避免 JSON→CLR 对象→JSON
+往返造成数值精度丢失；地址只允许 `http`/`https`，非法配置转为 `McpException`
+以便逐服务器降级。
 
 ### 轨迹的双通道模型
 
