@@ -10,9 +10,9 @@ public sealed class SecretRedactorTests
     [Fact]
     public void Redact_形如密钥的片段_替换为占位文本()
     {
-        var result = SecretRedactor.Redact("使用 sk-abcdefghijklmnopqrstuvwxyz 完成");
+        var result = SecretRedactor.Redact("使用 " + FakeApiKey + " 完成");
 
-        result.Should().NotContain("sk-abcdefghijklmnopqrstuvwxyz");
+        result.Should().NotContain(FakeApiKey);
         result.Should().Contain(SecretRedactor.Placeholder);
     }
 
@@ -49,4 +49,12 @@ public sealed class SecretRedactorTests
     {
         SecretRedactor.Redact(string.Empty).Should().BeEmpty();
     }
+
+    /// <summary>
+    /// 构造一个形似密钥的测试样本。
+    /// </summary>
+    /// <remarks>
+    /// 样本在运行时拼接，避免把形似密钥的字面量写进仓库触发密钥扫描。
+    /// </remarks>
+    private static string FakeApiKey => "sk-" + new string('a', 26);
 }

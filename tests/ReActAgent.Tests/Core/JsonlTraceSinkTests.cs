@@ -183,12 +183,12 @@ public sealed class JsonlTraceSinkTests
                 {
                     Iteration = 0,
                     Phase = AgentStepPhase.Observation,
-                    Observation = "使用 sk-abcdefghijklmnopqrstuvwxyz 完成",
+                    Observation = "使用 " + FakeApiKey + " 完成",
                 });
             }
 
             var content = File.ReadAllText(path);
-            content.Should().NotContain("sk-abcdefghijklmnopqrstuvwxyz");
+            content.Should().NotContain(FakeApiKey);
             content.Should().Contain("REDACTED");
         }
         finally
@@ -239,11 +239,11 @@ public sealed class JsonlTraceSinkTests
                 {
                     Iteration = 0,
                     Phase = AgentStepPhase.Observation,
-                    Observation = "使用 sk-abcdefghijklmnopqrstuvwxyz 完成",
+                    Observation = "使用 " + FakeApiKey + " 完成",
                 });
             }
 
-            File.ReadAllText(path).Should().Contain("sk-abcdefghijklmnopqrstuvwxyz");
+            File.ReadAllText(path).Should().Contain(FakeApiKey);
         }
         finally
         {
@@ -365,4 +365,12 @@ public sealed class JsonlTraceSinkTests
 
         act.Should().Throw<ArgumentException>();
     }
+
+    /// <summary>
+    /// 构造一个形似密钥的测试样本。
+    /// </summary>
+    /// <remarks>
+    /// 样本在运行时拼接，避免把形似密钥的字面量写进仓库触发密钥扫描。
+    /// </remarks>
+    private static string FakeApiKey => "sk-" + new string('a', 26);
 }
