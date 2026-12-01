@@ -59,7 +59,7 @@ internal static class ConsoleTimelineRenderer
 
         foreach (var lane in Lanes)
         {
-            AppendLane(lines, lane.Key, lane.Title, segments.Where(s => lane.Matches(s)), origin, total, columnCount);
+            AppendLane(lines, lane.Title, segments.Where(s => lane.Matches(s)), origin, total, columnCount);
         }
 
         lines.Add(BuildAxis(total, columnCount));
@@ -84,7 +84,6 @@ internal static class ConsoleTimelineRenderer
     /// </summary>
     private static void AppendLane(
         List<string> lines,
-        string key,
         string title,
         IEnumerable<TrajectorySegment> segments,
         DateTimeOffset origin,
@@ -120,8 +119,6 @@ internal static class ConsoleTimelineRenderer
 
             lines.Add(builder.ToString());
         }
-
-        _ = key;
     }
 
     /// <summary>
