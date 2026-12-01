@@ -96,18 +96,39 @@ dotnet run --project src/ReActAgent.Cli
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `Console` | `true` | 是否把轨迹输出到控制台 |
+| `ShowTimeline` | `true` | 任务结束后是否输出轨迹时间轴 |
 | `JsonlPath` | 空 | JSONL 轨迹文件路径；留空表示不写文件，父目录会自动创建 |
+| `IncludeContentDeltas` | `false` | 是否把流式内容增量写入文件（分片多，会显著放大文件体积） |
+| `MaxEventChars` | `4000` | 单条记录中文本字段的最大字符数，超出部分截断并标注原始长度 |
+| `RedactSecrets` | `true` | 写入前是否脱敏疑似密钥的内容 |
 
-开启 JSONL 后，同一条轨迹会同时输出到控制台与文件。文件每行一个 JSON 对象：
+开启 JSONL 后，同一条轨迹会同时输出到控制台与文件。文件每行一个 JSON 对象，
+公共字段为 `schemaVersion`、`seq`（同一文件内连续递增）、`timestamp`、`type`：
 
-- 内容增量记录形如 `{"delta":"..."}`；
-- 步骤记录形如 `{"iteration":0,"phase":4,"finalAnswer":"..."}`。
+- 步骤记录形如 `{"schemaVersion":1,"seq":3,"timestamp":"...","type":"step.action","iteration":0,"toolName":"read_file"}`；
+- 事件记录形如 `{"schemaVersion":1,"seq":7,"timestamp":"...","type":"tool.result","iteration":0,"name":"read_file","durationMs":12.5,"isError":false}`；
+- 内容增量记录形如 `{"schemaVersion":1,"seq":9,"timestamp":"...","type":"content.delta","delta":"..."}`（默认不写）。
+
+`type` 的取值：`step.*`（步骤）、`turn.start` / `turn.end`（轮次）、`model.call` / `model.retry`（模型调用与重试）、
+`tool.call` / `tool.result`（工具调用与结果，按 `toolCallId` 配对）、`content.delta`（内容增量）、`error`（结构化错误）。
 
 可直接用 `jq` 离线分析，例如提取最终答案：
 
 ```bash
 jq -c 'select(.finalAnswer) | .finalAnswer' trace.jsonl
 ```
+
+统计工具耗时（毫秒）：
+
+```bash
+jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
+```
+
+### 控制台时间轴
+
+任务结束后，控制台会按真实时间输出一张时间轴：模型调用区分"等待首字"（`░`）与"解码生成"（`█`），
+工具执行按成功（`█`）与失败（`▒`）区分，重试以 `◆` 标记。每段下方给出图例（起止时刻、耗时、首字延迟）。
+时长未知的片段显示为 `—`，不会用零代替。
 
 ### Session 段
 

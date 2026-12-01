@@ -40,6 +40,23 @@
 | `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | 技能来源 |
 | `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` | 轨迹输出 |
 
+### 轨迹的双通道模型
+
+轨迹由两条并行通道组成，职责不同：
+
+| 通道 | 接口 | 内容 | 消费方 |
+|---|---|---|---|
+| 步骤通道 | `ITraceSink.OnStep` | 阶段视图：思考、行动、观测、结论 | 人读的实时输出 |
+| 事件通道 | `ITraceSink.OnEvent` | 链路视图：轮次边界、模型调用跨度、工具调用配对、重试、结构化错误 | 落盘、时间轴、离线分析 |
+
+事件通道用 C# 默认接口方法扩展，未实现该方法的输出目标仍可编译并正常工作。
+
+事件经 `TrajectoryProjection` 投影成 `TrajectorySegment`（时间线片段），
+再由宿主（当前为 CLI）渲染成时间轴。投影是纯函数，不依赖时间、不修改输入。
+
+计时一律使用单调时钟（`Stopwatch`），墙钟时间只用于落盘时间戳与跨进程对齐；
+测不到的指标（如非流式调用的首字延迟）留空而不是估算。
+
 **关键点：主循环里没有 `if (mode == ...)`。**
 模式差异被封装在 `IReasoningStrategy` 的两个实现里，
 新增第三种推理方式只需实现该接口并注册，主循环零改动。

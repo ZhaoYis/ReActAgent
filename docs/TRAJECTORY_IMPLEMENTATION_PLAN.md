@@ -25,21 +25,21 @@ kind: "plan"
 
 ## 任务清单
 
-| 编号 | 提交信息 | 范围 | 验收 |
-|---|---|---|---|
-| T0 | `docs(trajectory): 保存 DeepSeek Harness 轨迹调研与实施计划` | 两份文档 | 文档可读、含任务清单与风险表 |
-| T1 | `feat(abstractions): 扩展轨迹领域的计时、用量与错误字段` | `AgentStep`/`ToolResult`/`TokenUsage` | 编译零警告；字段默认值保持既有行为 |
-| T2 | `feat(openai): 映射缓存与推理 token 用量` | OpenAI DTO + 协议映射 | 解析 `prompt_tokens_details`/`completion_tokens_details`；缺省为 0 |
-| T3 | `feat(core): 工具执行记录耗时与错误分类` | `ToolExecutor` | 耗时与错误身份回填；截断标记与原始长度 |
-| T4 | `feat(core): 推理策略记录首字延迟与模型耗时` | 两个推理策略 + `ReasoningStep` | 流式记录首字延迟；非流式不虚构 |
-| T5 | `feat(core): 引入轨迹事件模型与事件级输出接口` | `TraceEvent`/`ITraceSink`/三个 sink | 默认接口方法保证旧实现可编译 |
-| T6 | `feat(core): 智能体主循环记录轮次、耗时、用量与终止原因` | `ReActAgent` | 步骤字段补全；事件按序发射 |
-| T7 | `feat(core): 轨迹落盘统一为带序号与时间戳的事件流` | `TracingOptions`/`JsonlTraceSink` | 事件流格式、脱敏、截断、内容增量开关 |
-| T8 | `feat(core): 模型重试与失败原因进入轨迹` | `ExponentialBackoffRetryPolicy` | 重试事件与错误身份可查 |
-| T9 | `feat(cli): 控制台轨迹呈现耗时、失败原因与 token 汇总` | `ConsoleRenderer` | 实时输出含耗时/失败/用量 |
-| T10 | `feat(core): 轨迹投影生成时间线片段` | `TrajectoryProjection` | 由事件投影出可渲染的时间线片段 |
-| T11 | `feat(cli): 控制台输出轨迹时间轴概览` | 时间轴渲染 + `Program` 装配 + 配置 | 时间轴按真实时间绘制，缺失数据显示"—" |
-| T12 | `docs(trajectory): 同步架构、使用与进度文档` | `ARCHITECTURE`/`USAGE`/`STATUS` | 与实现一致 |
+| 编号 | 提交信息 | 范围 | 验收 | 状态 |
+|---|---|---|---|---|
+| T0 | `docs(trajectory): 保存 DeepSeek Harness 轨迹调研与实施计划` | 两份文档 | 文档可读、含任务清单与风险表 | ✅ |
+| T1 | `feat(abstractions): 扩展轨迹领域的计时、用量与错误字段` | `AgentStep`/`ToolResult`/`TokenUsage` | 编译零警告；字段默认值保持既有行为 | ✅ |
+| T2 | `feat(openai): 映射缓存与推理 token 用量` | OpenAI DTO + 协议映射 | 解析 `prompt_tokens_details`/`completion_tokens_details`；缺省为 0 | ✅ |
+| T3 | `feat(core): 工具执行记录耗时与错误分类` | `ToolExecutor` | 耗时与错误身份回填；截断标记与原始长度 | ✅ |
+| T4 | `feat(core): 推理策略记录首字延迟与模型耗时` | 两个推理策略 + `ReasoningStep` | 流式记录首字延迟；非流式不虚构 | ✅ |
+| T5 | `feat(core): 引入轨迹事件模型与事件级输出接口` | `TraceEvent`/`ITraceSink`/三个 sink | 默认接口方法保证旧实现可编译 | ✅ |
+| T6 | `feat(core): 智能体主循环记录轮次、耗时、用量与终止原因` | `ReActAgent` | 步骤字段补全；事件按序发射 | ✅ |
+| T7 | `feat(core): 轨迹落盘统一为带序号与时间戳的事件流` | `TracingOptions`/`JsonlTraceSink` | 事件流格式、脱敏、截断、内容增量开关 | ✅ |
+| T8 | `feat(core): 模型重试与失败原因进入轨迹` | `ExponentialBackoffRetryPolicy` | 重试事件与错误身份可查 | ✅ |
+| T9 | `feat(cli): 控制台轨迹呈现耗时、失败原因与 token 汇总` | `ConsoleRenderer` | 实时输出含耗时/失败/用量 | ✅ |
+| T10 | `feat(core): 轨迹投影生成时间线片段` | `TrajectoryProjection` | 由事件投影出可渲染的时间线片段 | ✅ |
+| T11 | `feat(cli): 控制台输出轨迹时间轴概览` | 时间轴渲染 + `Program` 装配 + 配置 | 时间轴按真实时间绘制，缺失数据显示"—" | ✅ |
+| T12 | `docs(trajectory): 同步架构、使用与进度文档` | `ARCHITECTURE`/`USAGE`/`STATUS` | 与实现一致 | ✅ |
 
 ## 执行顺序与依赖
 
@@ -60,13 +60,16 @@ T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T1
 
 ## 验收场景（最终手工验证）
 
-| 场景 | 预期 |
-|---|---|
-| 单轮问答 | 控制台出现思考/行动/观测/结论 + 耗时；结尾输出时间轴与 token 汇总 |
-| 工具失败 | 观测行显示失败原因与错误身份；时间轴中该段标记为失败 |
-| 模型重试 | 轨迹出现重试事件；时间轴显示多次模型调用 |
-| JSONL 落盘 | 每行含 `seq`/`timestamp`/`type`；内容增量默认不落盘；密钥形态被脱敏 |
-| 长输出 | 观测被截断且记录 `IsTruncated` 与原始长度 |
+| 场景 | 预期 | 状态 |
+|---|---|---|
+| 单轮问答 | 控制台出现思考/行动/观测/结论 + 耗时；结尾输出时间轴与 token 汇总 | ✅ |
+| 工具失败 | 观测行显示失败原因与错误身份；时间轴中该段标记为失败 | ✅ |
+| 模型重试 | 轨迹出现重试事件；时间轴显示重试等待段 | ✅ |
+| JSONL 落盘 | 每行含 `seq`/`timestamp`/`type`；内容增量默认不落盘；密钥形态被脱敏 | ✅ |
+| 长输出 | 观测被截断且记录 `IsTruncated` 与原始长度 | ✅ |
+
+> 验证方式：单元测试（341 项）覆盖上述场景的判定逻辑；
+> 时间轴的实际渲染效果通过固定宽度渲染快照人工核对。
 
 ## 风险与对策
 

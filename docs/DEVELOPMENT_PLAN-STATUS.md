@@ -170,3 +170,55 @@ Agent 支持装载外部技能包（skill）：一个技能是一个含 `SKILL.m
 | `Directory.Packages.props` 中 `Microsoft.Extensions.Logging` 无直接引用 | 中央包管理开启传递版本钉定，该条目用于固定传递依赖版本，删除会让版本浮动 |
 | 会话内的系统提示词是首次运行时的快照 | 续接时保持历史一致性比"提示词永远最新"更重要；改写会让历史语义变得不可预测 |
 | 集成测试仍需真实密钥 | 已知限制，缺少环境变量时自动跳过而非失败 |
+
+## 8. 轨迹全链路升级（2026-12）
+
+> 调研与方案见 [TRAJECTORY_RESEARCH.md](TRAJECTORY_RESEARCH.md)，
+> 任务分解见 [TRAJECTORY_IMPLEMENTATION_PLAN.md](TRAJECTORY_IMPLEMENTATION_PLAN.md)。
+
+### 8.1 背景
+
+升级前的轨迹只有"四行文本 + 无结构 JSONL"：没有时间戳、没有耗时、没有 token 计量、
+没有失败身份，`AgentStep.Elapsed` 定义了却从未赋值。重试事实完全不可见，
+"一次很慢的调用"与"重试了三次"在轨迹里长得一模一样。
+
+调研对象是 [`deepseek-ai/deepseek-harness`](https://github.com/deepseek-ai/deepseek-harness)
+的轨迹实现：**append-only 事件日志 + 纯投影视图**，事件信封为 `{type, seq, time, data}`，
+工具调用与结果靠 `callId` 配对，错误拆成结构化身份与面向用户的说明，
+流式响应带时间戳以支撑 TTFT 与解码时长的区分。
+
+### 8.2 落地内容
+
+| 维度 | 实现 |
+|---|---|
+| 领域模型 | `AgentStep` 增补时间戳、耗时、首字延迟、token 用量、调用标识、错误身份、截断标记、终止原因；`ToolResult` 增补耗时与错误身份；`TokenUsage` 增补缓存与推理 token 桶 |
+| 事件通道 | 新增 `TraceEvent` 与 `TraceEventType`；`ITraceSink.OnEvent` 以默认接口方法扩展，旧的自定义输出目标零改动 |
+| 事件类型 | `turn.start`/`turn.end`、`model.call`/`model.retry`、`tool.call`/`tool.result`、`content.delta`、`error` |
+| 落盘 | JSONL 统一为带 `schemaVersion`/`seq`/`timestamp`/`type` 的事件流；写入前脱敏疑似密钥并按上限截断 |
+| 投影 | `TrajectoryProjection` 把事件投影为 `TrajectorySegment`（纯函数，工具调用与结果按 `callId` 配对） |
+| 呈现 | 控制台实时输出耗时、失败原因、token 汇总与重试提示；任务结束输出时间轴（`░` 等待首字 / `█` 解码 / `▒` 失败 / `◆` 重试） |
+| 配置 | `Tracing` 段新增 `ShowTimeline`、`IncludeContentDeltas`、`MaxEventChars`、`RedactSecrets` |
+
+### 8.3 与原设计的差异
+
+| # | 差异 | 理由 |
+|---|---|---|
+| 1 | 未采用 DSH 的完整事件溯源（消息历史由事件派生） | 本项目的会话记忆独立于轨迹；把会话历史改成派生视图属于架构级改动，超出本次升级范围 |
+| 2 | JSONL 同时保留步骤行与事件行 | 步骤行是既有消费者的稳定视图，事件行是新增的链路视图；两者 `type` 不同，可分别过滤 |
+| 3 | 事件序号由写入器分配，而非由 Agent 分配 | 写入器是流的所有者，序号在文件内连续才有分析价值 |
+| 4 | 内容增量默认不落盘 | DSH 同样把流式内容与结构化事件分开；分片落盘会放大文件体积与写系统调用次数 |
+| 5 | 重试事件不携带迭代序号 | `IRetryPolicy` 是公开契约，扩展其签名会破坏既有实现；事件按时间排序仍可还原顺序 |
+
+### 8.4 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 时间轴为静态快照 | 任务结束后一次性渲染，不支持交互式缩放与区间选择 |
+| 时间轴仅覆盖模型调用、工具与重试 | 不含提示词构建、会话存储等开销 |
+| 非流式调用没有首字延迟 | 整体耗时包含生成，无法拆分；按"不虚构"原则留空 |
+| JSONL 无压缩与轮转 | 长会话的轨迹文件会持续增长 |
+
+### 8.5 验证结果
+
+单元测试由 306 增至 341，覆盖新增的领域字段、错误分类、首字延迟、事件通道、
+脱敏与截断、投影配对与时间轴渲染。集成测试 8 项维持不变（缺少密钥时自动跳过）。
