@@ -57,7 +57,7 @@ public static class TestAgentFactory
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
             MaxOutputChars = options.MaxToolOutputChars,
-        }, hooks: hooks);
+        }, collaborators: new ToolExecutionCollaborators(Hooks: hooks));
 
         return new ReActAgent.Core.ReActAgent(
             strategy,
@@ -70,7 +70,6 @@ public static class TestAgentFactory
             trace ?? NullTraceSink.Instance,
             sessions,
             NullLogger<ReActAgent.Core.ReActAgent>.Instance,
-            hooks,
-            costEstimator);
+            new AgentCollaborators(Hooks: hooks, CostEstimator: costEstimator));
     }
 }

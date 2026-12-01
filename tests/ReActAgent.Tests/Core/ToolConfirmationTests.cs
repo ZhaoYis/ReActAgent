@@ -47,7 +47,8 @@ public sealed class ToolConfirmationTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = false },
-            confirmation: new StubConfirmationProvider(true));
+            collaborators: new ToolExecutionCollaborators(
+                Confirmation: new StubConfirmationProvider(true)));
 
         var results = await executor.ExecuteAsync([Call("echo")]);
 
@@ -63,7 +64,7 @@ public sealed class ToolConfirmationTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = true },
-            confirmation: confirmation);
+            collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
 
         await executor.ExecuteAsync([Call("read_only")]);
 
@@ -79,7 +80,7 @@ public sealed class ToolConfirmationTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = true },
-            confirmation: confirmation);
+            collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 
@@ -95,14 +96,15 @@ public sealed class ToolConfirmationTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = true },
-            confirmation: new StubConfirmationProvider(false));
+            collaborators: new ToolExecutionCollaborators(
+                Confirmation: new StubConfirmationProvider(false)));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 
         tool.Calls.Should().BeEmpty();
         results[0].IsError.Should().BeTrue();
         results[0].ErrorName.Should().Be(ToolErrorNames.DeniedByApproval);
-        results[0].Content.Should().Contain("未获确认");
+        results[0].Content.Should().Contain("未获允许");
     }
 
     [Fact]
@@ -127,7 +129,7 @@ public sealed class ToolConfirmationTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = true },
-            confirmation: confirmation);
+            collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
 
         var results = await executor.ExecuteAsync([Call("unknown")]);
 
@@ -143,7 +145,8 @@ public sealed class ToolConfirmationTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = true },
-            confirmation: new ThrowingConfirmationProvider());
+            collaborators: new ToolExecutionCollaborators(
+                Confirmation: new ThrowingConfirmationProvider()));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 

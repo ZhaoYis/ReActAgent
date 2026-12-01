@@ -19,10 +19,7 @@ public sealed class ToolExecutor
 {
     private readonly IToolRegistry _registry;
     private readonly ToolExecutionOptions _options;
-    private readonly IAgentHooks _hooks;
-    private readonly AgentHooksOptions _hooksOptions;
-    private readonly IConfirmationProvider? _confirmation;
-    private readonly IToolGrantStore? _grants;
+    private readonly ToolCallGuard _guard;
     private readonly ILogger<ToolExecutor> _logger;
 
     /// <summary>
@@ -31,19 +28,13 @@ public sealed class ToolExecutor
     /// <param name="registry">工具注册表。</param>
     /// <param name="options">执行参数。</param>
     /// <param name="logger">可选的日志记录器。</param>
-    /// <param name="hooks">可选的生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
-    /// <param name="hooksOptions">可选的钩子行为配置；为 <see langword="null"/> 时使用默认值。</param>
-    /// <param name="confirmation">可选的人工确认器；为 <see langword="null"/> 时需要确认的工具一律被拒绝。</param>
-    /// <param name="grants">可选的会话级授权记录；用于跳过已授权工具的重复确认。</param>
+    /// <param name="collaborators">可选的可插拔协作者（钩子、确认器、授权记录）。</param>
     /// <exception cref="ArgumentNullException"><paramref name="registry"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public ToolExecutor(
         IToolRegistry registry,
         ToolExecutionOptions options,
         ILogger<ToolExecutor>? logger = null,
-        IAgentHooks? hooks = null,
-        AgentHooksOptions? hooksOptions = null,
-        IConfirmationProvider? confirmation = null,
-        IToolGrantStore? grants = null)
+        ToolExecutionCollaborators? collaborators = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(options);
@@ -51,10 +42,7 @@ public sealed class ToolExecutor
         _registry = registry;
         _options = options;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolExecutor>.Instance;
-        _hooks = hooks ?? NoOpAgentHooks.Instance;
-        _hooksOptions = hooksOptions ?? new AgentHooksOptions();
-        _confirmation = confirmation;
-        _grants = grants;
+        _guard = new ToolCallGuard(collaborators, options, _logger);
     }
 
     /// <summary>
@@ -123,27 +111,19 @@ public sealed class ToolExecutor
             return Failure(call.Id, ToolErrorNames.NotFound, $"错误: {ex.Message}", stopwatch.Elapsed);
         }
 
-        var allowed = await AllowAsync(call, ct).ConfigureAwait(false);
+        var decision = await _guard.EvaluateAsync(tool, call, sessionId, ct).ConfigureAwait(false);
 
-        if (!allowed)
+        if (!decision.IsAllowed)
         {
-            _logger.LogWarning("工具 {ToolName} 的调用被宿主钩子拒绝。", call.FunctionName);
+            _logger.LogWarning(
+                "工具 {ToolName} 的调用被拒绝：{Reason}",
+                call.FunctionName,
+                decision.Reason);
+
             return Failure(
                 call.Id,
-                ToolErrorNames.DeniedByHook,
-                $"错误: 工具 {call.FunctionName} 的调用被宿主拒绝，未执行。",
-                stopwatch.Elapsed);
-        }
-
-        var approval = await ApproveAsync(tool, call, sessionId, ct).ConfigureAwait(false);
-
-        if (approval.Reason is { } reason)
-        {
-            _logger.LogWarning("工具 {ToolName} 的调用未获人工确认：{Reason}", call.FunctionName, reason);
-            return Failure(
-                call.Id,
-                ToolErrorNames.DeniedByApproval,
-                $"错误: 工具 {call.FunctionName} 的调用未获确认（{reason}），未执行。",
+                decision.ErrorName!,
+                $"错误: 工具 {call.FunctionName} 的调用未获允许（{decision.Reason}），未执行。",
                 stopwatch.Elapsed);
         }
 
@@ -164,7 +144,7 @@ public sealed class ToolExecutor
                 OutputLength = originalLength,
             };
 
-            await NotifyAfterToolCallAsync(call, final, ct).ConfigureAwait(false);
+            await _guard.NotifyAfterToolCallAsync(call, final, ct).ConfigureAwait(false);
 
             return final;
         }
@@ -201,150 +181,6 @@ public sealed class ToolExecutor
                 $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}",
                 stopwatch.Elapsed);
         }
-    }
-
-    /// <summary>
-    /// 询问宿主钩子是否允许执行该次工具调用。
-    /// </summary>
-    /// <param name="call">待执行的调用。</param>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>允许执行返回 <see langword="true"/>。</returns>
-    /// <remarks>
-    /// 钩子抛出的异常按配置决定放行还是拒绝：
-    /// 默认放行（FailClosed=false），因为宿主代码的缺陷不应让 Agent 完全不可用；
-    /// 需要"宁缺毋滥"的宿主可显式打开 FailClosed。
-    /// </remarks>
-    private async Task<bool> AllowAsync(ToolCall call, CancellationToken ct)
-    {
-        try
-        {
-            return await _hooks.OnBeforeToolCallAsync(call, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "工具 {ToolName} 的前置钩子抛出异常。", call.FunctionName);
-
-            // FailClosed=true 表示"宁缺毋滥"：钩子异常时按拒绝处理。
-            return !_hooksOptions.FailClosed;
-        }
-    }
-
-    /// <summary>
-    /// 通知宿主钩子工具调用已完成。
-    /// </summary>
-    private async Task NotifyAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct)
-    {
-        try
-        {
-            await _hooks.OnAfterToolCallAsync(call, result, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "工具 {ToolName} 的后置钩子抛出异常。", call.FunctionName);
-        }
-    }
-
-    /// <summary>
-    /// 判断该次工具调用是否需要人工确认，并在需要时征求确认。
-    /// </summary>
-    /// <param name="tool">将要执行的工具。</param>
-    /// <param name="call">待执行的调用。</param>
-    /// <param name="sessionId">会话标识；用于查询已授权的工具，可为 <see langword="null"/>。</param>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>允许执行返回 <see langword="true"/>。</returns>
-    /// <remarks>
-    /// 只有风险等级高于只读的工具才需要确认；
-    /// 未声明风险等级的工具按有副作用处理——宁可多问一次，也不放过未知工具。
-    /// 没有配置确认器时一律拒绝：确认能力缺失不应等于默认放行。
-    /// </remarks>
-    private async Task<ApprovalDecision> ApproveAsync(ITool tool, ToolCall call, string? sessionId, CancellationToken ct)
-    {
-        if (!_options.RequireApproval)
-        {
-            return ApprovalDecision.Approved;
-        }
-
-        var risk = tool is IToolRiskMetadata metadata ? metadata.GetRisk(call) : ToolRisk.Mutating;
-
-        if (risk == ToolRisk.ReadOnly)
-        {
-            return ApprovalDecision.Approved;
-        }
-
-        if (sessionId is not null && _grants is not null)
-        {
-            try
-            {
-                if (await _grants.IsGrantedAsync(sessionId, call.FunctionName, ct).ConfigureAwait(false))
-                {
-                    // 本会话已授权该工具：不必重复打扰用户。
-                    return ApprovalDecision.Approved;
-                }
-            }
-            catch (Exception ex)
-            {
-                // 授权记录读取失败不应阻断调用：退回正常的确认流程。
-                _logger.LogWarning(ex, "读取会话 {SessionId} 的工具授权记录失败。", sessionId);
-            }
-        }
-
-        if (_confirmation is null)
-        {
-            _logger.LogWarning("工具 {ToolName} 需要确认，但当前没有可用的确认器，按拒绝处理。", call.FunctionName);
-            return ApprovalDecision.Denied("当前没有可用的确认器");
-        }
-
-        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutSource.CancelAfter(_options.ApprovalTimeout);
-
-        try
-        {
-            var approved = await _confirmation.ConfirmAsync(call, timeoutSource.Token).ConfigureAwait(false);
-
-            return approved ? ApprovalDecision.Approved : ApprovalDecision.Denied("已被拒绝");
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
-            _logger.LogWarning("工具 {ToolName} 的确认等待超时，按拒绝处理。", call.FunctionName);
-            return ApprovalDecision.Denied("确认等待超时");
-        }
-        catch (Exception ex)
-        {
-            // 确认器异常按拒绝处理：审批环节失效时必须"宁缺毋滥"。
-            _logger.LogError(ex, "工具 {ToolName} 的确认过程出现异常，按拒绝处理。", call.FunctionName);
-            return ApprovalDecision.Denied("确认过程出错");
-        }
-    }
-
-    /// <summary>
-    /// 人工确认的判定结果。
-    /// </summary>
-    /// <param name="Reason">被拒绝的原因；放行时为 <see langword="null"/>。</param>
-    private readonly record struct ApprovalDecision(string? Reason)
-    {
-        /// <summary>
-        /// 获取放行的判定结果。
-        /// </summary>
-        public static ApprovalDecision Approved => new(null);
-
-        /// <summary>
-        /// 构造一个带原因的拒绝结果。
-        /// </summary>
-        /// <param name="reason">拒绝原因。</param>
-        /// <returns>拒绝结果。</returns>
-        public static ApprovalDecision Denied(string reason) => new(reason);
     }
 
     /// <summary>

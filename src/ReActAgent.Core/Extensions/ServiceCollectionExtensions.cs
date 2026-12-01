@@ -175,11 +175,13 @@ public static class ServiceCollectionExtensions
             var registry = provider.GetRequiredService<IToolRegistry>();
             var options = provider.GetRequiredService<IOptions<ToolExecutionOptions>>().Value;
             var logger = provider.GetService<ILogger<ToolExecutor>>();
-            var hooks = provider.GetService<IAgentHooks>();
-            var hooksOptions = provider.GetRequiredService<IOptions<AgentHooksOptions>>().Value;
-            var confirmation = provider.GetService<IConfirmationProvider>();
-            var grants = provider.GetService<IToolGrantStore>();
-            return new ToolExecutor(registry, options, logger, hooks, hooksOptions, confirmation, grants);
+            var collaborators = new ToolExecutionCollaborators(
+                provider.GetService<IAgentHooks>(),
+                provider.GetRequiredService<IOptions<AgentHooksOptions>>().Value,
+                provider.GetService<IConfirmationProvider>(),
+                provider.GetService<IToolGrantStore>());
+
+            return new ToolExecutor(registry, options, logger, collaborators);
         });
 
         services.TryAddSingleton<IReasoningStrategy>(provider =>
@@ -207,8 +209,9 @@ public static class ServiceCollectionExtensions
                 provider.GetRequiredService<ITraceSink>(),
                 provider.GetService<ISessionStore>(),
                 logger,
-                provider.GetService<IAgentHooks>(),
-                provider.GetService<CostEstimator>());
+                new AgentCollaborators(
+                    provider.GetService<IAgentHooks>(),
+                    provider.GetService<CostEstimator>()));
         });
 
         return services;

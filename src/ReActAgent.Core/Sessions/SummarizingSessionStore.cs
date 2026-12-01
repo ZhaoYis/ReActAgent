@@ -272,14 +272,9 @@ public sealed class SummarizingSessionStore : ISessionStore
             return headCount;
         }
 
-        for (var i = candidate; i < messages.Count; i++)
-        {
-            if (messages[i].Role == ChatRole.User)
-            {
-                return i;
-            }
-        }
+        // 复用统一的回合起点识别：压缩点必须落在 user 消息上。
+        var roundStart = ContextTrimmer.NextRoundStart(messages, candidate);
 
-        return headCount;
+        return roundStart < messages.Count ? roundStart : headCount;
     }
 }

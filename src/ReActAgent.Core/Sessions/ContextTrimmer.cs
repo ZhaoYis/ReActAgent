@@ -114,6 +114,31 @@ public static class ContextTrimmer
     }
 
     /// <summary>
+    /// 找出从指定位置起的下一个回合起点。
+    /// </summary>
+    /// <param name="messages">完整消息历史。</param>
+    /// <param name="fromIndex">起始查找位置。</param>
+    /// <returns>下一条 user 消息的下标；没有则返回 <paramref name="messages"/> 的长度。</returns>
+    /// <remarks>
+    /// 回合起点必须是 user 消息：以此为界切分才能保证
+    /// "工具结果一定有对应的调用请求"。
+    /// </remarks>
+    public static int NextRoundStart(IReadOnlyList<ChatMessage> messages, int fromIndex)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+
+        for (var i = Math.Max(0, fromIndex); i < messages.Count; i++)
+        {
+            if (messages[i].Role == ChatRole.User)
+            {
+                return i;
+            }
+        }
+
+        return messages.Count;
+    }
+
+    /// <summary>
     /// 估算一段消息占用的字符数。
     /// </summary>
     /// <param name="messages">待估算的消息集合。</param>

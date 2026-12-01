@@ -42,7 +42,7 @@ public sealed class AgentHooksTests
         result.Content.Should().Be("工具被拒绝了");
 
         var observation = model.Requests[1].Messages.Single(m => m.Role == ChatRole.Tool);
-        observation.Content.Should().Contain("被宿主拒绝");
+        observation.Content.Should().Contain("被宿主钩子拒绝");
     }
 
     [Fact]
@@ -116,8 +116,9 @@ public sealed class AgentHooksTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions(),
-            hooks: hooks,
-            hooksOptions: new AgentHooksOptions { FailClosed = true });
+            collaborators: new ToolExecutionCollaborators(
+                Hooks: hooks,
+                HooksOptions: new AgentHooksOptions { FailClosed = true }));
 
         var results = await executor.ExecuteAsync(
         [

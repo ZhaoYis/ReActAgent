@@ -66,8 +66,9 @@ public sealed class ToolGrantTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = true },
-            confirmation: confirmation,
-            grants: grants);
+            collaborators: new ToolExecutionCollaborators(
+                Confirmation: confirmation,
+                Grants: grants));
 
         var results = await executor.ExecuteAsync(
         [
@@ -91,8 +92,9 @@ public sealed class ToolGrantTests
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
             new ToolExecutionOptions { RequireApproval = true },
-            confirmation: confirmation,
-            grants: grants);
+            collaborators: new ToolExecutionCollaborators(
+                Confirmation: confirmation,
+                Grants: grants));
 
         await executor.ExecuteAsync(
         [
