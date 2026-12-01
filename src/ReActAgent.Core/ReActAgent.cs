@@ -249,7 +249,7 @@ public sealed class ReActAgent : IAgent
     /// </summary>
     /// <remarks>
     /// 一旦已经把内容增量吐给调用方，就不再重试：
-    /// 重试会让同���段内容被渲染两次，比直接失败更难理解。
+    /// 重试会让同一段内容被渲染两次，比直接失败更难理解。
     /// </remarks>
     private async Task<ReasoningStep> NextStepWithRetryAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct)
     {
