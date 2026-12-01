@@ -60,6 +60,8 @@ internal sealed class SessionFileLock : IDisposable
                     FileShare.None,
                     bufferSize: 1);
 
+                SessionFilePermissions.RestrictFile(path);
+
                 return new SessionFileLock(stream);
             }
             catch (IOException) when (attempt < RetryCount)

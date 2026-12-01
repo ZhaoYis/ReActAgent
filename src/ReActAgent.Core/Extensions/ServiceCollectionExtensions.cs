@@ -108,7 +108,8 @@ public static class ServiceCollectionExtensions
                 ? new FileSystemSessionStore(
                     options.StoragePath,
                     options.MaxSessionFileBytes,
-                    options.TimeToLive)
+                    options.TimeToLive,
+                    options.MaxMessagesPerSession)
                 : new InMemorySessionStore(
                     options.MaxSessions,
                     options.MaxMessagesPerSession,

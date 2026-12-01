@@ -84,6 +84,72 @@ public sealed class ContextTrimmerTests
     }
 
     [Fact]
+    public void Trim_丢弃回合_工具调用与工具结果双向配对()
+    {
+        var messages = new List<ChatMessage>
+        {
+            ChatMessage.System("系统"),
+            ChatMessage.User("第一轮"),
+            ChatMessage.Assistant("调用", [new ToolCall { Id = "c1", FunctionName = "calc", ArgumentsJson = "{}" }]),
+            ChatMessage.Tool("c1", "结果"),
+            ChatMessage.Assistant("完成"),
+            ChatMessage.User("第二轮"),
+            ChatMessage.Assistant("再调用", [new ToolCall { Id = "c2", FunctionName = "calc", ArgumentsJson = "{}" }]),
+            ChatMessage.Tool("c2", "结果2"),
+        };
+
+        var trimmed = ContextTrimmer.Trim(messages, 120);
+
+        var answered = trimmed
+            .Where(m => m.Role == ChatRole.Tool)
+            .Select(m => m.ToolCallId)
+            .ToHashSet();
+
+        // 方向一：每条工具结果都要有对应的调用请求。
+        foreach (var message in trimmed.Where(m => m.Role == ChatRole.Assistant))
+        {
+            foreach (var call in message.ToolCalls)
+            {
+                answered.Should().Contain(call.Id);
+            }
+        }
+
+        // 方向二：每条调用请求都要有对应的工具结果。
+        var requested = trimmed
+            .Where(m => m.Role == ChatRole.Assistant)
+            .SelectMany(m => m.ToolCalls)
+            .Select(c => c.Id)
+            .ToHashSet();
+
+        foreach (var id in answered)
+        {
+            requested.Should().Contain(id);
+        }
+    }
+
+    [Fact]
+    public void TrimToCount_超出条数_丢弃的是完整回合()
+    {
+        var messages = new List<ChatMessage>
+        {
+            ChatMessage.System("系统"),
+            ChatMessage.User("第一轮"),
+            ChatMessage.Assistant("调用", [new ToolCall { Id = "c1", FunctionName = "calc", ArgumentsJson = "{}" }]),
+            ChatMessage.Tool("c1", "结果"),
+            ChatMessage.User("第二轮"),
+            ChatMessage.Assistant("回答二"),
+        };
+
+        var trimmed = ContextTrimmer.TrimToCount(messages, 3);
+
+        // 只剩系统提示词与最后一个回合：第一轮整轮被丢弃，不留半截。
+        trimmed.Should().HaveCount(3);
+        trimmed[0].Role.Should().Be(ChatRole.System);
+        trimmed[1].Content.Should().Be("第二轮");
+        trimmed.Should().NotContain(m => m.Role == ChatRole.Tool);
+    }
+
+    [Fact]
     public void Trim_系统提示词始终保留()
     {
         var messages = new List<ChatMessage>

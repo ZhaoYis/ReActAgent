@@ -28,6 +28,7 @@ public sealed class FileSystemSessionStore : ISessionStore
 {
     private readonly string _rootPath;
     private readonly long _maxSessionFileBytes;
+    private readonly int _maxMessagesPerSession;
     private readonly TimeSpan _timeToLive;
     private readonly SessionFileCodec _codec = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _lockStripes = new(StringComparer.Ordinal);
@@ -37,7 +38,11 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// </summary>
     /// <param name="rootPath">会话文件的存放目录；不存在时会自动创建。</param>
     public FileSystemSessionStore(string rootPath)
-        : this(rootPath, maxSessionFileBytes: 5 * 1024 * 1024, timeToLive: TimeSpan.FromHours(24))
+        : this(
+            rootPath,
+            maxSessionFileBytes: 5 * 1024 * 1024,
+            timeToLive: TimeSpan.FromHours(24),
+            maxMessagesPerSession: 500)
     {
     }
 
@@ -47,16 +52,23 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// <param name="rootPath">会话文件的存放目录；不存在时会自动创建。</param>
     /// <param name="maxSessionFileBytes">单个会话文件允许的最大字节数；超出时写入失败。</param>
     /// <param name="timeToLive">会话存活时长；小于等于零表示永不过期。</param>
+    /// <param name="maxMessagesPerSession">单会话保留的最大消息条数；小于 1 表示不限制。</param>
     /// <exception cref="ArgumentException"><paramref name="rootPath"/> 为空时抛出。</exception>
-    public FileSystemSessionStore(string rootPath, long maxSessionFileBytes, TimeSpan timeToLive)
+    public FileSystemSessionStore(
+        string rootPath,
+        long maxSessionFileBytes,
+        TimeSpan timeToLive,
+        int maxMessagesPerSession = 500)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
 
         _rootPath = Path.GetFullPath(rootPath);
         _maxSessionFileBytes = maxSessionFileBytes > 0 ? maxSessionFileBytes : long.MaxValue;
+        _maxMessagesPerSession = maxMessagesPerSession;
         _timeToLive = timeToLive;
 
         Directory.CreateDirectory(_rootPath);
+        SessionFilePermissions.RestrictDirectory(_rootPath);
     }
 
     /// <summary>
@@ -119,7 +131,13 @@ public sealed class FileSystemSessionStore : ISessionStore
 
         using var gate = await AcquireLockAsync(session.SessionId, ct).ConfigureAwait(false);
 
-        await WriteAsync(path, session with { UpdatedAt = DateTimeOffset.UtcNow }, ct).ConfigureAwait(false);
+        var trimmed = session with
+        {
+            Messages = TrimMessages(session.Messages),
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+
+        await WriteAsync(path, trimmed, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -172,7 +190,11 @@ public sealed class FileSystemSessionStore : ISessionStore
 
         // updater 只允许被调用一次：它可能包含有副作用的逻辑。
         var proposed = updater(current);
-        var updated = proposed with { UpdatedAt = DateTimeOffset.UtcNow };
+        var updated = proposed with
+        {
+            Messages = TrimMessages(proposed.Messages),
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
 
         await WriteAsync(path, updated, ct).ConfigureAwait(false);
 
@@ -344,9 +366,11 @@ public sealed class FileSystemSessionStore : ISessionStore
         try
         {
             await File.WriteAllTextAsync(tempPath, json, ct).ConfigureAwait(false);
+            SessionFilePermissions.RestrictFile(tempPath);
 
             // 原子替换：目标文件要么是旧版本，要么是新版本。
             File.Move(tempPath, path, overwrite: true);
+            SessionFilePermissions.RestrictFile(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -385,6 +409,18 @@ public sealed class FileSystemSessionStore : ISessionStore
             throw;
         }
     }
+
+    /// <summary>
+    /// 按条数裁剪会话消息。
+    /// </summary>
+    /// <param name="messages">待裁剪的消息集合。</param>
+    /// <returns>裁剪后的消息集合。</returns>
+    /// <remarks>
+    /// 与内存存储使用同一套裁剪规则：按完整回合丢弃，
+    /// 不会切出"工具结果找不到对应调用请求"的非法序列。
+    /// </remarks>
+    private IReadOnlyList<ChatMessage> TrimMessages(IReadOnlyList<ChatMessage> messages) =>
+        ContextTrimmer.TrimToCount(messages, _maxMessagesPerSession);
 
     /// <summary>
     /// 判断会话是否已过期。

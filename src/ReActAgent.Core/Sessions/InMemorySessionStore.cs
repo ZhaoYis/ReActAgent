@@ -13,7 +13,8 @@ namespace ReActAgent.Core.Sessions;
 /// <para><b>生命周期：</b>会话存活于进程内存中，进程退出即丢失。
 /// 需要持久化时应实现 <see cref="ISessionStore"/> 的其他版本。</para>
 /// <para><b>容量控制：</b>会话数量与单会话消息数均有上限，超限时按最早消息优先淘汰，
-/// 防止长时间运行的进程内存无限增长。</para>
+/// 防止长时间运行的进程内存无限增长。消息裁剪以完整回合为单位，
+/// 不会切出"工具结果找不到对应调用请求"的非法序列。</para>
 /// </remarks>
 public sealed class InMemorySessionStore : ISessionStore
 {
@@ -217,16 +218,8 @@ public sealed class InMemorySessionStore : ISessionStore
     private bool IsExpired(AgentSession session) =>
         _timeToLive > TimeSpan.Zero && DateTimeOffset.UtcNow - session.UpdatedAt > _timeToLive;
 
-    private IReadOnlyList<ChatMessage> TrimMessages(IReadOnlyList<ChatMessage> messages)
-    {
-        if (messages.Count <= _maxMessagesPerSession)
-        {
-            return messages;
-        }
-
-        // 保留最近的消息：早期消息对当前对话的参考价值最低。
-        return messages.Skip(messages.Count - _maxMessagesPerSession).ToList();
-    }
+    private IReadOnlyList<ChatMessage> TrimMessages(IReadOnlyList<ChatMessage> messages) =>
+        ContextTrimmer.TrimToCount(messages, _maxMessagesPerSession);
 
     /// <summary>
     /// 在会话数超限时淘汰最久未更新的会话。

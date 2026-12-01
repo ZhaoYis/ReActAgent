@@ -3,7 +3,7 @@ using ReActAgent.Abstractions.Models;
 namespace ReActAgent.Core.Sessions;
 
 /// <summary>
-/// 按字符预算裁剪发往模型的消息历史。
+/// 按字符预算或消息条数裁剪发往模型的消息历史。
 /// </summary>
 /// <remarks>
 /// <para><b>为什么按"回合"裁剪：</b>OpenAI 协议要求每条 tool 消息都有对应的
@@ -43,10 +43,7 @@ public static class ContextTrimmer
             return messages;
         }
 
-        // 系统提示词独占头部，任何情况下都不参与裁剪。
-        var headCount = messages[0].Role == ChatRole.System ? 1 : 0;
-
-        var segments = Segment(messages, headCount);
+        var segments = Segment(messages);
         var removed = new HashSet<int>();
 
         // 最后一个回合永远保留：它是当前任务的输入。
@@ -60,29 +57,60 @@ public static class ContextTrimmer
                 continue;
             }
 
-            foreach (var index in segment)
+            foreach (var index in Range(segment))
             {
                 removed.Add(index);
                 total -= EstimateSize(messages[index]);
             }
         }
 
-        if (removed.Count == 0)
+        return Materialize(messages, removed);
+    }
+
+    /// <summary>
+    /// 按消息条数裁剪消息历史。
+    /// </summary>
+    /// <param name="messages">完整消息历史，按时间顺序排列。</param>
+    /// <param name="maxCount">允许保留的最大消息条数；小于 1 表示不裁剪。</param>
+    /// <returns>裁剪后的消息列表；未发生裁剪时返回原列表。</returns>
+    /// <remarks>
+    /// 与 <see cref="Trim"/> 一样只丢弃完整回合：按条数截断若不考虑回合边界，
+    /// 会切出"工具结果找不到对应调用请求"的非法序列。
+    /// 实际保留条数可能略多于 <paramref name="maxCount"/>：宁可多留一轮，也不留下半截回合。
+    /// </remarks>
+    public static IReadOnlyList<ChatMessage> TrimToCount(IReadOnlyList<ChatMessage> messages, int maxCount)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+
+        if (maxCount < 1 || messages.Count <= maxCount)
         {
             return messages;
         }
 
-        var result = new List<ChatMessage>(messages.Count - removed.Count);
+        var segments = Segment(messages);
+        var removed = new HashSet<int>();
+        var remaining = messages.Count;
 
-        for (var i = 0; i < messages.Count; i++)
+        for (var i = 0; i < segments.Count - 1 && remaining > maxCount; i++)
         {
-            if (!removed.Contains(i))
+            var segment = segments[i];
+
+            // 不完整的回合不能丢：丢一半会让 tool 消息失去对应的调用请求。
+            if (!IsComplete(messages, segment))
             {
-                result.Add(messages[i]);
+                continue;
+            }
+
+            foreach (var index in Range(segment))
+            {
+                if (removed.Add(index))
+                {
+                    remaining--;
+                }
             }
         }
 
-        return result;
+        return Materialize(messages, removed);
     }
 
     /// <summary>
@@ -123,29 +151,32 @@ public static class ContextTrimmer
     /// 把消息历史切分为回合。
     /// </summary>
     /// <param name="messages">完整消息历史。</param>
-    /// <param name="headCount">系统提示词占据的头部条数，不参与回合切分。</param>
-    /// <returns>回合索引集合；每条 user 消息开启一个新回合，首条 user 消息之前的消息归入第一个回合。</returns>
-    private static List<int[]> Segment(IReadOnlyList<ChatMessage> messages, int headCount)
+    /// <returns>回合区间集合；每条 user 消息开启一个新回合。</returns>
+    /// <remarks>
+    /// 系统提示词独占头部，不参与回合切分，因此永远不会被裁剪。
+    /// </remarks>
+    private static List<Round> Segment(IReadOnlyList<ChatMessage> messages)
     {
-        var segments = new List<int[]>();
-        var start = headCount;
+        var segments = new List<Round>();
 
-        for (var i = headCount; i < messages.Count; i++)
+        // 系统提示词独占头部，任何情况下都不参与裁剪。
+        var start = messages.Count > 0 && messages[0].Role == ChatRole.System ? 1 : 0;
+
+        for (var i = start; i < messages.Count; i++)
         {
             if (messages[i].Role != ChatRole.User || i == start)
             {
                 continue;
             }
 
-            segments.Add([start, i - 1]);
+            segments.Add(new Round(start, i - 1));
             start = i;
         }
 
         if (start < messages.Count)
         {
-            segments.Add([start, messages.Count - 1]);
+            segments.Add(new Round(start, messages.Count - 1));
         }
-
 
         return segments;
     }
@@ -154,28 +185,28 @@ public static class ContextTrimmer
     /// 判断一个回合内的工具调用是否都有对应的工具结果。
     /// </summary>
     /// <param name="messages">完整消息历史。</param>
-    /// <param name="segment">回合的索引区间（含起止）。</param>
+    /// <param name="segment">回合区间（含起止）。</param>
     /// <returns>回合完整返回 <see langword="true"/>。</returns>
-    private static bool IsComplete(IReadOnlyList<ChatMessage> messages, int[] segment)
+    private static bool IsComplete(IReadOnlyList<ChatMessage> messages, Round segment)
     {
         var answered = new HashSet<string>(StringComparer.Ordinal);
 
-        for (var i = segment[0]; i <= segment[1]; i++)
+        foreach (var index in Range(segment))
         {
-            if (messages[i].Role == ChatRole.Tool && messages[i].ToolCallId is { } id)
+            if (messages[index].Role == ChatRole.Tool && messages[index].ToolCallId is { } id)
             {
                 answered.Add(id);
             }
         }
 
-        for (var i = segment[0]; i <= segment[1]; i++)
+        foreach (var index in Range(segment))
         {
-            if (messages[i].Role != ChatRole.Assistant)
+            if (messages[index].Role != ChatRole.Assistant)
             {
                 continue;
             }
 
-            foreach (var call in messages[i].ToolCalls)
+            foreach (var call in messages[index].ToolCalls)
             {
                 if (!answered.Contains(call.Id))
                 {
@@ -186,4 +217,52 @@ public static class ContextTrimmer
 
         return true;
     }
+
+    /// <summary>
+    /// 展开一个回合覆盖的下标。
+    /// </summary>
+    /// <param name="segment">回合区间。</param>
+    /// <returns>该回合覆盖的下标序列。</returns>
+    private static IEnumerable<int> Range(Round segment)
+    {
+        for (var i = segment.Start; i <= segment.End; i++)
+        {
+            yield return i;
+        }
+    }
+
+    /// <summary>
+    /// 按被移除的下标重建消息列表。
+    /// </summary>
+    /// <param name="messages">完整消息历史。</param>
+    /// <param name="removed">被移除的下标集合。</param>
+    /// <returns>裁剪后的消息列表；没有移除任何消息时返回原列表。</returns>
+    private static IReadOnlyList<ChatMessage> Materialize(
+        IReadOnlyList<ChatMessage> messages,
+        HashSet<int> removed)
+    {
+        if (removed.Count == 0)
+        {
+            return messages;
+        }
+
+        var result = new List<ChatMessage>(messages.Count - removed.Count);
+
+        for (var i = 0; i < messages.Count; i++)
+        {
+            if (!removed.Contains(i))
+            {
+                result.Add(messages[i]);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 表示一个回合在消息列表中的下标区间（含起止）。
+    /// </summary>
+    /// <param name="Start">起始下标。</param>
+    /// <param name="End">结束下标。</param>
+    private readonly record struct Round(int Start, int End);
 }
