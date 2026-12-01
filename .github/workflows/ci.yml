@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [master, dev]
+  pull_request:
+    branches: [master, dev]
+
+env:
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  build-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build (zero warnings)
+        run: dotnet build --no-restore --nologo -v q
+
+      - name: Unit tests (offline)
+        run: dotnet test tests/ReActAgent.Tests --no-build --nologo -v q
+
+      - name: Format check
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Coverage gate (Core/OpenAI/Tools >= 80%)
+        run: bash scripts/check-coverage.sh
+
+      - name: Secret scan
+        run: bash scripts/check-secrets.sh
+
+  ai-review:
+    name: AI Review (manual)
+    runs-on: ubuntu-latest
+    needs: build-test
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: AI review placeholder
+        run: |
+          echo "AI 评审说明：本地可用 bash scripts/ai-review.sh <base> 生成评审上下文，"
+          echo "并按 docs/REVIEW_CHECKLIST.md 双轴评审（Standards + Spec）。"
+          echo "完整 CI 内 AI 评审（自动评论 PR）预留在此 job，接入评审 provider 后启用。"
