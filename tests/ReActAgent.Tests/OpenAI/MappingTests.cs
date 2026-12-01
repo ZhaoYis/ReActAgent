@@ -121,6 +121,58 @@ public sealed class MappingTests
     }
 
     [Fact]
+    public void ToResponse_带明细的用量_映射缓存与推理token()
+    {
+        var dto = new ChatCompletionResponseDto
+        {
+            Choices =
+            [
+                new ChoiceDto
+                {
+                    Message = new MessageDto { Role = "assistant", Content = "回答" },
+                    FinishReason = "stop",
+                },
+            ],
+            Usage = new UsageDto
+            {
+                PromptTokens = 10,
+                CompletionTokens = 5,
+                TotalTokens = 15,
+                PromptTokensDetails = new PromptTokensDetailsDto { CachedTokens = 4 },
+                CompletionTokensDetails = new CompletionTokensDetailsDto { ReasoningTokens = 2 },
+            },
+        };
+
+        var response = OpenAiProtocolMapper.ToResponse(dto);
+
+        response.Usage!.CacheReadTokens.Should().Be(4);
+        response.Usage.ReasoningTokens.Should().Be(2);
+        response.Usage.CacheWriteTokens.Should().Be(0);
+    }
+
+    [Fact]
+    public void ToResponse_缺少明细的用量_细分桶按零处理()
+    {
+        var dto = new ChatCompletionResponseDto
+        {
+            Choices =
+            [
+                new ChoiceDto
+                {
+                    Message = new MessageDto { Role = "assistant", Content = "回答" },
+                    FinishReason = "stop",
+                },
+            ],
+            Usage = new UsageDto { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 },
+        };
+
+        var response = OpenAiProtocolMapper.ToResponse(dto);
+
+        response.Usage!.CacheReadTokens.Should().Be(0);
+        response.Usage.ReasoningTokens.Should().Be(0);
+    }
+
+    [Fact]
     public void ToResponse_缺少choices_抛出协议异常()
     {
         var dto = new ChatCompletionResponseDto();

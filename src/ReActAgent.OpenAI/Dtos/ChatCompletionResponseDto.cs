@@ -62,4 +62,32 @@ internal sealed class UsageDto
     /// <summary>对应 <c>usage.total_tokens</c>。</summary>
     [JsonPropertyName("total_tokens")]
     public int TotalTokens { get; set; }
+
+    /// <summary>对应 <c>usage.prompt_tokens_details</c>；部分服务商不返回该字段。</summary>
+    [JsonPropertyName("prompt_tokens_details")]
+    public PromptTokensDetailsDto? PromptTokensDetails { get; set; }
+
+    /// <summary>对应 <c>usage.completion_tokens_details</c>；部分服务商不返回该字段。</summary>
+    [JsonPropertyName("completion_tokens_details")]
+    public CompletionTokensDetailsDto? CompletionTokensDetails { get; set; }
+}
+
+/// <summary>
+/// 对应 OpenAI 协议中的输入 token 明细。
+/// </summary>
+internal sealed class PromptTokensDetailsDto
+{
+    /// <summary>对应 <c>usage.prompt_tokens_details.cached_tokens</c>。</summary>
+    [JsonPropertyName("cached_tokens")]
+    public int CachedTokens { get; set; }
+}
+
+/// <summary>
+/// 对应 OpenAI 协议中的输出 token 明细。
+/// </summary>
+internal sealed class CompletionTokensDetailsDto
+{
+    /// <summary>对应 <c>usage.completion_tokens_details.reasoning_tokens</c>。</summary>
+    [JsonPropertyName("reasoning_tokens")]
+    public int ReasoningTokens { get; set; }
 }

@@ -204,5 +204,9 @@ internal static class OpenAiProtocolMapper
                 PromptTokens = usage.PromptTokens,
                 CompletionTokens = usage.CompletionTokens,
                 TotalTokens = usage.TotalTokens,
+                // 明细字段是可选的：部分服务商不返回，缺失时按 0 处理。
+                CacheReadTokens = usage.PromptTokensDetails?.CachedTokens ?? 0,
+                CacheWriteTokens = 0,
+                ReasoningTokens = usage.CompletionTokensDetails?.ReasoningTokens ?? 0,
             };
 }
