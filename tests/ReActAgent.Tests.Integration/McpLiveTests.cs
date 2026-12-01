@@ -1,5 +1,4 @@
 using ReActAgent.Mcp;
-using ReActAgent.Mcp.Transports;
 
 namespace ReActAgent.Tests.Integration;
 
@@ -18,31 +17,14 @@ public sealed class McpLiveTests
     [Fact]
     public async Task 真实MCP服务器_初始化并列举工具_工具可被发现()
     {
-        var command = Environment.GetEnvironmentVariable("MCP_TEST_COMMAND");
-        if (string.IsNullOrWhiteSpace(command))
+        var options = CreateServerOptions();
+
+        if (options is null)
         {
             return;
         }
 
-        var options = new McpServerOptions
-        {
-            Name = "live",
-            Transport = "stdio",
-            Command = command,
-            TimeoutSeconds = 60,
-        };
-
-        var arguments = Environment.GetEnvironmentVariable("MCP_TEST_ARGS");
-        if (!string.IsNullOrWhiteSpace(arguments))
-        {
-            foreach (var argument in arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            {
-                options.Arguments.Add(argument);
-            }
-        }
-
-        await using var transport = new StdioMcpTransport(options);
-        await using var client = new McpClient(transport, "live");
+        await using var client = new McpClient(options);
 
         await client.InitializeAsync();
         var tools = await client.ListToolsAsync();
@@ -54,10 +36,32 @@ public sealed class McpLiveTests
     [Fact]
     public async Task 真实MCP服务器_注册表发现工具_工具名带服务器前缀()
     {
-        var command = Environment.GetEnvironmentVariable("MCP_TEST_COMMAND");
-        if (string.IsNullOrWhiteSpace(command))
+        var options = CreateServerOptions();
+
+        if (options is null)
         {
             return;
+        }
+
+        var client = new McpClient(options);
+        await using var registry = new McpToolRegistry([new McpServerEntry(client)]);
+
+        await registry.InitializeAsync();
+
+        registry.Count.Should().BeGreaterThan(0);
+        registry.Definitions.Should().OnlyContain(d => d.Function.Name.StartsWith("mcp__live__", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// 按环境变量构造服务器配置；缺少前置条件时返回 <see langword="null"/>。
+    /// </summary>
+    private static McpServerOptions? CreateServerOptions()
+    {
+        var command = Environment.GetEnvironmentVariable("MCP_TEST_COMMAND");
+
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return null;
         }
 
         var options = new McpServerOptions
@@ -69,6 +73,7 @@ public sealed class McpLiveTests
         };
 
         var arguments = Environment.GetEnvironmentVariable("MCP_TEST_ARGS");
+
         if (!string.IsNullOrWhiteSpace(arguments))
         {
             foreach (var argument in arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -77,13 +82,6 @@ public sealed class McpLiveTests
             }
         }
 
-        await using var transport = new StdioMcpTransport(options);
-        var client = new McpClient(transport, "live");
-        await using var registry = new McpToolRegistry([new McpServerEntry(client)]);
-
-        await registry.InitializeAsync();
-
-        registry.Count.Should().BeGreaterThan(0);
-        registry.Definitions.Should().OnlyContain(d => d.Function.Name.StartsWith("mcp__live__", StringComparison.Ordinal));
+        return options;
     }
 }

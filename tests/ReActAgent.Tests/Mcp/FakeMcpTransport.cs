@@ -1,25 +1,21 @@
-using System.Text.Json;
-using ReActAgent.Mcp;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace ReActAgent.Tests.Mcp;
 
 /// <summary>
-/// 可编程的 MCP 传输替身。
+/// 可编程的 MCP 传输替身，直接工作在官方 SDK 的协议消息层。
 /// </summary>
 /// <remarks>
-/// 按 JSON-RPC 方法名应答，无需真实服务器即可驱动 <see cref="McpClient"/> 的完整协议流程。
+/// <para>替身实现 SDK 的 <see cref="IClientTransport"/> 与 <see cref="ITransport"/>：
+/// 握手、分页与错误处理仍由 SDK 完成，替身只负责按方法名应答，
+/// 因此测试覆盖的是真实协议流程，而不是被测代码自造的流程。</para>
 /// </remarks>
-public sealed class FakeMcpTransport : IMcpTransport
+public sealed class FakeMcpTransport : IClientTransport
 {
-    private readonly Queue<string> _inbound = new();
-    private readonly SemaphoreSlim _available = new(0);
-    private readonly Lock _gate = new();
-    private bool _closed;
-
-    /// <summary>
-    /// 获取已发送的 JSON-RPC 消息文本。
-    /// </summary>
-    public List<string> SentMessages { get; } = [];
+    private readonly Channel<JsonRpcMessage> _inbound = Channel.CreateUnbounded<JsonRpcMessage>();
 
     /// <summary>
     /// 获取已发送消息对应的 JSON-RPC 方法名序列。
@@ -27,139 +23,146 @@ public sealed class FakeMcpTransport : IMcpTransport
     public List<string> SentMethods { get; } = [];
 
     /// <summary>
-    /// 获取连接是否已建立。
+    /// 获取已发送请求的参数，便于断言参数保真。
     /// </summary>
-    public bool Connected { get; private set; }
+    public List<JsonNode?> SentParameters { get; } = [];
 
     /// <summary>
-    /// 获取通道是否已释放。
+    /// 获取或设置应答逻辑；入参是方法名与请求参数，返回结果节点。
     /// </summary>
-    public bool Disposed { get; private set; }
+    /// <remarks>
+    /// 返回 <see langword="null"/> 表示该方法不被支持，替身会回一个 JSON-RPC 错误。
+    /// </remarks>
+    public Func<string, JsonNode?, JsonNode?>? Responder { get; set; }
 
     /// <summary>
-    /// 获取或设置应答逻辑；入参是收到的请求 JSON，返回响应 JSON 或 <see langword="null"/> 表示不应答。
+    /// 获取传输标识。
     /// </summary>
-    public Func<string, string?>? Responder { get; set; }
+    public string Name => "fake-mcp";
 
     /// <summary>
     /// 建立连接。
     /// </summary>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步连接操作的任务。</returns>
-    public Task ConnectAsync(CancellationToken ct = default)
-    {
-        Connected = true;
-        return Task.CompletedTask;
-    }
+    public Task<ITransport> ConnectAsync(CancellationToken ct = default) =>
+        Task.FromResult<ITransport>(new FakeSession(this));
 
     /// <summary>
-    /// 发送一条消息并按应答逻辑回填响应。
+    /// 关闭入站通道，模拟服务端断开连接。
     /// </summary>
-    /// <param name="message">待发送的 JSON 文本。</param>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>表示异步发送操作的任务。</returns>
-    public Task SendAsync(string message, CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            SentMessages.Add(message);
-            SentMethods.Add(ReadMethod(message));
-        }
+    public void Close() => _inbound.Writer.TryComplete();
 
-        var response = Responder?.Invoke(message);
-        if (response is not null)
+    private sealed class FakeSession : ITransport
+    {
+        private readonly FakeMcpTransport _owner;
+
+        public FakeSession(FakeMcpTransport owner) => _owner = owner;
+
+        public string? SessionId => null;
+
+        public ChannelReader<JsonRpcMessage> MessageReader => _owner._inbound.Reader;
+
+        public async Task SendMessageAsync(JsonRpcMessage message, CancellationToken cancellationToken = default)
         {
-            lock (_gate)
+            if (message is not JsonRpcRequest request)
             {
-                _inbound.Enqueue(response);
+                // 通知没有 id，不需要应答。
+                return;
             }
 
-            _available.Release();
+            _owner.SentMethods.Add(request.Method);
+            _owner.SentParameters.Add(request.Params?.DeepClone());
+
+            var result = _owner.Responder?.Invoke(request.Method, request.Params);
+
+            JsonRpcMessage response = result is null
+                ? new JsonRpcError
+                {
+                    Id = request.Id,
+                    Error = new JsonRpcErrorDetail { Code = -32601, Message = $"方法 {request.Method} 不被支持。" },
+                }
+                : new JsonRpcResponse { Id = request.Id, Result = result };
+
+            await _owner._inbound.Writer.WriteAsync(response, cancellationToken).ConfigureAwait(false);
         }
 
-        return Task.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            _owner._inbound.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
     }
 
     /// <summary>
-    /// 接收一条消息。
+    /// 构造一个标准的初始化结果。
     /// </summary>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>收到的 JSON 文本；通道关闭时返回 <see langword="null"/>。</returns>
-    public async Task<string?> ReceiveAsync(CancellationToken ct = default)
-    {
-        await _available.WaitAsync(ct).ConfigureAwait(false);
-
-        lock (_gate)
+    /// <param name="protocolVersion">服务端协商出的协议版本。</param>
+    /// <returns>初始化结果节点。</returns>
+    public static JsonNode InitializeResult(string protocolVersion = "2025-11-25") =>
+        new JsonObject
         {
-            if (_closed)
+            ["protocolVersion"] = protocolVersion,
+            ["capabilities"] = new JsonObject
             {
-                return null;
-            }
-
-            return _inbound.Count > 0 ? _inbound.Dequeue() : null;
-        }
-    }
+                ["tools"] = new JsonObject { ["listChanged"] = false },
+            },
+            ["serverInfo"] = new JsonObject
+            {
+                ["name"] = "fake-server",
+                ["version"] = "1.0.0",
+            },
+        };
 
     /// <summary>
-    /// 主动关闭连接，使挂起的请求以失败结束。
+    /// 构造一个工具清单结果。
     /// </summary>
-    public void Close()
-    {
-        lock (_gate)
+    /// <param name="tools">工具定义节点数组。</param>
+    /// <returns>工具清单结果节点。</returns>
+    public static JsonNode ToolsResult(params JsonObject[] tools) =>
+        new JsonObject
         {
-            _closed = true;
-        }
-
-        _available.Release();
-    }
+            ["tools"] = new JsonArray(tools.Select(tool => (JsonNode)tool).ToArray()),
+        };
 
     /// <summary>
-    /// 释放通道。
+    /// 构造一个工具定义。
     /// </summary>
-    /// <returns>表示异步释放操作的值任务。</returns>
-    public ValueTask DisposeAsync()
-    {
-        Disposed = true;
-        _available.Dispose();
-        return ValueTask.CompletedTask;
-    }
-
-    /// <summary>
-    /// 构造一条成功响应。
-    /// </summary>
-    /// <param name="id">对应的请求标识。</param>
-    /// <param name="result">结果对象。</param>
-    /// <returns>响应 JSON 文本。</returns>
-    public static string Success(int id, object result) =>
-        JsonSerializer.Serialize(new { jsonrpc = "2.0", id, result });
-
-    /// <summary>
-    /// 构造一条错误响应。
-    /// </summary>
-    /// <param name="id">对应的请求标识。</param>
-    /// <param name="code">错误码。</param>
-    /// <param name="message">错误说明。</param>
-    /// <returns>响应 JSON 文本。</returns>
-    public static string Failure(int id, int code, string message) =>
-        JsonSerializer.Serialize(new { jsonrpc = "2.0", id, error = new { code, message } });
-
-    /// <summary>
-    /// 读取请求中的方法名。
-    /// </summary>
-    /// <param name="message">请求 JSON 文本。</param>
-    /// <returns>方法名；解析失败时返回空字符串。</returns>
-    private static string ReadMethod(string message)
-    {
-        try
+    /// <param name="name">工具名。</param>
+    /// <param name="description">工具说明。</param>
+    /// <returns>工具定义节点。</returns>
+    public static JsonObject Tool(string name, string description = "说明") =>
+        new JsonObject
         {
-            using var document = JsonDocument.Parse(message);
-            return document.RootElement.TryGetProperty("method", out var method)
-                ? method.GetString() ?? string.Empty
-                : string.Empty;
-        }
-        catch (JsonException)
+            ["name"] = name,
+            ["description"] = description,
+            ["inputSchema"] = new JsonObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JsonObject
+                {
+                    ["text"] = new JsonObject { ["type"] = "string" },
+                },
+            },
+        };
+
+    /// <summary>
+    /// 构造一个文本工具结果。
+    /// </summary>
+    /// <param name="text">文本内容。</param>
+    /// <param name="isError">是否标记为失败。</param>
+    /// <returns>工具结果节点。</returns>
+    public static JsonNode TextResult(string text, bool isError = false) =>
+        new JsonObject
         {
-            return string.Empty;
-        }
-    }
+            ["content"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["type"] = "text",
+                    ["text"] = text,
+                },
+            },
+            ["isError"] = isError,
+        };
 }

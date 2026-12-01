@@ -1,50 +1,63 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using ReActAgent.Abstractions.Exceptions;
+using ModelContextProtocol.Client;
+using SdkMcpClient = ModelContextProtocol.Client.McpClient;
+using SdkMcpException = ModelContextProtocol.McpException;
 
 namespace ReActAgent.Mcp;
 
 /// <summary>
-/// MCP 协议客户端，负责 JSON-RPC 2.0 的请求-响应编排。
+/// MCP 协议客户端，负责与服务器的握手、列工具与调工具。
 /// </summary>
 /// <remarks>
-/// <para><b>职责边界：</b>本类只关心协议语义（初始化、列工具、调工具），
-/// 消息如何收发由 <see cref="IMcpTransport"/> 决定。</para>
-/// <para><b>线程安全：</b>本类通过请求 id 匹配响应，
-/// 因此可安全地并发发起多个调用。</para>
-/// <para><b>失败语义：</b>服务端返回 JSON-RPC 错误时抛出
-/// <see cref="McpException"/>；传输层异常原样上抛。</para>
+/// <para><b>职责边界：</b>本类是适配层——协议细节由官方 MCP SDK 承担
+/// （版本协商、会话管理、分页、重连），本类只负责三件事：
+/// 建立连接、把 SDK 的工具描述映射为 <see cref="McpToolDescriptor"/>、
+/// 把 SDK 的异常与结果映射为本项目的契约。</para>
+/// <para><b>线程安全：</b>连接建立通过信号量串行化，连接完成后可并发调用工具。</para>
+/// <para><b>失败语义：</b>SDK 抛出的异常统一转换为 <see cref="McpException"/>；
+/// 传输层异常原样上抛；取消原样上抛，不被转换成错误结果。</para>
 /// </remarks>
 public sealed class McpClient : IAsyncDisposable
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
-
-    private readonly IMcpTransport _transport;
+    private readonly IClientTransport _transport;
     private readonly string _serverName;
     private readonly ILogger _logger;
-    private readonly SemaphoreSlim _sendGate = new(1, 1);
-    private readonly Dictionary<int, TaskCompletionSource<JsonRpcResponse>> _pending = [];
-    private readonly Lock _pendingGate = new();
-    private readonly CancellationTokenSource _readerCts = new();
-    private Task? _readerTask;
-    private int _nextId;
-    private bool _initialized;
+    private readonly ILoggerFactory? _loggerFactory;
+    private readonly SemaphoreSlim _connectGate = new(1, 1);
+    private SdkMcpClient? _client;
     private bool _disposed;
+
+    /// <summary>
+    /// 使用给定的服务器配置初始化客户端。
+    /// </summary>
+    /// <param name="options">服务器配置，包含传输方式与连接参数。</param>
+    /// <param name="logger">可选的日志记录器。</param>
+    /// <param name="loggerFactory">可选的日志工厂；提供后 SDK 内部的日志也会被记录。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="McpException">配置缺失或传输方式不受支持时抛出。</exception>
+    public McpClient(McpServerOptions options, ILogger? logger = null, ILoggerFactory? loggerFactory = null)
+        : this(CreateTransport(options), options.Name, logger, loggerFactory)
+    {
+    }
 
     /// <summary>
     /// 使用给定的传输通道与服务器名称初始化客户端。
     /// </summary>
-    /// <param name="transport">消息传输通道。</param>
+    /// <param name="transport">SDK 传输通道。</param>
     /// <param name="serverName">服务器名称，用于日志与错误信息。</param>
     /// <param name="logger">可选的日志记录器。</param>
+    /// <param name="loggerFactory">可选的日志工厂。</param>
     /// <exception cref="ArgumentNullException"><paramref name="transport"/> 为 <see langword="null"/> 时抛出。</exception>
-    public McpClient(IMcpTransport transport, string serverName, ILogger? logger = null)
+    internal McpClient(IClientTransport transport, string serverName, ILogger? logger = null, ILoggerFactory? loggerFactory = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serverName);
 
         _transport = transport;
         _serverName = serverName;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        _loggerFactory = loggerFactory;
     }
 
     /// <summary>
@@ -53,36 +66,61 @@ public sealed class McpClient : IAsyncDisposable
     public string ServerName => _serverName;
 
     /// <summary>
-    /// 执行 MCP 初始化握手。
+    /// 建立连接并完成 MCP 初始化握手。
     /// </summary>
-    /// <param name="ct">取消令牌，用于中止正在进行的初始化。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的连接建立。</param>
     /// <returns>表示异步初始化操作的任务。</returns>
+    /// <remarks>
+    /// 本方法可重复调用：只有第一次会真正建立连接。
+    /// </remarks>
     /// <exception cref="McpException">初始化被服务端拒绝时抛出。</exception>
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        await _transport.ConnectAsync(ct).ConfigureAwait(false);
+        if (_client is not null)
+        {
+            return;
+        }
 
-        // 读取循环必须先于请求启动：响应只由读取循环派发，
-        // 若先等待响应再启动循环，初始化请求将永远等不到应答而挂起。
-        _readerTask = Task.Run(() => ReadLoopAsync(_readerCts.Token), CancellationToken.None);
+        await _connectGate.WaitAsync(ct).ConfigureAwait(false);
 
-        var result = await SendAsync(
-            "initialize",
-            new
+        try
+        {
+            if (_client is not null)
             {
-                protocolVersion = McpProtocol.DefaultProtocolVersion,
-                capabilities = new { tools = new { } },
-                clientInfo = new { name = "ReActAgent-Demo", version = "0.1.0" },
-            },
-            ct).ConfigureAwait(false);
+                return;
+            }
 
-        // 握手完成后必须发送 initialized 通知，否则服务端不会开放工具列表。
-        await NotifyAsync("notifications/initialized", null, ct).ConfigureAwait(false);
+            // 握手由 SDK 完成：包含 initialize 请求与 initialized 通知。
+            _client = await SdkMcpClient
+                .CreateAsync(_transport, clientOptions: null, loggerFactory: _loggerFactory, ct)
+                .ConfigureAwait(false);
 
-        _initialized = true;
-        _logger.LogDebug("MCP 服务器 {Server} 初始化完成，协议版本 {Version}。", _serverName, result.ValueKind);
+            _logger.LogDebug("MCP 服务器 {Server} 初始化完成。", _serverName);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SdkMcpException ex)
+        {
+            throw new McpException(
+                $"MCP 服务器 {_serverName} 初始化失败：{ex.Message}",
+                ex,
+                _serverName);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or ClientTransportClosedException or IOException)
+        {
+            throw new McpException(
+                $"MCP 服务器 {_serverName} 连接失败：{ex.Message}",
+                ex,
+                _serverName);
+        }
+        finally
+        {
+            _connectGate.Release();
+        }
     }
 
     /// <summary>
@@ -93,38 +131,29 @@ public sealed class McpClient : IAsyncDisposable
     /// <exception cref="McpException">服务端返回错误时抛出。</exception>
     public async Task<IReadOnlyList<McpToolDescriptor>> ListToolsAsync(CancellationToken ct = default)
     {
-        EnsureInitialized();
+        var client = await EnsureConnectedAsync(ct).ConfigureAwait(false);
 
-        var result = await SendAsync("tools/list", null, ct).ConfigureAwait(false);
-
-        if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("tools", out var toolsElement)
-            || toolsElement.ValueKind != JsonValueKind.Array)
+        try
         {
-            return [];
-        }
+            // SDK 内部自动翻页，这里拿到的是全部工具。
+            var tools = await client.ListToolsAsync(cancellationToken: ct).ConfigureAwait(false);
+            var descriptors = new List<McpToolDescriptor>(tools.Count);
 
-        var descriptors = new List<McpToolDescriptor>();
-
-        foreach (var tool in toolsElement.EnumerateArray())
-        {
-            var name = tool.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
-            if (string.IsNullOrWhiteSpace(name))
+            foreach (var tool in tools)
             {
-                continue;
+                descriptors.Add(new McpToolDescriptor(tool.Name, tool.Description, tool.JsonSchema.Clone()));
             }
 
-            var description = tool.TryGetProperty("description", out var descriptionElement)
-                ? descriptionElement.GetString() ?? string.Empty
-                : string.Empty;
-
-            var schema = tool.TryGetProperty("inputSchema", out var schemaElement)
-                ? schemaElement.Clone()
-                : CreateEmptySchema();
-
-            descriptors.Add(new McpToolDescriptor(name, description, schema));
+            return descriptors;
         }
-
-        return descriptors;
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SdkMcpException ex)
+        {
+            throw new McpException($"MCP 服务器 {_serverName} 列举工具失败：{ex.Message}", ex, _serverName);
+        }
     }
 
     /// <summary>
@@ -134,45 +163,44 @@ public sealed class McpClient : IAsyncDisposable
     /// <param name="argumentsJson">参数 JSON 文本。</param>
     /// <param name="ct">取消令牌，用于中止正在进行的调用。</param>
     /// <returns>工具返回的内容文本。</returns>
-    /// <exception cref="McpException">服务端返回错误或结果为空时抛出。</exception>
+    /// <exception cref="McpException">服务端返回错误或结果被标记为失败时抛出。</exception>
     public async Task<string> CallToolAsync(string toolName, string argumentsJson, CancellationToken ct = default)
     {
-        EnsureInitialized();
+        ArgumentException.ThrowIfNullOrWhiteSpace(toolName);
 
-        var result = await SendAsync(
-            "tools/call",
-            new
-            {
-                name = toolName,
-                arguments = ParseArguments(argumentsJson),
-            },
-            ct).ConfigureAwait(false);
+        var client = await EnsureConnectedAsync(ct).ConfigureAwait(false);
 
-        if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("content", out var content)
-            && content.ValueKind == JsonValueKind.Array)
+        try
         {
-            var parts = new List<string>();
+            var result = await client
+                .CallToolAsync(toolName, ParseArguments(argumentsJson), cancellationToken: ct)
+                .ConfigureAwait(false);
 
-            foreach (var item in content.EnumerateArray())
+            var content = McpContentExtractor.Extract(result);
+
+            if (result.IsError is true)
             {
-                if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("text", out var text)
-                    && text.ValueKind == JsonValueKind.String)
-                {
-                    parts.Add(text.GetString() ?? string.Empty);
-                }
+                // 服务端把失败表达在结果里而不是异常里：转成异常，
+                // 让执行器按"错误观测"回喂模型，而不是把失败当成正常输出。
+                throw new McpException(
+                    $"MCP 服务器 {_serverName} 的工具 {toolName} 返回失败：{content}",
+                    _serverName);
             }
 
-            if (parts.Count > 0)
-            {
-                return string.Join(Environment.NewLine, parts);
-            }
+            return content;
         }
-
-        return result.GetRawText();
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SdkMcpException ex)
+        {
+            throw new McpException($"MCP 服务器 {_serverName} 调用工具 {toolName} 失败：{ex.Message}", ex, _serverName);
+        }
     }
 
     /// <summary>
-    /// 释放传输通道与内部资源。
+    /// 释放连接与底层资源。
     /// </summary>
     public async ValueTask DisposeAsync()
     {
@@ -183,221 +211,88 @@ public sealed class McpClient : IAsyncDisposable
 
         _disposed = true;
 
-        await _readerCts.CancelAsync().ConfigureAwait(false);
+        var client = _client;
+        _client = null;
 
-        foreach (var pending in _pending.Values)
-        {
-            pending.TrySetCanceled();
-        }
-
-        _pending.Clear();
-        _sendGate.Dispose();
-
-        if (_readerTask is not null)
+        if (client is not null)
         {
             try
             {
-                await _readerTask.ConfigureAwait(false);
+                await client.DisposeAsync().ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (Exception ex)
             {
-                // 读取循环因释放而取消属于预期行为。
+                // 释放失败不应影响进程退出：子进程与 HTTP 连接可能已被对方关闭。
+                _logger.LogWarning(ex, "释放 MCP 服务器 {Server} 的客户端时失败。", _serverName);
             }
-
-            _readerTask = null;
         }
 
-        await _transport.DisposeAsync().ConfigureAwait(false);
+        _connectGate.Dispose();
     }
 
-    private static JsonElement ParseArguments(string argumentsJson)
+    /// <summary>
+    /// 按服务器配置创建传输通道。
+    /// </summary>
+    private static IClientTransport CreateTransport(McpServerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return new SdkMcpTransportFactory().Create(options);
+    }
+
+    /// <summary>
+    /// 确保连接已建立，返回可用的 SDK 客户端。
+    /// </summary>
+    private async Task<SdkMcpClient> EnsureConnectedAsync(CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_client is not null)
+        {
+            return _client;
+        }
+
+        await InitializeAsync(ct).ConfigureAwait(false);
+        return _client ?? throw new McpException($"MCP 服务器 {_serverName} 未能建立连接。", _serverName);
+    }
+
+    /// <summary>
+    /// 把参数 JSON 文本转换为 SDK 需要的字典。
+    /// </summary>
+    /// <remarks>
+    /// <para>参数值一律以 <see cref="JsonElement"/> 承载：这样 SDK 序列化回服务端时
+    /// 保留原始数值精度与转义形式，避免 JSON→CLR 对象→JSON 的往返失真。</para>
+    /// <para>参数不是合法 JSON 对象时传空字典，让服务端自己报参数错误——
+    /// 服务端的错误信息比本地猜测更准确。</para>
+    /// </remarks>
+    internal static IReadOnlyDictionary<string, object?> ParseArguments(string argumentsJson)
     {
         if (string.IsNullOrWhiteSpace(argumentsJson))
         {
-            return CreateEmptySchema();
+            return new Dictionary<string, object?>(StringComparer.Ordinal);
         }
 
         try
         {
             using var document = JsonDocument.Parse(argumentsJson);
-            return document.RootElement.Clone();
+
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return new Dictionary<string, object?>(StringComparer.Ordinal);
+            }
+
+            var arguments = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                arguments[property.Name] = property.Value.Clone();
+            }
+
+            return arguments;
         }
         catch (JsonException)
         {
-            // 参数不是合法 JSON 时传空对象，让服务端自己报参数错误——错误信息更准确。
-            return CreateEmptySchema();
+            return new Dictionary<string, object?>(StringComparer.Ordinal);
         }
-    }
-
-    private static JsonElement CreateEmptySchema()
-    {
-        using var document = JsonDocument.Parse("{}");
-        return document.RootElement.Clone();
-    }
-
-    private void EnsureInitialized()
-    {
-        if (!_initialized)
-        {
-            throw new McpException($"MCP 服务器 {_serverName} 尚未初始化，请先调用 InitializeAsync。");
-        }
-    }
-
-    private async Task<JsonElement> SendAsync(string method, object? parameters, CancellationToken ct)
-    {
-        int id;
-        TaskCompletionSource<JsonRpcResponse> completion;
-
-        lock (_pendingGate)
-        {
-            id = ++_nextId;
-            completion = new TaskCompletionSource<JsonRpcResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _pending[id] = completion;
-        }
-
-        try
-        {
-            var request = new JsonRpcRequest
-            {
-                Id = id,
-                Method = method,
-                Params = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, SerializerOptions),
-            };
-
-            await _sendGate.WaitAsync(ct).ConfigureAwait(false);
-            try
-            {
-                await _transport
-                    .SendAsync(JsonSerializer.Serialize(request, SerializerOptions), ct)
-                    .ConfigureAwait(false);
-            }
-            finally
-            {
-                _sendGate.Release();
-            }
-
-            var response = await completion.Task.WaitAsync(ct).ConfigureAwait(false);
-
-            if (response.Error is not null)
-            {
-                throw new McpException(
-                    $"MCP 服务器 {_serverName} 调用 {method} 失败（{response.Error.Code}）：{response.Error.Message}",
-                    _serverName);
-            }
-
-            return response.Result ?? default;
-        }
-        finally
-        {
-            lock (_pendingGate)
-            {
-                _pending.Remove(id);
-            }
-        }
-    }
-
-    private async Task NotifyAsync(string method, object? parameters, CancellationToken ct)
-    {
-        var notification = new JsonRpcNotification
-        {
-            Method = method,
-            Params = parameters is null ? null : JsonSerializer.SerializeToElement(parameters, SerializerOptions),
-        };
-
-        await _sendGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            await _transport
-                .SendAsync(JsonSerializer.Serialize(notification, SerializerOptions), ct)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            _sendGate.Release();
-        }
-    }
-
-    /// <summary>
-    /// 持续读取服务端消息并派发给等待中的请求。
-    /// </summary>
-    /// <param name="ct">取消令牌，用于中止读取循环。</param>
-    private async Task ReadLoopAsync(CancellationToken ct)
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            string? message;
-
-            try
-            {
-                message = await _transport.ReceiveAsync(ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "读取 MCP 服务器 {Server} 的消息失败。", _serverName);
-                return;
-            }
-
-            if (message is null)
-            {
-                // 连接已关闭：唤醒所有等待中的请求，让它们以失败结束而不是永久挂起。
-                FailPending(new McpException($"MCP 服务器 {_serverName} 的连接已关闭。", _serverName));
-                return;
-            }
-
-            HandleMessage(message);
-        }
-    }
-
-    private void FailPending(Exception exception)
-    {
-        TaskCompletionSource<JsonRpcResponse>[] pending;
-
-        lock (_pendingGate)
-        {
-            pending = _pending.Values.ToArray();
-            _pending.Clear();
-        }
-
-        foreach (var completion in pending)
-        {
-            completion.TrySetException(exception);
-        }
-    }
-
-    /// <summary>
-    /// 处理一条收到的 JSON-RPC 消息，把它派发给等待中的请求。
-    /// </summary>
-    /// <param name="message">收到的 JSON 文本。</param>
-    internal void HandleMessage(string message)
-    {
-        JsonRpcResponse? response;
-
-        try
-        {
-            response = JsonSerializer.Deserialize<JsonRpcResponse>(message, SerializerOptions);
-        }
-        catch (JsonException ex)
-        {
-            _logger.LogWarning(ex, "MCP 服务器 {Server} 返回了无法解析的消息。", _serverName);
-            return;
-        }
-
-        if (response?.Id is not int id)
-        {
-            // 没有 id 的消息是服务端主动推送的通知，当前无需处理。
-            return;
-        }
-
-        TaskCompletionSource<JsonRpcResponse>? completion;
-        lock (_pendingGate)
-        {
-            _pending.TryGetValue(id, out completion);
-        }
-
-        completion?.TrySetResult(response);
     }
 }

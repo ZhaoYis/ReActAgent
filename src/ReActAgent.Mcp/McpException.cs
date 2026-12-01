@@ -38,6 +38,18 @@ public sealed class McpException : ReActException
     }
 
     /// <summary>
+    /// 使用给定的错误说明、内部异常与服务器名称初始化异常。
+    /// </summary>
+    /// <param name="message">说明失败原因的错误说明。</param>
+    /// <param name="innerException">导致本次失败的内部异常。</param>
+    /// <param name="serverName">发生错误的 MCP 服务器名称。</param>
+    public McpException(string message, Exception? innerException, string? serverName)
+        : base(message, innerException)
+    {
+        ServerName = serverName;
+    }
+
+    /// <summary>
     /// 获取发生错误的服务器名称。
     /// </summary>
     public string? ServerName { get; }

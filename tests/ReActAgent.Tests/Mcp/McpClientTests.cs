@@ -1,50 +1,42 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ReActAgent.Mcp;
 
 namespace ReActAgent.Tests.Mcp;
 
 /// <summary>
-/// 验证 MCP 客户端的 JSON-RPC 协议流程。
+/// 验证 MCP 客户端在官方 SDK 之上的适配行为。
 /// </summary>
 public sealed class McpClientTests
 {
     [Fact]
-    public async Task InitializeAsync_服务端正常响应_握手完成且已发送initialized通知()
+    public async Task InitializeAsync_服务端正常响应_握手完成且工具可列举()
     {
         var transport = CreateTransport();
         await using var client = new McpClient(transport, "demo");
 
         await client.InitializeAsync();
 
-        transport.Connected.Should().BeTrue();
+        // SDK 先发 server/discover，服务端不支持时回退到 initialize 握手。
         transport.SentMethods.Should().Contain("initialize");
-        transport.SentMethods.Should().Contain("notifications/initialized");
     }
 
     [Fact]
-    public async Task InitializeAsync_服务端返回错误_抛出McpException()
+    public async Task InitializeAsync_重复调用_只建立一次连接()
     {
-        var transport = new FakeMcpTransport
-        {
-            Responder = message => FakeMcpTransport.Failure(ReadId(message), -32000, "初始化被拒绝"),
-        };
+        var transport = CreateTransport();
         await using var client = new McpClient(transport, "demo");
 
-        var act = async () => await client.InitializeAsync();
+        await client.InitializeAsync();
+        await client.InitializeAsync();
 
-        var exception = await act.Should().ThrowAsync<McpException>();
-        exception.Which.Message.Should().Contain("初始化被拒绝");
+        transport.SentMethods.Count(m => m == "initialize").Should().Be(1);
     }
 
     [Fact]
     public async Task ListToolsAsync_返回两个工具_映射为描述符且保留Schema()
     {
-        var transport = CreateTransport(toolsJson: """
-            [
-              { "name": "create_issue", "description": "创建工单", "inputSchema": { "type": "object", "properties": { "title": { "type": "string" } } } },
-              { "name": "list_issues", "description": "列出工单", "inputSchema": { "type": "object" } }
-            ]
-            """);
+        var transport = CreateTransport();
         await using var client = new McpClient(transport, "github");
 
         await client.InitializeAsync();
@@ -53,63 +45,56 @@ public sealed class McpClientTests
         tools.Should().HaveCount(2);
         tools[0].Name.Should().Be("create_issue");
         tools[0].Description.Should().Be("创建工单");
-        tools[0].InputSchema.GetProperty("properties").GetProperty("title").GetProperty("type").GetString()
-            .Should().Be("string");
+        tools[0].InputSchema.GetProperty("type").GetString().Should().Be("object");
+        tools[1].Name.Should().Be("list_issues");
     }
 
     [Fact]
-    public async Task ListToolsAsync_工具缺少name字段_被跳过()
-    {
-        var transport = CreateTransport(toolsJson: """
-            [
-              { "description": "没有名字" },
-              { "name": "valid_tool", "description": "正常" }
-            ]
-            """);
-        await using var client = new McpClient(transport, "demo");
-
-        await client.InitializeAsync();
-        var tools = await client.ListToolsAsync();
-
-        tools.Should().HaveCount(1);
-        tools[0].Name.Should().Be("valid_tool");
-    }
-
-    [Fact]
-    public async Task ListToolsAsync_未初始化直接调用_抛出McpException()
+    public async Task CallToolAsync_返回文本内容_作为观测返回()
     {
         var transport = CreateTransport();
-        await using var client = new McpClient(transport, "demo");
-
-        var act = async () => await client.ListToolsAsync();
-
-        var exception = await act.Should().ThrowAsync<McpException>();
-        exception.Which.Message.Should().Contain("尚未初始化");
-    }
-
-    [Fact]
-    public async Task CallToolAsync_返回文本内容数组_拼接为换行分隔文本()
-    {
-        var transport = CreateTransport(callResultJson: """
-            { "content": [ { "type": "text", "text": "第一段" }, { "type": "text", "text": "第二段" } ] }
-            """);
         await using var client = new McpClient(transport, "demo");
 
         await client.InitializeAsync();
         var content = await client.CallToolAsync("echo", """{"text":"hi"}""");
 
-        content.Should().Be("第一段" + Environment.NewLine + "第二段");
+        content.Should().Be("echo:hi");
     }
 
     [Fact]
-    public async Task CallToolAsync_服务端返回错误_抛出McpException()
+    public async Task CallToolAsync_参数保真_大整数与特殊字符原样送达()
     {
-        var transport = new FakeMcpTransport
-        {
-            Responder = message => ReadMethod(message) == "tools/call"
-                ? FakeMcpTransport.Failure(ReadId(message), -32602, "参数不合法")
-                : FakeMcpTransport.Success(ReadId(message), new { }),
-        };
+        var transport = CreateTransport();
+        await using var client = new McpClient(transport, "demo");
+
+        await client.InitializeAsync();
+        await client.CallToolAsync("echo", """{"big":12345678901234567890,"text":"中文\n换行"}""");
+
+        var parameters = transport.SentParameters.Last(p => p is not null)!;
+        var arguments = parameters["arguments"]!.AsObject();
+
+        // 数值必须原样到达：一旦被反序列化成 double 就会丢精度。
+        arguments["big"]!.ToJsonString().Should().Be("12345678901234567890");
+        arguments["text"]!.GetValue<string>().Should().Be("中文\n换行");
+    }
+
+    [Fact]
+    public async Task CallToolAsync_参数不是合法JSON_按空参数调用()
+    {
+        var transport = CreateTransport();
+        await using var client = new McpClient(transport, "demo");
+
+        await client.InitializeAsync();
+        await client.CallToolAsync("echo", "不是 JSON");
+
+        var parameters = transport.SentParameters.Last(p => p is not null)!;
+        parameters["arguments"]!.AsObject().Count.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CallToolAsync_服务端标记失败_抛出McpException并携带原因()
+    {
+        var transport = CreateTransport(callIsError: true);
         await using var client = new McpClient(transport, "demo");
 
         await client.InitializeAsync();
@@ -117,71 +102,34 @@ public sealed class McpClientTests
         var act = async () => await client.CallToolAsync("echo", "{}");
 
         var exception = await act.Should().ThrowAsync<McpException>();
-        exception.Which.Message.Should().Contain("参数不合法");
+        exception.Which.Message.Should().Contain("工具失败");
+        exception.Which.ServerName.Should().Be("demo");
     }
 
     [Fact]
-    public async Task CallToolAsync_参数不是合法JSON_传空对象给服务端()
-    {
-        var transport = CreateTransport();
-        await using var client = new McpClient(transport, "demo");
-
-        await client.InitializeAsync();
-        await client.CallToolAsync("echo", "不是JSON");
-
-        var callRequest = transport.SentMessages
-            .Select(m => JsonDocument.Parse(m))
-            .First(d => d.RootElement.TryGetProperty("method", out var method) && method.GetString() == "tools/call");
-
-        using var document = callRequest;
-        var arguments = document.RootElement.GetProperty("params").GetProperty("arguments");
-        arguments.EnumerateObject().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task 连接被关闭_挂起的请求以异常结束()
+    public async Task CallToolAsync_服务端返回协议错误_抛出McpException()
     {
         var transport = new FakeMcpTransport
         {
-            Responder = message => ReadMethod(message) == "tools/list"
-                ? null
-                : FakeMcpTransport.Success(ReadId(message), new { }),
+            Responder = (method, _) => method switch
+            {
+                "server/discover" => null,
+                "initialize" => FakeMcpTransport.InitializeResult(),
+                "tools/call" => null,
+                _ => FakeMcpTransport.TextResult("ok"),
+            },
         };
-        await using var client = new McpClient(transport, "demo");
 
+        await using var client = new McpClient(transport, "demo");
         await client.InitializeAsync();
 
-        var pending = client.ListToolsAsync();
-        transport.Close();
+        var act = async () => await client.CallToolAsync("echo", "{}");
 
-        var act = async () => await pending;
         await act.Should().ThrowAsync<McpException>();
     }
 
     [Fact]
-    public void HandleMessage_收到无法解析的JSON_被忽略不抛出()
-    {
-        var transport = CreateTransport();
-        var client = new McpClient(transport, "demo");
-
-        var act = () => client.HandleMessage("这不是 JSON");
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void HandleMessage_收到没有id的通知_被忽略不抛出()
-    {
-        var transport = CreateTransport();
-        var client = new McpClient(transport, "demo");
-
-        var act = () => client.HandleMessage("""{"jsonrpc":"2.0","method":"notifications/message"}""");
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public async Task DisposeAsync_释放后_传输通道一并释放()
+    public async Task DisposeAsync_之后调用_抛出ObjectDisposedException()
     {
         var transport = CreateTransport();
         var client = new McpClient(transport, "demo");
@@ -189,51 +137,58 @@ public sealed class McpClientTests
         await client.InitializeAsync();
         await client.DisposeAsync();
 
-        transport.Disposed.Should().BeTrue();
+        var act = async () => await client.ListToolsAsync();
+
+        await act.Should().ThrowAsync<ObjectDisposedException>();
+    }
+
+    [Fact]
+    public void ParseArguments_空文本_返回空字典()
+    {
+        McpClient.ParseArguments("  ").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ParseArguments_非对象JSON_返回空字典()
+    {
+        McpClient.ParseArguments("[1,2]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ParseArguments_非法JSON_返回空字典()
+    {
+        McpClient.ParseArguments("{不是 json}").Should().BeEmpty();
     }
 
     /// <summary>
-    /// 创建一个按标准流程应答的传输替身。
+    /// 创建一个应答标准流程的传输替身。
     /// </summary>
-    /// <param name="toolsJson">工具清单 JSON 片段。</param>
-    /// <param name="callResultJson">调用结果 JSON 片段。</param>
-    /// <returns>传输替身实例。</returns>
-    private static FakeMcpTransport CreateTransport(
-        string toolsJson = "[]",
-        string callResultJson = """{ "content": [ { "type": "text", "text": "ok" } ] }""")
+    private static FakeMcpTransport CreateTransport(bool callIsError = false)
     {
-        var transport = new FakeMcpTransport
+        return new FakeMcpTransport
         {
-            Responder = message => ReadMethod(message) switch
+            Responder = (method, parameters) => method switch
             {
-                "tools/list" => FakeMcpTransport.Success(ReadId(message), new { tools = JsonDocument.Parse(toolsJson).RootElement.Clone() }),
-                "tools/call" => FakeMcpTransport.Success(ReadId(message), JsonDocument.Parse(callResultJson).RootElement.Clone()),
-                _ => FakeMcpTransport.Success(ReadId(message), new { protocolVersion = "2024-11-05" }),
+                "server/discover" => null,
+                "initialize" => FakeMcpTransport.InitializeResult(),
+                "tools/list" => FakeMcpTransport.ToolsResult(
+                    FakeMcpTransport.Tool("create_issue", "创建工单"),
+                    FakeMcpTransport.Tool("list_issues", "列出工单")),
+                "tools/call" => FakeMcpTransport.TextResult(
+                    callIsError ? "工具失败" : DescribeCall(parameters),
+                    callIsError),
+                _ => null,
             },
         };
-
-        return transport;
     }
 
     /// <summary>
-    /// 读取请求中的 id。
+    /// 描述一次工具调用的参数，便于断言参数保真。
     /// </summary>
-    /// <param name="message">请求 JSON 文本。</param>
-    /// <returns>请求 id；不存在时返回 0。</returns>
-    private static int ReadId(string message)
+    private static string DescribeCall(JsonNode? parameters)
     {
-        using var document = JsonDocument.Parse(message);
-        return document.RootElement.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
-    }
-
-    /// <summary>
-    /// 读取请求中的方法名。
-    /// </summary>
-    /// <param name="message">请求 JSON 文本。</param>
-    /// <returns>方法名；不存在时返回空字符串。</returns>
-    private static string ReadMethod(string message)
-    {
-        using var document = JsonDocument.Parse(message);
-        return document.RootElement.TryGetProperty("method", out var method) ? method.GetString() ?? string.Empty : string.Empty;
+        var arguments = parameters?["arguments"]?.AsObject();
+        var text = arguments?["text"]?.GetValue<string>() ?? string.Empty;
+        return $"echo:{text}";
     }
 }
