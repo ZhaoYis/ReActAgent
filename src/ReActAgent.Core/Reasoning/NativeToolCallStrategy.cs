@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
@@ -58,6 +59,7 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
             Temperature = _options.Temperature,
             MaxTokens = _options.MaxTokens,
             Stream = _options.Stream,
+            ResponseFormat = BuildResponseFormat(),
         };
 
         // 计时使用单调时钟：系统时间调整不会让耗时出现负值或跳变。
@@ -118,6 +120,52 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
             Elapsed = stopwatch.Elapsed,
             TimeToFirstToken = timeToFirstToken,
         };
+    }
+
+    /// <summary>
+    /// 按配置构造结构化输出约束。
+    /// </summary>
+    /// <returns>格式约束；未配置或配置无效时返回 <see langword="null"/>。</returns>
+    /// <remarks>
+    /// schema 文本解析失败时只放弃该约束、不让整轮请求失败：
+    /// 结构化输出是增强项，不值得因此中断一次正常推理。
+    /// </remarks>
+    private ResponseFormat? BuildResponseFormat()
+    {
+        if (string.IsNullOrWhiteSpace(_options.ResponseFormatType))
+        {
+            return null;
+        }
+
+        var type = _options.ResponseFormatType.Trim();
+
+        if (type == ResponseFormat.JsonObjectType)
+        {
+            return ResponseFormat.JsonObject();
+        }
+
+        if (type != ResponseFormat.JsonSchemaType)
+        {
+            _logger.LogWarning("未知的结构化输出格式类型 {Type}，本次请求不施加格式约束。", type);
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(_options.ResponseFormatSchema))
+        {
+            _logger.LogWarning("结构化输出类型为 {Type} 但未提供 JSON Schema，本次请求不施加格式约束。", type);
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(_options.ResponseFormatSchema);
+            return ResponseFormat.WithJsonSchema(document.RootElement.Clone());
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "结构化输出的 JSON Schema 无法解析，本次请求不施加格式约束。");
+            return null;
+        }
     }
 
     private static ReasoningStep Build(string content, IReadOnlyList<ToolCall> toolCalls, TokenUsage? usage) =>

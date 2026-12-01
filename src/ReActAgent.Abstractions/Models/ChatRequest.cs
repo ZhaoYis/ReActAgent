@@ -50,6 +50,15 @@ public sealed record ChatRequest
     public IReadOnlyList<string> StopSequences { get; init; } = [];
 
     /// <summary>
+    /// 获取对模型回复格式的结构化约束；为 <see langword="null"/> 时不施加约束。
+    /// </summary>
+    /// <remarks>
+    /// 只在原生 function calling 模式下有意义：
+    /// 文本模式由本地解析器从自然语言里提取行动与答案，不消费该约束。
+    /// </remarks>
+    public ResponseFormat? ResponseFormat { get; init; }
+
+    /// <summary>
     /// 获取是否要求服务端以 SSE 方式流式返回。
     /// </summary>
     /// <remarks>

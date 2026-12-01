@@ -54,6 +54,11 @@ internal static class OpenAiProtocolMapper
             dto.StreamOptions = new StreamOptionsDto { IncludeUsage = true };
         }
 
+        if (request.ResponseFormat is { } responseFormat)
+        {
+            dto.ResponseFormat = ToResponseFormatDto(responseFormat);
+        }
+
         return dto;
     }
 
@@ -165,6 +170,24 @@ internal static class OpenAiProtocolMapper
         ChatRole.Tool => "tool",
         _ => throw new ProtocolException($"未知的消息角色：{role}。"),
     };
+
+    private static ResponseFormatDto ToResponseFormatDto(ResponseFormat format)
+    {
+        var dto = new ResponseFormatDto { Type = format.Type };
+
+        // json_schema 形态由服务端约定为对象：
+        // 直接透传调用方给出的 schema 内容，不做结构改写。
+        if (format.Type == ResponseFormat.JsonSchemaType && format.JsonSchema is { } schema)
+        {
+            dto.JsonSchema = new JsonSchemaDto
+            {
+                Name = "response",
+                Schema = schema,
+            };
+        }
+
+        return dto;
+    }
 
     private static ToolDto ToToolDto(ToolDefinition definition) => new()
     {

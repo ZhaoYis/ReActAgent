@@ -119,6 +119,26 @@ public sealed class AgentOptions
     public int MaxContextChars { get; set; }
 
     /// <summary>
+    /// 获取或设置要求模型按结构化格式回复的格式类型。
+    /// </summary>
+    /// <remarks>
+    /// <para>取值 <c>json_object</c> 或 <c>json_schema</c>；
+    /// 留空表示不施加格式约束，行为与未开启该能力时一致。</para>
+    /// <para>各厂商对该参数的实现并不一致：仅支持 <c>json_object</c> 的服务商
+    /// 收到 <c>json_schema</c> 会直接报错，因此该开关应按服务商逐个开启。</para>
+    /// </remarks>
+    public string? ResponseFormatType { get; set; }
+
+    /// <summary>
+    /// 获取或设置结构化输出所用的 JSON Schema 文本。
+    /// </summary>
+    /// <remarks>
+    /// 仅在 <see cref="ResponseFormatType"/> 为 <c>json_schema</c> 时生效；
+    /// 文本不是合法 JSON 时该格式约束会被忽略（并在日志中告警）。
+    /// </remarks>
+    public string? ResponseFormatSchema { get; set; }
+
+    /// <summary>
     /// 获取或设置单次任务允许的最长执行时间。
     /// </summary>
     /// <remarks>

@@ -54,6 +54,11 @@ internal sealed class ChatCompletionRequestDto
     [JsonPropertyName("stream_options")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StreamOptionsDto? StreamOptions { get; set; }
+
+    /// <summary>对应 <c>response_format</c>；未指定结构化输出时整个字段被省略。</summary>
+    [JsonPropertyName("response_format")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResponseFormatDto? ResponseFormat { get; set; }
 }
 
 /// <summary>
