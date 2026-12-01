@@ -28,6 +28,27 @@ public sealed record ToolResult
     public bool IsError { get; init; }
 
     /// <summary>
+    /// 获取本次执行消耗的时长；未记录时为 <see langword="null"/>。
+    /// </summary>
+    public TimeSpan? Duration { get; init; }
+
+    /// <summary>
+    /// 获取本次执行的失败身份（如 <c>tool_timeout</c>、<c>tool_not_found</c>）；
+    /// 成功时为 <see langword="null"/>。
+    /// </summary>
+    public string? ErrorName { get; init; }
+
+    /// <summary>
+    /// 获取本次输出是否被截断。
+    /// </summary>
+    public bool IsTruncated { get; init; }
+
+    /// <summary>
+    /// 获取输出截断前的原始字符数；未发生截断时为 <see langword="null"/>。
+    /// </summary>
+    public int? OutputLength { get; init; }
+
+    /// <summary>
     /// 创建一条表示成功的工具结果。
     /// </summary>
     /// <param name="toolCallId">被回应的工具调用标识。</param>

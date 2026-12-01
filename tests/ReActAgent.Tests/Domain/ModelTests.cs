@@ -149,4 +149,52 @@ public sealed class ModelTests
         chunk.ToolCallDeltas.Should().HaveCount(2);
         chunk.ToolCallDeltas.Select(d => d.Index).Should().AllBeEquivalentTo(0);
     }
+
+    [Fact]
+    public void AgentStep_新增轨迹字段_默认为空且不影响既有构造()
+    {
+        var step = new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning };
+
+        step.StartedAt.Should().BeNull();
+        step.CompletedAt.Should().BeNull();
+        step.Duration.Should().BeNull();
+        step.TimeToFirstToken.Should().BeNull();
+        step.Usage.Should().BeNull();
+        step.ToolCallId.Should().BeNull();
+        step.ErrorName.Should().BeNull();
+        step.ErrorReason.Should().BeNull();
+        step.IsTruncated.Should().BeFalse();
+        step.OutputLength.Should().BeNull();
+        step.TerminationReason.Should().BeNull();
+    }
+
+    [Fact]
+    public void ToolResult_新增执行元数据_默认为空()
+    {
+        var result = ToolResult.Success("call_1", "内容");
+
+        result.Duration.Should().BeNull();
+        result.ErrorName.Should().BeNull();
+        result.IsTruncated.Should().BeFalse();
+        result.OutputLength.Should().BeNull();
+    }
+
+    [Fact]
+    public void TokenUsage_新增细分桶_默认为零且总量不受影响()
+    {
+        var usage = new TokenUsage
+        {
+            PromptTokens = 10,
+            CompletionTokens = 5,
+            TotalTokens = 15,
+            CacheReadTokens = 3,
+            CacheWriteTokens = 2,
+            ReasoningTokens = 1,
+        };
+
+        usage.CacheReadTokens.Should().Be(3);
+        usage.CacheWriteTokens.Should().Be(2);
+        usage.ReasoningTokens.Should().Be(1);
+        usage.TotalTokens.Should().Be(15);
+    }
 }

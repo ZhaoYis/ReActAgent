@@ -54,4 +54,81 @@ public sealed record AgentStep
     /// 获取该步骤的耗时。
     /// </summary>
     public TimeSpan Elapsed { get; init; }
+
+    /// <summary>
+    /// 获取该步骤的开始时刻（UTC）。
+    /// </summary>
+    /// <remarks>
+    /// 墙钟时间仅用于人读与跨进程关联；耗时计算一律使用单调时钟，
+    /// 避免系统时间调整导致负值或跳变。
+    /// </remarks>
+    public DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>
+    /// 获取该步骤的结束时刻（UTC）；步骤尚未结束时为 <see langword="null"/>。
+    /// </summary>
+    public DateTimeOffset? CompletedAt { get; init; }
+
+    /// <summary>
+    /// 获取该步骤自身消耗的时长；未知时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 该值只统计本步骤自身的时间，不含等待模型或等待工具的部分。
+    /// </remarks>
+    public TimeSpan? Duration { get; init; }
+
+    /// <summary>
+    /// 获取模型产出的首字延迟；非流式调用或未记录时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 无法测得时必须留空而不是估算——伪造的耗时比缺失的耗时有害。
+    /// </remarks>
+    public TimeSpan? TimeToFirstToken { get; init; }
+
+    /// <summary>
+    /// 获取该步骤关联的模型调用 token 用量；与模型调用无关时为 <see langword="null"/>。
+    /// </summary>
+    public TokenUsage? Usage { get; init; }
+
+    /// <summary>
+    /// 获取该步骤对应的工具调用标识；非工具阶段为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 行动阶段与观测阶段携带同一个标识，二者据此配对，
+    /// 不依赖并行执行时的回调顺序。
+    /// </remarks>
+    public string? ToolCallId { get; init; }
+
+    /// <summary>
+    /// 获取该步骤的失败身份（如 <c>tool_timeout</c>、<c>model_unauthorized</c>）；
+    /// 未失败时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 失败身份是稳定的机器可读标识，供统计与告警使用；
+    /// 面向用户的说明放在 <see cref="ErrorReason"/>。
+    /// </remarks>
+    public string? ErrorName { get; init; }
+
+    /// <summary>
+    /// 获取该步骤的失败说明；未失败时为 <see langword="null"/>。
+    /// </summary>
+    public string? ErrorReason { get; init; }
+
+    /// <summary>
+    /// 获取该步骤的输出是否被截断。
+    /// </summary>
+    /// <remarks>
+    /// 截断后的内容不足以复现问题，因此必须同时记录 <see cref="OutputLength"/>。
+    /// </remarks>
+    public bool IsTruncated { get; init; }
+
+    /// <summary>
+    /// 获取该步骤输出截断前的原始字符数；未发生截断时为 <see langword="null"/>。
+    /// </summary>
+    public int? OutputLength { get; init; }
+
+    /// <summary>
+    /// 获取使循环终止的原因；该步骤不是终止点时为 <see langword="null"/>。
+    /// </summary>
+    public string? TerminationReason { get; init; }
 }
