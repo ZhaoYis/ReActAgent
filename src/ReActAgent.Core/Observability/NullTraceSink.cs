@@ -32,4 +32,13 @@ public sealed class NullTraceSink : ITraceSink
     {
         // 空实现：有意不输出任何内容。
     }
+
+    /// <summary>
+    /// 记录一条轨迹事件；本实现不产生任何输出。
+    /// </summary>
+    /// <param name="traceEvent">轨迹事件。</param>
+    public void OnEvent(TraceEvent traceEvent)
+    {
+        // 空实现：有意不输出任何内容。
+    }
 }

@@ -48,10 +48,25 @@ public sealed class MemoryTraceSinkTests
         var sink = new MemoryTraceSink();
         sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer });
         sink.OnContentDelta("你好");
+        sink.OnEvent(new TraceEvent { Type = TraceEventType.TurnStart, Timestamp = DateTimeOffset.UtcNow });
 
         sink.Clear();
 
         sink.Steps.Should().BeEmpty();
+        sink.Events.Should().BeEmpty();
         sink.Content.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void OnEvent_记录事件_按产生顺序返回()
+    {
+        var sink = new MemoryTraceSink();
+
+        sink.OnEvent(new TraceEvent { Type = TraceEventType.TurnStart, Timestamp = DateTimeOffset.UtcNow });
+        sink.OnEvent(new TraceEvent { Type = TraceEventType.TurnEnd, Timestamp = DateTimeOffset.UtcNow });
+
+        sink.Events.Should().HaveCount(2);
+        sink.Events[0].Type.Should().Be(TraceEventType.TurnStart);
+        sink.Events[1].Type.Should().Be(TraceEventType.TurnEnd);
     }
 }

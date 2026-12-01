@@ -13,12 +13,18 @@ namespace ReActAgent.Core.Observability;
 public sealed class MemoryTraceSink : ITraceSink
 {
     private readonly ConcurrentQueue<AgentStep> _steps = new();
+    private readonly ConcurrentQueue<TraceEvent> _events = new();
     private readonly StringBuilder _content = new();
 
     /// <summary>
     /// 获取已记录的轨迹步骤，按产生顺序排列。
     /// </summary>
     public IReadOnlyList<AgentStep> Steps => _steps.ToArray();
+
+    /// <summary>
+    /// 获取已记录的轨迹事件，按产生顺序排列。
+    /// </summary>
+    public IReadOnlyList<TraceEvent> Events => _events.ToArray();
 
     /// <summary>
     /// 获取已记录的全部内容增量拼接后的文本。
@@ -48,11 +54,22 @@ public sealed class MemoryTraceSink : ITraceSink
     }
 
     /// <summary>
+    /// 记录一条轨迹事件。
+    /// </summary>
+    /// <param name="traceEvent">轨迹事件。</param>
+    public void OnEvent(TraceEvent traceEvent)
+    {
+        ArgumentNullException.ThrowIfNull(traceEvent);
+        _events.Enqueue(traceEvent);
+    }
+
+    /// <summary>
     /// 清空已记录的全部内容。
     /// </summary>
     public void Clear()
     {
         _steps.Clear();
+        _events.Clear();
         _content.Clear();
     }
 }

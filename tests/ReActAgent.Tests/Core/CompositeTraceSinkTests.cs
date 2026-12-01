@@ -69,6 +69,45 @@ public sealed class CompositeTraceSinkTests
         act.Should().NotThrow();
     }
 
+    [Fact]
+    public void OnEvent_广播给全部目标_每个目标都收到事件()
+    {
+        var first = new MemoryTraceSink();
+        var second = new MemoryTraceSink();
+        var sink = new CompositeTraceSink([first, second]);
+
+        sink.OnEvent(new TraceEvent { Type = TraceEventType.ModelCall, Timestamp = DateTimeOffset.UtcNow });
+
+        first.Events.Should().HaveCount(1);
+        second.Events.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void OnEvent_某个目标抛异常_其余目标仍收到事件()
+    {
+        var failing = new ThrowingTraceSink();
+        var working = new MemoryTraceSink();
+        var sink = new CompositeTraceSink([failing, working]);
+
+        var act = () => sink.OnEvent(new TraceEvent { Type = TraceEventType.ModelCall, Timestamp = DateTimeOffset.UtcNow });
+
+        act.Should().NotThrow();
+        working.Events.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void 未实现事件通道的目标_仍可正常工作()
+    {
+        // 事件通道是默认接口方法：旧的自定义输出目标无需改动即可继续使用。
+        var legacy = new LegacyOnlyTraceSink();
+        var sink = new CompositeTraceSink([legacy]);
+
+        var act = () => sink.OnEvent(new TraceEvent { Type = TraceEventType.ModelCall, Timestamp = DateTimeOffset.UtcNow });
+
+        act.Should().NotThrow();
+        legacy.Steps.Should().BeEmpty();
+    }
+
     /// <summary>
     /// 始终抛出异常的目标，用于验证故障隔离。
     /// </summary>
@@ -77,5 +116,22 @@ public sealed class CompositeTraceSinkTests
         public void OnStep(AgentStep step) => throw new InvalidOperationException("写入失败");
 
         public void OnContentDelta(string delta) => throw new InvalidOperationException("写入失败");
+
+        public void OnEvent(TraceEvent traceEvent) => throw new InvalidOperationException("写入失败");
+    }
+
+    /// <summary>
+    /// 只实现旧契约的目标，用于验证事件通道的向后兼容。
+    /// </summary>
+    private sealed class LegacyOnlyTraceSink : ITraceSink
+    {
+        public List<AgentStep> Steps { get; } = [];
+
+        public void OnStep(AgentStep step) => Steps.Add(step);
+
+        public void OnContentDelta(string delta)
+        {
+            // 旧目标不关心增量。
+        }
     }
 }

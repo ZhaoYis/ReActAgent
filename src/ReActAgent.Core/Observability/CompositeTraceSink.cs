@@ -82,4 +82,26 @@ public sealed class CompositeTraceSink : ITraceSink
             }
         }
     }
+
+    /// <summary>
+    /// 把一条轨迹事件广播给全部目标。
+    /// </summary>
+    /// <param name="traceEvent">轨迹事件。</param>
+    public void OnEvent(TraceEvent traceEvent)
+    {
+        ArgumentNullException.ThrowIfNull(traceEvent);
+
+        foreach (var sink in _sinks)
+        {
+            try
+            {
+                sink.OnEvent(traceEvent);
+            }
+            catch (Exception ex)
+            {
+                // 轨迹是旁路能力：单个目标失败不能拖垮主流程。
+                _logger.LogWarning(ex, "轨迹输出目标 {Sink} 写入事件时失败。", sink.GetType().Name);
+            }
+        }
+    }
 }
