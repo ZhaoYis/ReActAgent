@@ -291,4 +291,152 @@ public sealed class HttpToolTests
         var clientAct = () => new HttpTool(new ToolOptions(), null!);
         clientAct.Should().Throw<ArgumentNullException>();
     }
+
+    [Fact]
+    public void 共享客户端_不自动跟随重定向()
+    {
+        // 自动跟随会绕过逐跳执行的域名白名单校验：白名单内站点就能把请求引到白名单之外。
+        HttpTool.SharedClientAutoRedirects.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_重定向到白名单之外的域名_被拒绝()
+    {
+        // 自动跟随重定向会让白名单内站点把请求引到白名单之外，
+        // 因此每一跳都必须重新校验域名白名单。
+        var options = new ToolOptions();
+        options.AllowedHosts.Add("example.com");
+
+        var handler = new StubHttpMessageHandler().Enqueue(_ =>
+        {
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.Redirect);
+            response.Headers.Location = new Uri("https://evil.example.org/steal");
+            return response;
+        });
+
+        var tool = new HttpTool(options, new HttpClient(handler));
+
+        var act = async () => await tool.ExecuteAsync(new ToolCall
+        {
+            Id = "c1",
+            FunctionName = "http_request",
+            ArgumentsJson = """{"url":"https://example.com/redirect"}""",
+        });
+
+        var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
+        exception.Which.Message.Should().Contain("evil.example.org");
+        handler.Requests.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_重定向到白名单内的域名_被跟随并返回最终响应()
+    {
+        var options = new ToolOptions();
+        options.AllowedHosts.Add("example.com");
+
+        var handler = new StubHttpMessageHandler()
+            .Enqueue(_ =>
+            {
+                var response = new HttpResponseMessage(System.Net.HttpStatusCode.Redirect);
+                response.Headers.Location = new Uri("https://example.com/final");
+                return response;
+            })
+            .EnqueueText("最终内容");
+
+        var tool = new HttpTool(options, new HttpClient(handler));
+
+        var result = await tool.ExecuteAsync(new ToolCall
+        {
+            Id = "c1",
+            FunctionName = "http_request",
+            ArgumentsJson = """{"url":"https://example.com/redirect"}""",
+        });
+
+        result.Content.Should().Contain("最终内容");
+        handler.Requests.Should().HaveCount(2);
+        handler.Requests[1].RequestUri.Should().Be(new Uri("https://example.com/final"));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_重定向使用非http协议_被拒绝()
+    {
+        var options = new ToolOptions();
+        options.AllowedHosts.Add("example.com");
+
+        var handler = new StubHttpMessageHandler().Enqueue(_ =>
+        {
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.Redirect);
+            response.Headers.Location = new Uri("file:///etc/passwd");
+            return response;
+        });
+
+        var tool = new HttpTool(options, new HttpClient(handler));
+
+        var act = async () => await tool.ExecuteAsync(new ToolCall
+        {
+            Id = "c1",
+            FunctionName = "http_request",
+            ArgumentsJson = """{"url":"https://example.com/redirect"}""",
+        });
+
+        await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_303重定向_改用GET且不再发送请求体()
+    {
+        var options = new ToolOptions();
+        options.AllowedHosts.Add("example.com");
+        options.AllowedMethods.Add("POST");
+
+        var handler = new StubHttpMessageHandler()
+            .Enqueue(_ =>
+            {
+                var response = new HttpResponseMessage(System.Net.HttpStatusCode.SeeOther);
+                response.Headers.Location = new Uri("https://example.com/other");
+                return response;
+            })
+            .EnqueueText("ok");
+
+        var tool = new HttpTool(options, new HttpClient(handler));
+
+        await tool.ExecuteAsync(new ToolCall
+        {
+            Id = "c1",
+            FunctionName = "http_request",
+            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}""",
+        });
+
+        handler.Requests[1].Method.Should().Be(HttpMethod.Get);
+        handler.Requests[1].Content.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_307重定向_保留原方法与请求体()
+    {
+        var options = new ToolOptions();
+        options.AllowedHosts.Add("example.com");
+        options.AllowedMethods.Add("POST");
+
+        var handler = new StubHttpMessageHandler()
+            .Enqueue(_ =>
+            {
+                var response = new HttpResponseMessage(System.Net.HttpStatusCode.TemporaryRedirect);
+                response.Headers.Location = new Uri("https://example.com/other");
+                return response;
+            })
+            .EnqueueText("ok");
+
+        var tool = new HttpTool(options, new HttpClient(handler));
+
+        await tool.ExecuteAsync(new ToolCall
+        {
+            Id = "c1",
+            FunctionName = "http_request",
+            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}""",
+        });
+
+        handler.Requests[1].Method.Should().Be(HttpMethod.Post);
+        handler.RequestBodies[1].Should().Contain("name");
+    }
 }
