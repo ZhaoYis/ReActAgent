@@ -233,6 +233,25 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
 | `ExposeResources` | `false` | 是否开放技能附带资源的读取 |
 | `MaxResourcesPerSkill` | `20` | 单个技能最多登记的资源文件数 |
 
+**目录路径怎么解析**（配置里的相对路径常常扫不到技能，规则在这里）：
+
+1. **绝对路径**直接使用；
+2. **相对路径**依次尝试：当前工作目录 → 仓库根目录 → 应用目录（`AppContext.BaseDirectory`），
+   取第一个真实存在的目录。
+
+"仓库根目录"是从当前工作目录向上查找 `ReActAgent.slnx` / `ReActAgent.sln` / `.git`
+命中的那一层。这样从仓库的任意子目录（包括 `src/ReActAgent.Cli`、输出目录）启动，
+`"./samples/skills"` 都能指向仓库里的示例技能。
+
+目录不存在时**不会静默跳过**，日志会给出尝试过的全部绝对路径：
+
+```
+warn: 技能目录 './samples/skills' 不存在（已尝试：/tmp/samples/skills；.../bin/Debug/net10.0/samples/skills），已跳过。
+```
+
+> 提示：Debug 构建下 `appsettings.Development.json` 会**覆盖** `appsettings.json` 的同名配置段；
+> 在其中把 `Skills:Enabled` 置为 `false`，会让 `appsettings.json` 里的技能配置整体失效。
+
 ## 5. 技能（Skill）
 
 技能是一份写给模型看的**操作说明**：模型先在系统提示词里看到技能的名称与用途，

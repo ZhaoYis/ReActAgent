@@ -291,3 +291,34 @@ MCP 此前是自实现的 JSON-RPC 2.0：自己维护请求 id 匹配、读取�
 | 正确性 | URL 协议校验统一转 `McpException`（避免裸异常中断主流程）；SDK 初始化超时归一为 `McpException`；释放信号量不再与并发初始化竞态 |
 | 规格补齐 | 暴露会话恢复入口（`SessionId`）；`TimeoutSeconds` 语义与文档对齐；OAuth 密钥支持从环境变量读取 |
 | 测试 | 补齐传输模式/附加头/OAuth/会话标识/协议校验的断言，以及注册表释放路径的覆盖 |
+
+## 10. 技能目录未被扫描（2026-12）
+
+### 10.1 现象与根因
+
+按默认配置 `Skills:Directories = ["./samples/skills"]` 注册技能目录后，技能没有被提取，
+控制台只有一行告警：`技能目录 './samples/skills' 不存在，已跳过。`
+
+根因是**两个路径基准不一致**：
+
+- 配置文件由宿主从 `AppContext.BaseDirectory`（输出目录）读取；
+- 而 `Skills:Directories` 里的相对路径按**进程当前工作目录**解析。
+
+于是同一份配置只有在"当前工作目录 == 仓库根"时才生效：从 `src/ReActAgent.Cli`、
+从 `bin/Debug/net10.0` 或任何其它目录启动，相对路径都指向不存在的目录，
+技能被静默跳过（只有一行 warn 日志，容易被忽略）。
+
+### 10.2 修复
+
+| 项 | 处理 |
+|---|---|
+| 目录解析 | 新增 `SkillDirectoryResolver`：绝对路径直接用；相对路径按「当前工作目录 → 仓库根 → 应用目录」依次取第一个存在者。仓库根通过向上查找 `ReActAgent.slnx` / `ReActAgent.sln` / `.git` 判定 |
+| 告警可诊断 | 目录不存在时，日志列出**尝试过的全部绝对路径**，并新增一条 info 日志说明目录最终解析到哪里 |
+| 覆盖提示 | `USAGE.md` 写明解析规则，并提示 Debug 下 `appsettings.Development.json` 会覆盖 `appsettings.json` 的同名配置段 |
+| 测试 | 新增 `SkillDirectoryResolverTests`（绝对/相对/仓库根回退/`~` 展开）与既有技能用例，69 项技能相关测试全绿 |
+
+### 10.3 验证
+
+从 `src/ReActAgent.Cli`、从输出目录启动，技能目录均解析到仓库的 `samples/skills`；
+从仓库外启动时给出可定位的告警。真实模型端到端跑通：
+模型看到技能清单 → 调用 `load_skill(name="demo-skill")` → 读到正文 → 给出概括。

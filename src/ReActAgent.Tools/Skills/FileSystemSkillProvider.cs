@@ -109,29 +109,24 @@ public sealed class FileSystemSkillProvider : ISkillProvider
             yield break;
         }
 
-        string root;
+        if (!SkillDirectoryResolver.TryResolve(directory, out var root, out var attempts))
+        {
+            // 告警必须带上尝试过的绝对路径：只看配置里的相对路径无法判断问题出在哪。
+            _logger.LogWarning(
+                "技能目录 '{Directory}' 不存在（已尝试：{Attempts}），已跳过。",
+                directory,
+                string.Join("；", attempts));
 
-        try
-        {
-            root = Path.GetFullPath(ExpandHome(directory));
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            _logger.LogWarning("技能目录 '{Directory}' 非法，已跳过。", directory);
             yield break;
         }
 
-        if (!Directory.Exists(root))
-        {
-            _logger.LogWarning("技能目录 '{Directory}' 不存在，已跳过。", directory);
-            yield break;
-        }
+        _logger.LogInformation("技能目录 '{Directory}' 解析为 {Root}。", directory, root);
 
         string[] candidates;
 
         try
         {
-            candidates = Directory.GetDirectories(root);
+            candidates = Directory.GetDirectories(root!);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -333,27 +328,6 @@ public sealed class FileSystemSkillProvider : ISkillProvider
         }
 
         return list;
-    }
-
-    /// <summary>
-    /// 展开路径中的 <c>~</c> 为用户主目录。
-    /// </summary>
-    /// <param name="path">原始路径。</param>
-    /// <returns>展开后的路径。</returns>
-    private static string ExpandHome(string path)
-    {
-        if (path == "~")
-        {
-            return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        }
-
-        if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal))
-        {
-            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            return Path.Combine(home, path[2..]);
-        }
-
-        return path;
     }
 
     /// <summary>
