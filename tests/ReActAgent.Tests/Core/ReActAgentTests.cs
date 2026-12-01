@@ -3,6 +3,7 @@ using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
+using ReActAgent.Core.Resilience;
 
 namespace ReActAgent.Tests.Core;
 
@@ -346,5 +347,26 @@ public sealed class ReActAgentTests
         result.ToolCallId.Should().Be("call_1");
         result.Observation.Should().Be("echo:x");
         result.DurationMs.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task RunAsync_模型调用失败_轨迹记录错误身份并上抛()
+    {
+        var model = new ScriptedChatModel().EnqueueException(
+            new ModelInvocationException("鉴权失败") { StatusCode = 401 });
+        var sink = new MemoryTraceSink();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false },
+            trace: sink);
+
+        var act = async () => await agent.RunAsync("提问");
+
+        await act.Should().ThrowAsync<ModelInvocationException>();
+
+        var error = sink.Events.Should().ContainSingle(e => e.Type == TraceEventType.Error).Subject;
+        error.ErrorName.Should().Be(ModelErrorNames.Unauthorized);
+        error.IsError.Should().BeTrue();
     }
 }

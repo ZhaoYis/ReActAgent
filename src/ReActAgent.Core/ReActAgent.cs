@@ -8,7 +8,6 @@ using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Termination;
-
 namespace ReActAgent.Core;
 
 /// <summary>
@@ -272,14 +271,31 @@ public sealed class ReActAgent : IAgent
             !emittedDelta &&
             exception is ModelInvocationException { StatusCode: null or 429 or >= 500 };
 
-        return await _retryPolicy.ExecuteAsync(
-            async token =>
+        try
+        {
+            return await _retryPolicy.ExecuteAsync(
+                async token =>
+                {
+                    emittedDelta = false;
+                    return await _strategy.NextStepAsync(context, token).ConfigureAwait(false);
+                },
+                ShouldRetry,
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // 重试耗尽后的最终失败：写入轨迹后再上抛，让调用方看到真实原因。
+            EmitEvent(new TraceEvent
             {
-                emittedDelta = false;
-                return await _strategy.NextStepAsync(context, token).ConfigureAwait(false);
-            },
-            ShouldRetry,
-            ct).ConfigureAwait(false);
+                Type = TraceEventType.Error,
+                Timestamp = DateTimeOffset.UtcNow,
+                ErrorName = ModelErrorNames.Classify(ex),
+                ErrorReason = ex.Message,
+                IsError = true,
+            });
+
+            throw;
+        }
     }
 
     private void RecordReasoning(

@@ -155,6 +155,11 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
             payload["iteration"] = traceEvent.Iteration.Value;
         }
 
+        if (traceEvent.Attempt is not null)
+        {
+            payload["attempt"] = traceEvent.Attempt.Value;
+        }
+
         AddText(payload, "name", traceEvent.Name);
         AddText(payload, "toolCallId", traceEvent.ToolCallId);
         AddText(payload, "argumentsJson", traceEvent.ArgumentsJson);

@@ -1,4 +1,5 @@
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Core.Observability;
 using ReActAgent.Core.Resilience;
 
 namespace ReActAgent.Tests.Core;
@@ -90,5 +91,58 @@ public sealed class RetryPolicyTests
 
         await act.Should().ThrowAsync<ModelInvocationException>();
         attempts.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_发生重试_轨迹记录重试事件()
+    {
+        var sink = new MemoryTraceSink();
+        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero, trace: sink);
+        var attempts = 0;
+
+        await policy.ExecuteAsync<int>(_ =>
+        {
+            attempts++;
+            if (attempts < 2)
+            {
+                throw new ModelInvocationException("限流") { StatusCode = 429 };
+            }
+
+            return Task.FromResult(1);
+        });
+
+        var retry = sink.Events.Should().ContainSingle(e => e.Type == TraceEventType.ModelRetry).Subject;
+        retry.ErrorName.Should().Be(ModelErrorNames.RateLimited);
+        retry.Attempt.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_未发生重试_轨迹无重试事件()
+    {
+        var sink = new MemoryTraceSink();
+        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero, trace: sink);
+
+        await policy.ExecuteAsync(_ => Task.FromResult(1));
+
+        sink.Events.Should().NotContain(e => e.Type == TraceEventType.ModelRetry);
+    }
+
+    [Fact]
+    public void Classify_按状态码归类失败身份()
+    {
+        ModelErrorNames.Classify(new ModelInvocationException("x") { StatusCode = 429 })
+            .Should().Be(ModelErrorNames.RateLimited);
+        ModelErrorNames.Classify(new ModelInvocationException("x") { StatusCode = 401 })
+            .Should().Be(ModelErrorNames.Unauthorized);
+        ModelErrorNames.Classify(new ModelInvocationException("x") { StatusCode = 404 })
+            .Should().Be(ModelErrorNames.NotFound);
+        ModelErrorNames.Classify(new ModelInvocationException("x") { StatusCode = 503 })
+            .Should().Be(ModelErrorNames.ServerError);
+        ModelErrorNames.Classify(new ModelInvocationException("x"))
+            .Should().Be(ModelErrorNames.Network);
+        ModelErrorNames.Classify(new ProtocolException("x"))
+            .Should().Be(ModelErrorNames.Protocol);
+        ModelErrorNames.Classify(new InvalidOperationException("x"))
+            .Should().Be(ModelErrorNames.Unknown);
     }
 }

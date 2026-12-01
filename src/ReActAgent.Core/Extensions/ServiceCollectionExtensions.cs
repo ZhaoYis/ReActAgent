@@ -76,7 +76,12 @@ public static class ServiceCollectionExtensions
         {
             var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
             var logger = provider.GetService<ILogger<ExponentialBackoffRetryPolicy>>();
-            return new ExponentialBackoffRetryPolicy(options.MaxModelRetries, options.RetryBaseDelay, logger: logger);
+            var trace = provider.GetService<ITraceSink>();
+            return new ExponentialBackoffRetryPolicy(
+                options.MaxModelRetries,
+                options.RetryBaseDelay,
+                logger: logger,
+                trace: trace);
         });
 
         services.TryAddSingleton<ITerminationStrategy>(provider =>

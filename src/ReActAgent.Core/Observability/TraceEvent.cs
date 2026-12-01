@@ -90,6 +90,14 @@ public sealed record TraceEvent
     public int? Iteration { get; init; }
 
     /// <summary>
+    /// 获取第几次尝试，从 1 开始；与重试次数无关时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 该值用于区分"一次很慢的调用"与"重试了多次的调用"。
+    /// </remarks>
+    public int? Attempt { get; init; }
+
+    /// <summary>
     /// 获取事件的主体名称：工具名、模型名或终止原因等。
     /// </summary>
     public string? Name { get; init; }

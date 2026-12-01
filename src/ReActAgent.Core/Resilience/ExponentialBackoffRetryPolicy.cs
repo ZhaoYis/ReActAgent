@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Core.Observability;
 
 namespace ReActAgent.Core.Resilience;
 
@@ -18,6 +19,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     private readonly TimeSpan _baseDelay;
     private readonly TimeSpan _maxDelay;
     private readonly ILogger _logger;
+    private readonly ITraceSink _trace;
 
     /// <summary>
     /// 使用给定的参数初始化重试策略。
@@ -26,16 +28,19 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     /// <param name="baseDelay">基准延迟；小于等于零表示不等待。</param>
     /// <param name="maxDelay">单次等待的上限；小于等于零时按基准延迟的 32 倍计算。</param>
     /// <param name="logger">可选的日志记录器。</param>
+    /// <param name="trace">可选的轨迹输出目标；提供后重试事实会写入轨迹。</param>
     public ExponentialBackoffRetryPolicy(
         int maxRetries,
         TimeSpan baseDelay,
         TimeSpan? maxDelay = null,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        ITraceSink? trace = null)
     {
         _maxRetries = Math.Max(0, maxRetries);
         _baseDelay = baseDelay < TimeSpan.Zero ? TimeSpan.Zero : baseDelay;
         _maxDelay = maxDelay.HasValue && maxDelay.Value > TimeSpan.Zero ? maxDelay.Value : _baseDelay * 32;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        _trace = trace ?? NullTraceSink.Instance;
     }
 
     /// <summary>
@@ -65,8 +70,38 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
             {
                 var delay = ComputeDelay(attempt);
                 _logger.LogWarning(ex, "调用失败（第 {Attempt} 次尝试），将在 {Delay} 后重试。", attempt + 1, delay);
+                RecordRetry(ex, attempt + 1, delay);
                 await Task.Delay(delay, ct).ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>
+    /// 把一次重试写入轨迹。
+    /// </summary>
+    /// <remarks>
+    /// 重试事实默认不可见：轨迹里只看到"一次很慢的调用"，
+    /// 实际上可能重试了三次。写入后这类问题才能被区分出来。
+    /// </remarks>
+    private void RecordRetry(Exception exception, int attempt, TimeSpan delay)
+    {
+        try
+        {
+            _trace.OnEvent(new TraceEvent
+            {
+                Type = TraceEventType.ModelRetry,
+                Timestamp = DateTimeOffset.UtcNow,
+                Name = ModelErrorNames.Classify(exception),
+                ErrorName = ModelErrorNames.Classify(exception),
+                ErrorReason = exception.Message,
+                Attempt = attempt,
+                DurationMs = delay.TotalMilliseconds,
+            });
+        }
+        catch (Exception ex)
+        {
+            // 轨迹是旁路能力：写入失败不能影响重试流程。
+            _logger.LogWarning(ex, "写入重试轨迹失败。");
         }
     }
 
