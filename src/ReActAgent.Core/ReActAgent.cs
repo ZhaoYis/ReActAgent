@@ -7,6 +7,7 @@ using ReActAgent.Core.Observability;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
+using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Termination;
 namespace ReActAgent.Core;
 
@@ -150,7 +151,12 @@ public sealed class ReActAgent : IAgent
         for (var iteration = 0; iteration < _options.MaxIterations; iteration++)
         {
             var modelStartedAt = DateTimeOffset.UtcNow;
-            var step = await NextStepWithRetryAsync(messages, token).ConfigureAwait(false);
+
+            // 裁剪只作用于发往模型的视图，不改动会话里的完整历史：
+            // 会话要保留全部内容，只有模型看到的上下文需要有界。
+            var requestMessages = ContextTrimmer.Trim(messages, _options.MaxContextChars);
+
+            var step = await NextStepWithRetryAsync(requestMessages, token).ConfigureAwait(false);
             var modelCompletedAt = DateTimeOffset.UtcNow;
 
             usage.Add(step.Usage);

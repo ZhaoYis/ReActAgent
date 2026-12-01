@@ -109,6 +109,16 @@ public sealed class AgentOptions
     public bool EnableSessionMemory { get; set; } = true;
 
     /// <summary>
+    /// 获取或设置单次请求允许携带的最大上下文字符数。
+    /// </summary>
+    /// <remarks>
+    /// <para>超限时按“回合”为单位丢弃最早的历史：系统提示词与当前这一轮始终保留。</para>
+    /// <para>必须按回合丢弃——单独丢掉工具调用请求或工具结果会让消息序列违反协议。
+    /// 小于等于 0 表示不裁剪。</para>
+    /// </remarks>
+    public int MaxContextChars { get; set; }
+
+    /// <summary>
     /// 获取或设置单次任务允许的最长执行时间。
     /// </summary>
     /// <remarks>

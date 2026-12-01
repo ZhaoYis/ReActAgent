@@ -42,6 +42,29 @@ public sealed class SessionOptions
     public int MaxSessionFileBytes { get; set; } = 5 * 1024 * 1024;
 
     /// <summary>
+    /// 获取或设置会话消息条数超过多少条时触发滚动摘要。
+    /// </summary>
+    /// <remarks>
+    /// 小于 1 表示不做滚动摘要（默认）：摘要会额外消耗一次模型调用，
+    /// 没有明确收益时不启用。
+    /// </remarks>
+    public int SummarizeAfterMessages { get; set; }
+
+    /// <summary>
+    /// 获取或设置滚动摘要时保留的最近消息条数下限。
+    /// </summary>
+    /// <remarks>
+    /// 实际保留条数可能略多：压缩点必须落在回合边界上，
+    /// 否则保留的后半段会出现找不到对应调用请求的工具结果。
+    /// </remarks>
+    public int KeepRecentMessages { get; set; } = 20;
+
+    /// <summary>
+    /// 获取或设置单条摘要文本的最大字符数。
+    /// </summary>
+    public int MaxSummaryChars { get; set; } = 2000;
+
+    /// <summary>
     /// 获取或设置同时保留的会话数量上限。
     /// </summary>
     /// <remarks>

@@ -62,18 +62,38 @@ public static class ServiceCollectionExtensions
         {
             var options = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
 
-            if (options.Storage == SessionStorageMode.FileSystem)
-            {
-                return new FileSystemSessionStore(
+            ISessionStore store = options.Storage == SessionStorageMode.FileSystem
+                ? new FileSystemSessionStore(
                     options.StoragePath,
                     options.MaxSessionFileBytes,
+                    options.TimeToLive)
+                : new InMemorySessionStore(
+                    options.MaxSessions,
+                    options.MaxMessagesPerSession,
                     options.TimeToLive);
+
+            if (options.SummarizeAfterMessages > 0)
+            {
+                var model = provider.GetService<IChatModel>();
+
+                if (model is null)
+                {
+                    // 没有模型客户端就没有摘要能力：保持原样的会话存储，
+                    // 而不是让装配过程在解析阶段抛异常。
+                    return store;
+                }
+
+                var logger = provider.GetService<ILogger<SummarizingSessionStore>>();
+
+                store = new SummarizingSessionStore(
+                    store,
+                    new ModelMessageSummarizer(model, options.MaxSummaryChars),
+                    options.SummarizeAfterMessages,
+                    options.KeepRecentMessages,
+                    logger);
             }
 
-            return new InMemorySessionStore(
-                options.MaxSessions,
-                options.MaxMessagesPerSession,
-                options.TimeToLive);
+            return store;
         });
 
         services.TryAddSingleton<IPromptBuilder>(provider =>
