@@ -30,4 +30,14 @@ public static class ToolErrorNames
     /// 工具抛出未预期异常。
     /// </summary>
     public const string Unexpected = "tool_unexpected";
+
+    /// <summary>
+    /// 调用被宿主的生命周期钩子拒绝。
+    /// </summary>
+    public const string DeniedByHook = "tool_denied_by_hook";
+
+    /// <summary>
+    /// 调用未获人工确认。
+    /// </summary>
+    public const string DeniedByApproval = "tool_denied_by_approval";
 }

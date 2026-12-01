@@ -19,6 +19,8 @@ public sealed class ToolExecutor
 {
     private readonly IToolRegistry _registry;
     private readonly ToolExecutionOptions _options;
+    private readonly IAgentHooks _hooks;
+    private readonly AgentHooksOptions _hooksOptions;
     private readonly ILogger<ToolExecutor> _logger;
 
     /// <summary>
@@ -27,8 +29,15 @@ public sealed class ToolExecutor
     /// <param name="registry">工具注册表。</param>
     /// <param name="options">执行参数。</param>
     /// <param name="logger">可选的日志记录器。</param>
+    /// <param name="hooks">可选的生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
+    /// <param name="hooksOptions">可选的钩子行为配置；为 <see langword="null"/> 时使用默认值。</param>
     /// <exception cref="ArgumentNullException"><paramref name="registry"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
-    public ToolExecutor(IToolRegistry registry, ToolExecutionOptions options, ILogger<ToolExecutor>? logger = null)
+    public ToolExecutor(
+        IToolRegistry registry,
+        ToolExecutionOptions options,
+        ILogger<ToolExecutor>? logger = null,
+        IAgentHooks? hooks = null,
+        AgentHooksOptions? hooksOptions = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(options);
@@ -36,6 +45,8 @@ public sealed class ToolExecutor
         _registry = registry;
         _options = options;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolExecutor>.Instance;
+        _hooks = hooks ?? NoOpAgentHooks.Instance;
+        _hooksOptions = hooksOptions ?? new AgentHooksOptions();
     }
 
     /// <summary>
@@ -90,6 +101,18 @@ public sealed class ToolExecutor
             return Failure(call.Id, ToolErrorNames.NotFound, $"错误: {ex.Message}", stopwatch.Elapsed);
         }
 
+        var allowed = await AllowAsync(call, ct).ConfigureAwait(false);
+
+        if (!allowed)
+        {
+            _logger.LogWarning("工具 {ToolName} 的调用被宿主钩子拒绝。", call.FunctionName);
+            return Failure(
+                call.Id,
+                ToolErrorNames.DeniedByHook,
+                $"错误: 工具 {call.FunctionName} 的调用被宿主拒绝，未执行。",
+                stopwatch.Elapsed);
+        }
+
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutSource.CancelAfter(_options.Timeout);
 
@@ -99,13 +122,17 @@ public sealed class ToolExecutor
 
             var (content, isTruncated, originalLength) = Truncate(result.Content);
 
-            return (result with { ToolCallId = call.Id }) with
+            var final = (result with { ToolCallId = call.Id }) with
             {
                 Content = content,
                 Duration = stopwatch.Elapsed,
                 IsTruncated = isTruncated,
                 OutputLength = originalLength,
             };
+
+            await NotifyAfterToolCallAsync(call, final, ct).ConfigureAwait(false);
+
+            return final;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -139,6 +166,55 @@ public sealed class ToolExecutor
                 ToolErrorNames.Unexpected,
                 $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}",
                 stopwatch.Elapsed);
+        }
+    }
+
+    /// <summary>
+    /// 询问宿主钩子是否允许执行该次工具调用。
+    /// </summary>
+    /// <param name="call">待执行的调用。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>允许执行返回 <see langword="true"/>。</returns>
+    /// <remarks>
+    /// 钩子抛出的异常按配置决定放行还是拒绝：
+    /// 默认放行（FailClosed=false），因为宿主代码的缺陷不应让 Agent 完全不可用；
+    /// 需要"宁缺毋滥"的宿主可显式打开 FailClosed。
+    /// </remarks>
+    private async Task<bool> AllowAsync(ToolCall call, CancellationToken ct)
+    {
+        try
+        {
+            return await _hooks.OnBeforeToolCallAsync(call, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "工具 {ToolName} 的前置钩子抛出异常。", call.FunctionName);
+
+            // FailClosed=true 表示"宁缺毋滥"：钩子异常时按拒绝处理。
+            return !_hooksOptions.FailClosed;
+        }
+    }
+
+    /// <summary>
+    /// 通知宿主钩子工具调用已完成。
+    /// </summary>
+    private async Task NotifyAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct)
+    {
+        try
+        {
+            await _hooks.OnAfterToolCallAsync(call, result, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "工具 {ToolName} 的后置钩子抛出异常。", call.FunctionName);
         }
     }
 

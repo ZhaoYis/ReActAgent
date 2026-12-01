@@ -26,6 +26,7 @@ public static class TestAgentFactory
     /// <param name="trace">轨迹输出目标。</param>
     /// <param name="sessions">会话存储。</param>
     /// <param name="retryPolicy">重试策略。</param>
+    /// <param name="hooks">生命周期钩子。</param>
     /// <returns>构造好的 Agent。</returns>
     public static ReActAgent.Core.ReActAgent Create(
         IChatModel model,
@@ -34,7 +35,8 @@ public static class TestAgentFactory
         ReActMode mode = ReActMode.NativeToolCall,
         ITraceSink? trace = null,
         ISessionStore? sessions = null,
-        IRetryPolicy? retryPolicy = null)
+        IRetryPolicy? retryPolicy = null,
+        IAgentHooks? hooks = null)
     {
         options ??= new AgentOptions();
         options.Mode = mode;
@@ -53,7 +55,7 @@ public static class TestAgentFactory
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
             MaxOutputChars = options.MaxToolOutputChars,
-        });
+        }, hooks: hooks);
 
         return new ReActAgent.Core.ReActAgent(
             strategy,
@@ -65,6 +67,7 @@ public static class TestAgentFactory
             options,
             trace ?? NullTraceSink.Instance,
             sessions,
-            NullLogger<ReActAgent.Core.ReActAgent>.Instance);
+            NullLogger<ReActAgent.Core.ReActAgent>.Instance,
+            hooks);
     }
 }

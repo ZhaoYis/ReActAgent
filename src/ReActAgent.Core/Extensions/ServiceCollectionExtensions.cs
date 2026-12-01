@@ -24,6 +24,7 @@ public static class ServiceCollectionExtensions
     /// <param name="services">服务集合。</param>
     /// <param name="configure">用于配置 <see cref="AgentOptions"/> 的委托。</param>
     /// <param name="configureSessions">用于配置 <see cref="SessionOptions"/> 的委托。</param>
+    /// <param name="configureHooks">用于配置 <see cref="AgentHooksOptions"/> 的委托。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
     /// <para>本方法只注册与具体模型协议无关的部分；
@@ -36,7 +37,8 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddReActAgent(
         this IServiceCollection services,
         Action<AgentOptions>? configure = null,
-        Action<SessionOptions>? configureSessions = null)
+        Action<SessionOptions>? configureSessions = null,
+        Action<AgentHooksOptions>? configureHooks = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -45,6 +47,9 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<SessionOptions>()
             .Configure(options => configureSessions?.Invoke(options));
+
+        services.AddOptions<AgentHooksOptions>()
+            .Configure(options => configureHooks?.Invoke(options));
 
         services.AddOptions<ToolExecutionOptions>()
             .Configure<IOptions<AgentOptions>>((execution, agent) =>
@@ -55,6 +60,9 @@ public static class ServiceCollectionExtensions
             });
 
         services.TryAddSingleton<ITraceSink>(NullTraceSink.Instance);
+
+        // 生命周期钩子默认不做任何事：宿主可自行注册实现来拦截工具调用或观察流程。
+        services.TryAddSingleton<IAgentHooks>(NoOpAgentHooks.Instance);
 
         // 会话存储必须注册：否则 Agent 拿到的会是 null，会话记忆形同虚设。
         // 默认仍是内存存储：落盘是有副作用的行为，必须由配置显式开启。
@@ -130,7 +138,9 @@ public static class ServiceCollectionExtensions
             var registry = provider.GetRequiredService<IToolRegistry>();
             var options = provider.GetRequiredService<IOptions<ToolExecutionOptions>>().Value;
             var logger = provider.GetService<ILogger<ToolExecutor>>();
-            return new ToolExecutor(registry, options, logger);
+            var hooks = provider.GetService<IAgentHooks>();
+            var hooksOptions = provider.GetRequiredService<IOptions<AgentHooksOptions>>().Value;
+            return new ToolExecutor(registry, options, logger, hooks, hooksOptions);
         });
 
         services.TryAddSingleton<IReasoningStrategy>(provider =>
@@ -157,7 +167,8 @@ public static class ServiceCollectionExtensions
                 options,
                 provider.GetRequiredService<ITraceSink>(),
                 provider.GetService<ISessionStore>(),
-                logger);
+                logger,
+                provider.GetService<IAgentHooks>());
         });
 
         return services;

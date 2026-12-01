@@ -40,6 +40,7 @@ public sealed class ReActAgent : IAgent
     private readonly AgentOptions _options;
     private readonly ISessionStore? _sessions;
     private readonly ITraceSink _trace;
+    private readonly IAgentHooks _hooks;
     private readonly ILogger<ReActAgent> _logger;
 
     /// <summary>
@@ -55,6 +56,7 @@ public sealed class ReActAgent : IAgent
     /// <param name="trace">可选的轨迹输出目标。</param>
     /// <param name="sessions">可选的会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
     /// <param name="logger">可选的日志记录器。</param>
+    /// <param name="hooks">可选的生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
     public ReActAgent(
         IReasoningStrategy strategy,
@@ -66,7 +68,8 @@ public sealed class ReActAgent : IAgent
         AgentOptions options,
         ITraceSink? trace = null,
         ISessionStore? sessions = null,
-        ILogger<ReActAgent>? logger = null)
+        ILogger<ReActAgent>? logger = null,
+        IAgentHooks? hooks = null)
     {
         ArgumentNullException.ThrowIfNull(strategy);
         ArgumentNullException.ThrowIfNull(tools);
@@ -86,6 +89,7 @@ public sealed class ReActAgent : IAgent
         _trace = trace ?? NullTraceSink.Instance;
         _sessions = sessions;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ReActAgent>.Instance;
+        _hooks = hooks ?? NoOpAgentHooks.Instance;
     }
 
     /// <summary>
@@ -161,6 +165,7 @@ public sealed class ReActAgent : IAgent
 
             usage.Add(step.Usage);
             RecordModelCall(iteration, step, modelStartedAt, modelCompletedAt);
+            await NotifyReasoningCompletedAsync(step, token).ConfigureAwait(false);
 
             if (step.Kind == ReasoningStepKind.FinalAnswer)
             {
@@ -178,6 +183,8 @@ public sealed class ReActAgent : IAgent
                 var finalReason = finalDecision.ShouldTerminate
                     ? finalDecision.Reason.ToWireName()
                     : TerminationReason.FinalAnswer.ToWireName();
+
+                await NotifyTerminationAsync(finalReason, token).ConfigureAwait(false);
 
                 return await CompleteAsync(
                     sessionId,
@@ -230,6 +237,8 @@ public sealed class ReActAgent : IAgent
                 }
 
                 _logger.LogInformation("ReAct 循环因 {Reason} 提前终止：{Detail}", decision.Reason, decision.Detail);
+
+                await NotifyTerminationAsync(decision.Reason.ToWireName(), token).ConfigureAwait(false);
 
                 var lastObservation = results.Count > 0 ? results[^1].Content : "Agent 已停止执行。";
                 var completedAt = DateTimeOffset.UtcNow;
@@ -555,6 +564,8 @@ public sealed class ReActAgent : IAgent
                 .ConfigureAwait(false);
         }
 
+        await NotifyFinalAnswerAsync(content, ct).ConfigureAwait(false);
+
         return new AgentResult
         {
             Content = content,
@@ -588,6 +599,64 @@ public sealed class ReActAgent : IAgent
             : [systemMessage, .. existing];
 
         return session with { Messages = [.. withSystem, .. appended] };
+    }
+
+    /// <summary>
+    /// 通知宿主钩子本轮推理已完成。
+    /// </summary>
+    private async Task NotifyReasoningCompletedAsync(ReasoningStep step, CancellationToken ct)
+    {
+        try
+        {
+            await _hooks.OnReasoningCompletedAsync(step.Thought ?? string.Empty, step.ToolCalls, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // 钩子是宿主代码：它的异常不应中断 Agent 主流程。
+            _logger.LogWarning(ex, "推理完成钩子抛出异常。");
+        }
+    }
+
+    /// <summary>
+    /// 通知宿主钩子任务即将终止。
+    /// </summary>
+    private async Task NotifyTerminationAsync(string reason, CancellationToken ct)
+    {
+        try
+        {
+            await _hooks.OnBeforeTerminationAsync(reason, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "终止前钩子抛出异常。");
+        }
+    }
+
+    /// <summary>
+    /// 通知宿主钩子最终答案已产生。
+    /// </summary>
+    private async Task NotifyFinalAnswerAsync(string answer, CancellationToken ct)
+    {
+        try
+        {
+            await _hooks.OnFinalAnswerAsync(answer, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "最终答案钩子抛出异常。");
+        }
     }
 
     /// <summary>
