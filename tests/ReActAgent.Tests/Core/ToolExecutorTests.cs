@@ -93,4 +93,82 @@ public sealed class ToolExecutorTests
 
         results.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task ExecuteAsync_工具成功_记录执行耗时()
+    {
+        var tool = new RecordingTool { Result = "ok" };
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), new ToolExecutionOptions());
+
+        var results = await executor.ExecuteAsync(
+        [
+            new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" },
+        ]);
+
+        results[0].Duration.Should().NotBeNull();
+        results[0].Duration!.Value.Should().BeGreaterThanOrEqualTo(TimeSpan.Zero);
+        results[0].ErrorName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_工具不存在_失败携带not_found身份()
+    {
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(new RecordingTool()), new ToolExecutionOptions());
+
+        var results = await executor.ExecuteAsync(
+        [
+            new ToolCall { Id = "c1", FunctionName = "not_exist", ArgumentsJson = "{}" },
+        ]);
+
+        results[0].ErrorName.Should().Be(ToolErrorNames.NotFound);
+        results[0].Duration.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_工具抛未预期异常_失败携带unexpected身份()
+    {
+        var tool = new RecordingTool { Failure = new InvalidOperationException("boom") };
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), new ToolExecutionOptions());
+
+        var results = await executor.ExecuteAsync(
+        [
+            new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" },
+        ]);
+
+        results[0].ErrorName.Should().Be(ToolErrorNames.Unexpected);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_输出超长_记录截断标记与原始长度()
+    {
+        var tool = new RecordingTool { Result = new string('x', 5000) };
+        var executor = new ToolExecutor(
+            ToolRegistryBuilder.Build(tool),
+            new ToolExecutionOptions { MaxOutputChars = 100 });
+
+        var results = await executor.ExecuteAsync(
+        [
+            new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" },
+        ]);
+
+        results[0].IsTruncated.Should().BeTrue();
+        results[0].OutputLength.Should().Be(5000);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_输出未超长_不标记截断()
+    {
+        var tool = new RecordingTool { Result = "ok" };
+        var executor = new ToolExecutor(
+            ToolRegistryBuilder.Build(tool),
+            new ToolExecutionOptions { MaxOutputChars = 100 });
+
+        var results = await executor.ExecuteAsync(
+        [
+            new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" },
+        ]);
+
+        results[0].IsTruncated.Should().BeFalse();
+        results[0].OutputLength.Should().BeNull();
+    }
 }

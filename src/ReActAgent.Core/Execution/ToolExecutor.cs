@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
@@ -75,6 +76,9 @@ public sealed class ToolExecutor
 
     private async Task<ToolResult> ExecuteOneAsync(ToolCall call, CancellationToken ct)
     {
+        // 计时使用单调时钟：系统时间调整不会让耗时出现负值或跳变。
+        var stopwatch = Stopwatch.StartNew();
+
         ITool tool;
         try
         {
@@ -83,7 +87,7 @@ public sealed class ToolExecutor
         catch (ToolNotFoundException ex)
         {
             _logger.LogWarning("工具 {ToolName} 不存在，转为错误观测回喂模型。", call.FunctionName);
-            return ToolResult.Failure(call.Id, $"错误: {ex.Message}");
+            return Failure(call.Id, ToolErrorNames.NotFound, $"错误: {ex.Message}", stopwatch.Elapsed);
         }
 
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -93,9 +97,14 @@ public sealed class ToolExecutor
         {
             var result = await tool.ExecuteAsync(call, timeoutSource.Token).ConfigureAwait(false);
 
+            var (content, isTruncated, originalLength) = Truncate(result.Content);
+
             return (result with { ToolCallId = call.Id }) with
             {
-                Content = Truncate(result.Content),
+                Content = content,
+                Duration = stopwatch.Elapsed,
+                IsTruncated = isTruncated,
+                OutputLength = originalLength,
             };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -106,41 +115,62 @@ public sealed class ToolExecutor
         catch (OperationCanceledException)
         {
             _logger.LogWarning("工具 {ToolName} 执行超时。", call.FunctionName);
-            return ToolResult.Failure(
+            return Failure(
                 call.Id,
-                $"错误: 工具 {call.FunctionName} 执行超时（{_options.Timeout.TotalSeconds:0.##} 秒）。");
+                ToolErrorNames.Timeout,
+                $"错误: 工具 {call.FunctionName} 执行超时（{_options.Timeout.TotalSeconds:0.##} 秒）。",
+                stopwatch.Elapsed);
         }
         catch (ToolExecutionException ex)
         {
             _logger.LogWarning(ex, "工具 {ToolName} 执行失败。", call.FunctionName);
-            return ToolResult.Failure(call.Id, $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}");
+            return Failure(
+                call.Id,
+                ToolErrorNames.Failed,
+                $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}",
+                stopwatch.Elapsed);
         }
         catch (Exception ex)
         {
             // 这里刻意兜住所有异常：工具内部的不预期错误同样不应终止整个 Agent 流程。
             _logger.LogError(ex, "工具 {ToolName} 执行出现未预期错误。", call.FunctionName);
-            return ToolResult.Failure(call.Id, $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}");
+            return Failure(
+                call.Id,
+                ToolErrorNames.Unexpected,
+                $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}",
+                stopwatch.Elapsed);
         }
     }
+
+    /// <summary>
+    /// 构造一条失败的工具结果，并附上执行耗时与错误身份。
+    /// </summary>
+    private static ToolResult Failure(string toolCallId, string errorName, string content, TimeSpan duration) =>
+        ToolResult.Failure(toolCallId, content) with
+        {
+            ErrorName = errorName,
+            Duration = duration,
+        };
 
     /// <summary>
     /// 截断过长的工具输出。
     /// </summary>
     /// <param name="content">原始输出。</param>
-    /// <returns>截断后的输出。</returns>
+    /// <returns>截断后的内容、是否发生截断与截断前的原始长度。</returns>
     /// <remarks>
     /// 截断是必要的：工具可能返回整份文件或超长网页，
     /// 直接回填会迅速耗尽上下文窗口，也会把敏感内容写进轨迹。
+    /// 同时记录原始长度，排查时才能知道内容被裁掉了多少。
     /// </remarks>
-    private string Truncate(string content)
+    private (string Content, bool IsTruncated, int? OriginalLength) Truncate(string content)
     {
         if (content.Length <= _options.MaxOutputChars)
         {
-            return content;
+            return (content, false, null);
         }
 
         var suffix = $"\n...[输出已截断，原始长度 {content.Length} 字符]";
         var keep = Math.Max(0, _options.MaxOutputChars - suffix.Length);
-        return string.Concat(content.AsSpan(0, keep), suffix);
+        return (string.Concat(content.AsSpan(0, keep), suffix), true, content.Length);
     }
 }
