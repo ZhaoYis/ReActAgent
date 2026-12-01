@@ -79,6 +79,10 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
 
             await foreach (var chunk in _model.StreamAsync(request, ct).ConfigureAwait(false))
             {
+                // 用量随只含 usage 的尾包到达，该尾包没有文本内容，
+                // 必须在跳过空内容之前取走，否则整轮的 token 用量会丢失。
+                lastUsage = chunk.Usage ?? lastUsage;
+
                 if (chunk.ContentDelta.Length == 0)
                 {
                     continue;
@@ -87,7 +91,6 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
                 timeToFirstToken ??= stopwatch.Elapsed;
 
                 builder.Append(chunk.ContentDelta);
-                lastUsage = chunk.Usage ?? lastUsage;
 
                 if (context.OnContentDelta is not null)
                 {

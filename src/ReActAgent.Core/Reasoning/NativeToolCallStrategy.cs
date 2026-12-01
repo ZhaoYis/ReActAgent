@@ -104,8 +104,9 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
                 accumulator.Add(delta);
             }
 
-            // 流式协议把用量放在最后一个分片，这里持续覆盖直到拿到为止。
-            usage ??= chunk.Usage;
+            // 流式协议把用量放在最后一个分片，这里持续覆盖直到拿到为止：
+            // 部分服务商会分多次上报用量，只有最后一份才是完整值。
+            usage = chunk.Usage ?? usage;
         }
 
         var toolCalls = accumulator.Build();
