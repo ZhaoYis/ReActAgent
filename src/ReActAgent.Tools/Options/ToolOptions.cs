@@ -26,7 +26,8 @@ public sealed class ToolOptions
     /// 获取 HTTP 工具允许访问的域名白名单。
     /// </summary>
     /// <remarks>
-    /// 列表为空时表示完全禁用 HTTP 工具。子域名以 <c>.</c> 前缀形式匹配。
+    /// 列表为空时表示完全禁用 HTTP 工具。
+    /// 子域名以 <c>*.</c> 前缀形式匹配，例如 <c>*.example.com</c>。
     /// </remarks>
     public IList<string> AllowedHosts { get; } = [];
 

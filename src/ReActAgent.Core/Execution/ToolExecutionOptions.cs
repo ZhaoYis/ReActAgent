@@ -19,7 +19,10 @@ public sealed class ToolExecutionOptions
     public bool AllowParallel { get; set; } = true;
 
     /// <summary>
-    /// 获取或设置写入轨迹的工具输出最大字符数，超出部分会被截断。
+    /// 获取或设置单次工具输出回喂给模型的最大字符数，超出部分会被截断。
     /// </summary>
+    /// <remarks>
+    /// 截断后的内容既是回喂模型的观测，也是写入轨迹的记录。
+    /// </remarks>
     public int MaxOutputChars { get; set; } = 4000;
 }

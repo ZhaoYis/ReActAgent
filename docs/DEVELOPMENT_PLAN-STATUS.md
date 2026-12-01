@@ -19,7 +19,7 @@
 | M6 工具层 | ✅ | 注册表、Schema 生成、6 个内置工具、符号链接防护 |
 | M7 会话记忆与可观测 | ✅ | `InMemorySessionStore`（原子更新）、4 种 TraceSink；接线问题已修复（见第 5 节 A1/A2） |
 | M8 CLI 与配置 | ✅ | REPL + 单次模式、DI 装配、ConsoleRenderer；接线问题已修复（见第 5 节） |
-| M9 MCP | ✅ | stdio + http 双传输，JSON-RPC 2.0 自实现；修复 3 项缺陷（见第 5 节） |
+| M9 MCP | ✅ | 原为 JSON-RPC 2.0 自实现，现已改为官方 MCP C# SDK 适配层（见第 9 节） |
 | M10 测试 | ✅ | 215 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
 | M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md / 验收清单 |
 
@@ -55,7 +55,6 @@
 | 会话记忆仅内存 | `ISessionStore` 已抽象，替换实现即可持久化 |
 | HTTP 工具仅 GET/HEAD | 防止对第三方产生不可逆副作用；放开需显式改代码 |
 | Shell 工具不支持管道与重定向 | 刻意绕过 shell 解析以降低注入风险 |
-| MCP HTTP 传输只取首个 SSE 事件 | 覆盖"一次请求一次响应"的常见用法；流式 MCP 工具未支持 |
 | 集成测试需真实密钥 | 无密钥时 early-return 跳过，不会失败 |
 | 会话存储仅进程内存 | 跨进程续接需替换 `ISessionStore` 实现 |
 

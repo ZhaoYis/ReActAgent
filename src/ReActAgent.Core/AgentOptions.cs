@@ -86,8 +86,13 @@ public sealed class AgentOptions
     public TimeSpan ToolTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// 获取或设置写入轨迹的工具输出最大字符数，超出部分会被截断。
+    /// 获取或设置单次工具输出回喂给模型的最大字符数，超出部分会被截断。
     /// </summary>
+    /// <remarks>
+    /// 截断同时作用于回喂模型的观测与写入轨迹的记录：
+    /// 两者用的是同一份内容，不截断会迅速耗尽上下文窗口，
+    /// 也会把超长内容写进轨迹文件。
+    /// </remarks>
     public int MaxToolOutputChars { get; set; } = 4000;
 
     /// <summary>
