@@ -9,9 +9,9 @@ namespace ReActAgent.Mcp;
 /// 把 MCP 服务器提供的工具适配为本地 <see cref="ITool"/>。
 /// </summary>
 /// <remarks>
-/// <para><b>副作用：</b>取决于远端工具的实现，本地无法判定，
+/// <para>副作用：取决于远端工具的实现，本地无法判定，
 /// 因此在工具说明中不做额外承诺，使用者需自行评估服务器的可信度。</para>
-/// <para><b>失败条件：</b>调用失败时抛出 <see cref="ToolExecutionException"/>，
+/// <para>失败条件：调用失败时抛出 <see cref="ToolExecutionException"/>，
 /// 由执行器转换为错误观测回喂模型。</para>
 /// </remarks>
 public sealed class McpTool : ITool

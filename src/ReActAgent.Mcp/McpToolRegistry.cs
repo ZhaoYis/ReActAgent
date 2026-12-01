@@ -10,11 +10,11 @@ namespace ReActAgent.Mcp;
 /// 把多个 MCP 服务器的工具汇聚为一个工具注册表。
 /// </summary>
 /// <remarks>
-/// <para><b>契约：</b>注册表在 <see cref="InitializeAsync"/> 之后才可用：
+/// <para>契约：注册表在 <see cref="InitializeAsync"/> 之后才可用：
 /// MCP 的工具清单需要在连接建立后才能获取，而 <see cref="IToolRegistry.Definitions"/>
 /// 是同步属性。</para>
-/// <para><b>降级：</b>单个服务器不可用时只记录告警并跳过该服务器，不影响其它服务器与主流程。</para>
-/// <para><b>生命周期：</b>注册表持有各服务器的客户端，释放时必须调用
+/// <para>降级：单个服务器不可用时只记录告警并跳过该服务器，不影响其它服务器与主流程。</para>
+/// <para>生命周期：注册表持有各服务器的客户端，释放时必须调用
 /// <see cref="DisposeAsync"/>，否则 stdio 子进程与 HTTP 连接会残留。</para>
 /// </remarks>
 public sealed class McpToolRegistry : IToolRegistry, IAsyncDisposable
