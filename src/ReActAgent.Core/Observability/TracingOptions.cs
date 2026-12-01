@@ -33,6 +33,15 @@ public sealed class TracingOptions
     public string? JsonlPath { get; set; }
 
     /// <summary>
+    /// 获取或设置是否在控制台输出轨迹时间轴。
+    /// </summary>
+    /// <remarks>
+    /// 默认开启。时间轴把模型调用、工具执行与重试按真实时间排布，
+    /// 用于回答"时间花到哪儿去了"。
+    /// </remarks>
+    public bool ShowTimeline { get; set; } = true;
+
+    /// <summary>
     /// 获取或设置是否把流式内容增量写入轨迹文件。
     /// </summary>
     /// <remarks>

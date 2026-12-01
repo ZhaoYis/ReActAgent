@@ -41,6 +41,8 @@ internal static class Program
 
         var configuration = BuildConfiguration();
         var renderer = new ConsoleRenderer();
+        var tracingOptions = new TracingOptions();
+        configuration.GetSection(TracingOptions.SectionName).Bind(tracingOptions);
 
         // MCP 配置只绑定一次：工具发现与依赖注入共用同一份配置。
         var mcpOptions = new McpOptions();
@@ -83,8 +85,8 @@ internal static class Program
         try
         {
             return cli.Input is null
-                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, cli.SessionId, cts.Token).ConfigureAwait(false)
-                : await RunSingleTurnAsync(agent, cli, renderer, cts.Token).ConfigureAwait(false);
+                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, tracingOptions, cli.SessionId, cts.Token).ConfigureAwait(false)
+                : await RunSingleTurnAsync(agent, cli, renderer, tracingOptions, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -342,12 +344,14 @@ internal static class Program
     /// <param name="agent">智能体。</param>
     /// <param name="cli">命令行参数。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
+    /// <param name="tracing">轨迹配置。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>进程退出码。</returns>
     private static async Task<int> RunSingleTurnAsync(
         IAgent agent,
         CommandLineOptions cli,
         ConsoleRenderer renderer,
+        TracingOptions tracing,
         CancellationToken ct)
     {
         // 渲染器是进程内单例，必须先清掉上一次任务的残留状态。
@@ -356,6 +360,8 @@ internal static class Program
         var result = string.IsNullOrWhiteSpace(cli.SessionId)
             ? await agent.RunAsync(cli.Input!, ct).ConfigureAwait(false)
             : await agent.ResumeAsync(cli.SessionId, cli.Input!, ct).ConfigureAwait(false);
+
+        WriteTimeline(renderer, tracing);
 
         Console.WriteLine();
         Console.WriteLine("────────────");
@@ -367,12 +373,33 @@ internal static class Program
     }
 
     /// <summary>
+    /// 输出本次任务的轨迹时间轴。
+    /// </summary>
+    /// <param name="renderer">控制台渲染器，内含本次任务收集到的轨迹事件。</param>
+    /// <param name="tracing">轨迹配置。</param>
+    private static void WriteTimeline(ConsoleRenderer renderer, TracingOptions tracing)
+    {
+        if (!tracing.ShowTimeline)
+        {
+            return;
+        }
+
+        var segments = TrajectoryProjection.Project(renderer.Events);
+
+        foreach (var line in ConsoleTimelineRenderer.Render(segments))
+        {
+            Console.WriteLine(line);
+        }
+    }
+
+    /// <summary>
     /// 执行交互式问答。
     /// </summary>
     /// <param name="agent">智能体。</param>
     /// <param name="toolRegistry">可用工具注册表。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
     /// <param name="sessionStore">会话存储，用于列举与删除会话。</param>
+    /// <param name="tracing">轨迹配置。</param>
     /// <param name="initialSessionId">初始会话标识。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>进程退出码。</returns>
@@ -381,6 +408,7 @@ internal static class Program
         IToolRegistry toolRegistry,
         ConsoleRenderer renderer,
         ISessionStore sessionStore,
+        TracingOptions tracing,
         string? initialSessionId,
         CancellationToken ct)
     {
@@ -474,6 +502,8 @@ internal static class Program
             var result = sessionId is null
                 ? await agent.RunAsync(line, ct).ConfigureAwait(false)
                 : await agent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
+
+            WriteTimeline(renderer, tracing);
 
             Console.WriteLine();
             Console.WriteLine("────────────");
