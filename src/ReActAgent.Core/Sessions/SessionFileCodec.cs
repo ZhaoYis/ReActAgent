@@ -1,0 +1,218 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ReActAgent.Abstractions.Models;
+
+namespace ReActAgent.Core.Sessions;
+
+/// <summary>
+/// 负责会话快照与磁盘 JSON 之间的转换。
+/// </summary>
+/// <remarks>
+/// <para>刻意使用中间文档类型而不是直接序列化 <see cref="AgentSession"/>：
+/// 领域模型是 <c>required init</c> 的不可变记录，直接反序列化会让"文件缺字段"
+/// 变成难以定位的构造失败；中间类型允许逐字段容错与显式校验。</para>
+/// <para>文件里保存一个显式版本号：读到高于当前实现版本的文档时直接失败，
+/// 而不是按当前版本的语义猜测旧数据的内容。</para>
+/// </remarks>
+internal sealed class SessionFileCodec
+{
+    /// <summary>
+    /// 当前写入的文档版本号。
+    /// </summary>
+    public const int CurrentVersion = 1;
+
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        WriteIndented = false,
+
+        // 落盘格式使用 camelCase：文件是跨进程、跨版本的可读产物，
+        // 键名保持与协议字段一致的常见写法，便于人工排查。
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    /// <summary>
+    /// 把会话快照编码为 JSON 文本。
+    /// </summary>
+    /// <param name="session">待编码的会话快照。</param>
+    /// <returns>JSON 文本。</returns>
+    public string Serialize(AgentSession session)
+    {
+        var document = new SessionDocument
+        {
+            Version = CurrentVersion,
+            SessionId = session.SessionId,
+            CreatedAt = session.CreatedAt,
+            UpdatedAt = session.UpdatedAt,
+            Metadata = session.Metadata.Count == 0
+                ? null
+                : new Dictionary<string, string>(session.Metadata, StringComparer.Ordinal),
+            Messages = session.Messages.Select(MessageDocument.From).ToList(),
+        };
+
+        return JsonSerializer.Serialize(document, SerializerOptions);
+    }
+
+    /// <summary>
+    /// 把 JSON 文本解码为会话快照。
+    /// </summary>
+    /// <param name="json">JSON 文本。</param>
+    /// <returns>解码得到的会话快照。</returns>
+    /// <exception cref="Abstractions.Exceptions.SessionStorageException">文本不是合法 JSON、结构不完整或版本过新时抛出。</exception>
+    public AgentSession Deserialize(string json)
+    {
+        SessionDocument? document;
+
+        try
+        {
+            document = JsonSerializer.Deserialize<SessionDocument>(json, SerializerOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new Abstractions.Exceptions.SessionStorageException(
+                $"会话文件不是合法的 JSON：{ex.Message}", ex);
+        }
+
+        if (document is null)
+        {
+            throw new Abstractions.Exceptions.SessionStorageException("会话文件内容为空。");
+        }
+
+        if (document.Version > CurrentVersion)
+        {
+            throw new Abstractions.Exceptions.SessionStorageException(
+                $"会话文件版本 {document.Version} 高于当前实现支持的版本 {CurrentVersion}。");
+        }
+
+        if (string.IsNullOrWhiteSpace(document.SessionId))
+        {
+            throw new Abstractions.Exceptions.SessionStorageException("会话文件缺少会话标识。");
+        }
+
+        var messages = new List<ChatMessage>();
+
+        foreach (var message in document.Messages ?? [])
+        {
+            messages.Add(message.ToChatMessage());
+        }
+
+        return new AgentSession
+        {
+            SessionId = document.SessionId,
+            CreatedAt = document.CreatedAt,
+            UpdatedAt = document.UpdatedAt,
+            Metadata = document.Metadata is null
+                ? new Dictionary<string, string>(StringComparer.Ordinal)
+                : new Dictionary<string, string>(document.Metadata, StringComparer.Ordinal),
+            Messages = messages,
+        };
+    }
+
+    /// <summary>
+    /// 只读取会话文件中的会话标识，避免为列举会话加载完整历史。
+    /// </summary>
+    /// <param name="json">JSON 文本。</param>
+    /// <returns>会话标识；文件不可解析时返回 <see langword="null"/>。</returns>
+    public string? TryReadSessionId(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.TryGetProperty("sessionId", out var id)
+                ? id.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            // 列举场景下遇到损坏文件不应中断整体流程：跳过即可。
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 会话文件的文档结构。
+    /// </summary>
+    private sealed class SessionDocument
+    {
+        public int Version { get; init; } = CurrentVersion;
+
+        public string SessionId { get; init; } = string.Empty;
+
+        public DateTimeOffset CreatedAt { get; init; }
+
+        public DateTimeOffset UpdatedAt { get; init; }
+
+        public Dictionary<string, string>? Metadata { get; init; }
+
+        public List<MessageDocument>? Messages { get; init; }
+    }
+
+    /// <summary>
+    /// 单条消息的文档结构。
+    /// </summary>
+    private sealed class MessageDocument
+    {
+        public string Role { get; init; } = nameof(ChatRole.User);
+
+        public string Content { get; init; } = string.Empty;
+
+        public List<ToolCallDocument>? ToolCalls { get; init; }
+
+        public string? ToolCallId { get; init; }
+
+        public static MessageDocument From(ChatMessage message) => new()
+        {
+            Role = message.Role.ToString(),
+            Content = message.Content,
+            ToolCalls = message.ToolCalls.Count == 0
+                ? null
+                : message.ToolCalls.Select(ToolCallDocument.From).ToList(),
+            ToolCallId = message.ToolCallId,
+        };
+
+        public ChatMessage ToChatMessage()
+        {
+            var role = Enum.TryParse<ChatRole>(Role, ignoreCase: true, out var parsed)
+                ? parsed
+                : throw new Abstractions.Exceptions.SessionStorageException(
+                    $"会话文件中的消息角色 '{Role}' 无法识别。");
+
+            var toolCalls = (ToolCalls ?? [])
+                .Select(call => new ToolCall
+                {
+                    Id = call.Id,
+                    FunctionName = call.FunctionName,
+                    ArgumentsJson = call.ArgumentsJson,
+                })
+                .ToList();
+
+            return new ChatMessage
+            {
+                Role = role,
+                Content = Content,
+                ToolCalls = toolCalls,
+                ToolCallId = ToolCallId,
+            };
+        }
+    }
+
+    /// <summary>
+    /// 工具调用的文档结构。
+    /// </summary>
+    private sealed class ToolCallDocument
+    {
+        public string Id { get; init; } = string.Empty;
+
+        public string FunctionName { get; init; } = string.Empty;
+
+        public string ArgumentsJson { get; init; } = "{}";
+
+        public static ToolCallDocument From(ToolCall call) => new()
+        {
+            Id = call.Id,
+            FunctionName = call.FunctionName,
+            ArgumentsJson = call.ArgumentsJson,
+        };
+    }
+}

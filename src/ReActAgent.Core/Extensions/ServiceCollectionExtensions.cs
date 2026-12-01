@@ -57,9 +57,19 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ITraceSink>(NullTraceSink.Instance);
 
         // 会话存储必须注册：否则 Agent 拿到的会是 null，会话记忆形同虚设。
+        // 默认仍是内存存储：落盘是有副作用的行为，必须由配置显式开启。
         services.TryAddSingleton<ISessionStore>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
+
+            if (options.Storage == SessionStorageMode.FileSystem)
+            {
+                return new FileSystemSessionStore(
+                    options.StoragePath,
+                    options.MaxSessionFileBytes,
+                    options.TimeToLive);
+            }
+
             return new InMemorySessionStore(
                 options.MaxSessions,
                 options.MaxMessagesPerSession,

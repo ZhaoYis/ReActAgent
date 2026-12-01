@@ -16,6 +16,32 @@ public sealed class SessionOptions
     public const string SectionName = "Session";
 
     /// <summary>
+    /// 获取或设置会话存储的落地方式。
+    /// </summary>
+    /// <remarks>
+    /// 默认使用内存存储：进程退出即丢失，但没有任何磁盘副作用。
+    /// 需要跨进程续接时显式改为 <see cref="SessionStorageMode.FileSystem"/>。
+    /// </remarks>
+    public SessionStorageMode Storage { get; set; } = SessionStorageMode.Memory;
+
+    /// <summary>
+    /// 获取或设置文件存储的根目录。
+    /// </summary>
+    /// <remarks>
+    /// 只在 <see cref="Storage"/> 为 <see cref="SessionStorageMode.FileSystem"/> 时生效。
+    /// 目录不存在时自动创建；会话文件名由会话标识派生，不直接使用标识拼路径。
+    /// </remarks>
+    public string StoragePath { get; set; } = "./.sessions";
+
+    /// <summary>
+    /// 获取或设置单个会话文件允许的最大字节数。
+    /// </summary>
+    /// <remarks>
+    /// 超出上限时写入失败并抛出异常，不会静默丢弃历史。
+    /// </remarks>
+    public int MaxSessionFileBytes { get; set; } = 5 * 1024 * 1024;
+
+    /// <summary>
     /// 获取或设置同时保留的会话数量上限。
     /// </summary>
     /// <remarks>
