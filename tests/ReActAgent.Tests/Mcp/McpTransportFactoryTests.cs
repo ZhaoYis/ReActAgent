@@ -4,7 +4,7 @@ using ReActAgent.Mcp;
 namespace ReActAgent.Tests.Mcp;
 
 /// <summary>
-/// 验证 MCP 配置到官方 SDK 传输通道的映射规则。
+/// 验证 MCP 配置到官方 SDK 传输选项的映射规则。
 /// </summary>
 public sealed class McpTransportFactoryTests
 {
@@ -26,12 +26,35 @@ public sealed class McpTransportFactoryTests
         transport.Should().BeOfType<StdioClientTransport>();
     }
 
+    [Fact]
+    public void CreateStdioOptions_配置完整_映射到SDK选项()
+    {
+        var options = new McpServerOptions
+        {
+            Name = "demo",
+            Transport = "stdio",
+            Command = "node",
+            Arguments = { "server.js", "--flag" },
+            WorkingDirectory = "/tmp",
+            Environment = { ["TOKEN"] = "x" },
+            TimeoutSeconds = 12,
+        };
+
+        var sdkOptions = SdkMcpTransportFactory.CreateStdioOptions(options);
+
+        sdkOptions.Command.Should().Be("node");
+        sdkOptions.Arguments.Should().Equal("server.js", "--flag");
+        sdkOptions.WorkingDirectory.Should().Be("/tmp");
+        sdkOptions.EnvironmentVariables!["TOKEN"].Should().Be("x");
+        sdkOptions.ShutdownTimeout.Should().Be(TimeSpan.FromSeconds(12));
+    }
+
     [Theory]
-    [InlineData("http")]
-    [InlineData("https")]
-    [InlineData("sse")]
-    [InlineData("streamable-http")]
-    public void Create_http类传输_生成HTTP传输通道(string transport)
+    [InlineData("http", HttpTransportMode.AutoDetect)]
+    [InlineData("https", HttpTransportMode.AutoDetect)]
+    [InlineData("sse", HttpTransportMode.Sse)]
+    [InlineData("streamable-http", HttpTransportMode.StreamableHttp)]
+    public void Create_http类传输_按配置映射传输模式(string transport, HttpTransportMode expected)
     {
         var factory = new SdkMcpTransportFactory();
 
@@ -43,6 +66,87 @@ public sealed class McpTransportFactoryTests
         });
 
         created.Should().BeOfType<HttpClientTransport>();
+
+        var sdkOptions = SdkMcpTransportFactory.CreateHttpOptions(
+            new McpServerOptions { Name = "demo", Transport = transport, Url = "https://example.com/mcp" },
+            expected);
+
+        sdkOptions.TransportMode.Should().Be(expected);
+    }
+
+    [Fact]
+    public void CreateHttpOptions_配置附加头与会话标识_映射到SDK选项()
+    {
+        var options = new McpServerOptions
+        {
+            Name = "demo",
+            Transport = "http",
+            Url = "https://example.com/mcp",
+            Headers = { ["X-Tenant"] = "team-a" },
+            SessionId = "session-42",
+            TimeoutSeconds = 9,
+        };
+
+        var sdkOptions = SdkMcpTransportFactory.CreateHttpOptions(options, HttpTransportMode.AutoDetect);
+
+        sdkOptions.AdditionalHeaders!["X-Tenant"].Should().Be("team-a");
+        sdkOptions.KnownSessionId.Should().Be("session-42");
+        sdkOptions.ConnectionTimeout.Should().Be(TimeSpan.FromSeconds(9));
+    }
+
+    [Fact]
+    public void CreateHttpOptions_配置OAuth_映射到SDK选项()
+    {
+        var options = new McpServerOptions
+        {
+            Name = "demo",
+            Transport = "http",
+            Url = "https://example.com/mcp",
+            OAuth = new McpOAuthOptions
+            {
+                ClientId = "client",
+                RedirectUri = "https://localhost/callback",
+                Scopes = { "mcp:read" },
+            },
+        };
+
+        var sdkOptions = SdkMcpTransportFactory.CreateHttpOptions(options, HttpTransportMode.AutoDetect);
+
+        sdkOptions.OAuth.Should().NotBeNull();
+        sdkOptions.OAuth!.ClientId.Should().Be("client");
+        sdkOptions.OAuth.RedirectUri.Should().Be(new Uri("https://localhost/callback"));
+        sdkOptions.OAuth.Scopes.Should().Equal("mcp:read");
+    }
+
+    [Fact]
+    public void CreateHttpOptions_密钥指向环境变量_优先取环境变量中的值()
+    {
+        const string VariableName = "REACTAGENT_TEST_MCP_CLIENT_SECRET";
+        Environment.SetEnvironmentVariable(VariableName, "来自环境变量");
+
+        try
+        {
+            var options = new McpServerOptions
+            {
+                Name = "demo",
+                Transport = "http",
+                Url = "https://example.com/mcp",
+                OAuth = new McpOAuthOptions
+                {
+                    RedirectUri = "https://localhost/callback",
+                    ClientSecret = "写在配置里的值",
+                    ClientSecretEnvironmentVariable = VariableName,
+                },
+            };
+
+            var sdkOptions = SdkMcpTransportFactory.CreateHttpOptions(options, HttpTransportMode.AutoDetect);
+
+            sdkOptions.OAuth!.ClientSecret.Should().Be("来自环境变量");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(VariableName, null);
+        }
     }
 
     [Fact]
@@ -81,6 +185,23 @@ public sealed class McpTransportFactoryTests
     }
 
     [Fact]
+    public void Create_http协议不受支持_抛出McpException而不是裸异常()
+    {
+        var factory = new SdkMcpTransportFactory();
+
+        var act = () => factory.Create(new McpServerOptions
+        {
+            Name = "demo",
+            Transport = "http",
+            Url = "ftp://example.com/mcp",
+        });
+
+        // 必须是 McpException：注册表按服务器逐个降级，只认这一种异常。
+        var exception = act.Should().Throw<McpException>().Which;
+        exception.Message.Should().Contain("只允许 http 与 https");
+    }
+
+    [Fact]
     public void Create_未知传输方式_抛出McpException并列出可选值()
     {
         var factory = new SdkMcpTransportFactory();
@@ -111,26 +232,5 @@ public sealed class McpTransportFactoryTests
         });
 
         act.Should().Throw<McpException>().Which.Message.Should().Contain("RedirectUri");
-    }
-
-    [Fact]
-    public void Create_http配置完整OAuth_生成传输通道()
-    {
-        var factory = new SdkMcpTransportFactory();
-
-        var act = () => factory.Create(new McpServerOptions
-        {
-            Name = "demo",
-            Transport = "http",
-            Url = "https://example.com/mcp",
-            OAuth = new McpOAuthOptions
-            {
-                ClientId = "client",
-                RedirectUri = "https://localhost/callback",
-                Scopes = { "mcp:read" },
-            },
-        });
-
-        act.Should().NotThrow();
     }
 }

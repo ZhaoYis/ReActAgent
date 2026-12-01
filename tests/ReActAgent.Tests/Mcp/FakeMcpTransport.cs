@@ -41,6 +41,11 @@ public sealed class FakeMcpTransport : IClientTransport
     public string Name => "fake-mcp";
 
     /// <summary>
+    /// 获取会话是否已被释放。
+    /// </summary>
+    public bool Disposed { get; private set; }
+
+    /// <summary>
     /// 建立连接。
     /// </summary>
     /// <param name="ct">取消令牌。</param>
@@ -89,6 +94,7 @@ public sealed class FakeMcpTransport : IClientTransport
 
         public ValueTask DisposeAsync()
         {
+            _owner.Disposed = true;
             _owner._inbound.Writer.TryComplete();
             return ValueTask.CompletedTask;
         }

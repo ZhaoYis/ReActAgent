@@ -84,6 +84,9 @@ public sealed class McpToolRegistryTests
         // 释放后再次调用必须失败：否则子进程与 HTTP 连接会残留。
         var act = async () => await client.ListToolsAsync();
         await act.Should().ThrowAsync<ObjectDisposedException>();
+
+        // 底层传输也必须被释放，否则 stdio 子进程会变成孤儿进程。
+        transport.Disposed.Should().BeTrue();
     }
 
     [Fact]
