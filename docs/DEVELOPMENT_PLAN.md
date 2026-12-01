@@ -41,7 +41,7 @@
 ┌────────────────────────────────────────────────────────────┐
 │  ReActAgent.Cli            演示宿主：REPL / 单次问答          │
 ├────────────────────────────────────────────────────────────┤
-│  ReActAgent.Mcp            MCP 客户端（JSON-RPC/stdio/http）  │
+│  ReActAgent.Mcp            MCP 客户端（官方 SDK 适配层）      │
 ├────────────────────────────────────────────────────────────┤
 │  ReActAgent.Tools          工具集 + 注册表 + Schema 生成      │
 ├────────────────────────────────────────────────────────────┤
@@ -299,10 +299,13 @@ public interface ISkillProvider
 
 ## 6. MCP 集成设计
 
-- 传输：`IMcpTransport` 抽象，两种实现 —— `StdioMcpTransport`（启动子进程，stdin/stdout JSON-RPC 2.0）、`HttpMcpTransport`（Streamable HTTP）。
-- `McpClient`：负责 `initialize` → `tools/list` → `tools/call` 协议流程，维护会话 id 与超时。
+> 2026-12 变更：MCP 协议层改用官方 `ModelContextProtocol.Core` SDK（Apache-2.0），
+> 自实现的 JSON-RPC 2.0 与传输层已删除。实施计划见 [MCP_SDK_REFACTOR_PLAN.md](MCP_SDK_REFACTOR_PLAN.md)。
+
+- 传输：`McpTransportFactory` 把配置映射为官方 SDK 的传输 —— `StdioClientTransport`（启动子进程，stdin/stdout）、`HttpClientTransport`（Streamable HTTP，支持 SSE 自动回退、会话恢复、附加头与 OAuth）。
+- `McpClient`：适配层，封装 SDK 的握手（`initialize`）、`tools/list` 与 `tools/call`，并把 SDK 异常映射为本项目的 `McpException`。
 - `McpToolRegistry : IToolRegistry`：把 MCP 的 tool 描述映射为 `ITool`，因此可与内置 `ToolRegistry` 通过 `CompositeToolRegistry` 合并，对 Agent 完全透明。
-- 配置：`appsettings.json` 的 `Mcp:Servers` 数组（name / transport / command / args / url / env），支持多服务器。
+- 配置：`appsettings.json` 的 `Mcp:Servers` 数组（name / transport / command / args / url / env / headers / oauth），支持多服务器。
 - 失败降级：MCP 服务器不可用时不影响内置工具与主流程，仅记录告警并跳过该服务器。
 
 ---
@@ -387,7 +390,9 @@ public interface ISkillProvider
 
 `xunit` / `xunit.runner.visualstudio` / `FluentAssertions` / `Microsoft.NET.Test.Sdk` / `Microsoft.Extensions.Options` / `Microsoft.Extensions.Logging.Abstractions`（测试用 stub）。
 
-**明确不引入**：任何模型厂商 SDK（OpenAI/Azure/DeepSeek/Qwen 等）、任何 MCP SDK（自实现 JSON-RPC，保持轻量）、任何 DI 容器以外的重型框架。
+**明确不引入**：任何模型厂商 SDK（OpenAI/Azure/DeepSeek/Qwen 等）、官方 `ModelContextProtocol` 之外的任何 MCP 实现、任何 DI 容器以外的重型框架。
+
+**已引入**：官方 MCP C# SDK 的 `ModelContextProtocol.Core`（Apache-2.0，只取客户端能力，不引入含宿主与 DI 扩展的主包）。
 
 ---
 

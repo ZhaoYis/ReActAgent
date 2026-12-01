@@ -20,10 +20,15 @@
 
     <!--
       YAML 解析：用于读取技能包 SKILL.md 的 frontmatter。
-      YamlDotNet 为 MIT 许可、零传递依赖，是本项目唯一的非 Microsoft 体系第三方依赖；
-      协议适配与 MCP 仍全部手写，不引入任何厂商 SDK。
+      YamlDotNet 为 MIT 许可、零传递依赖，是本项目唯一的非 Microsoft 体系第三方依赖。
     -->
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+
+    <!--
+      官方 MCP C# SDK：只取 Core 包（客户端能力），不引入含宿主与 DI 扩展的主包。
+      Apache-2.0 许可；传递依赖 Microsoft.Extensions.AI.Abstractions（net10.0 下无额外依赖）。
+    -->
+    <PackageVersion Include="ModelContextProtocol.Core" Version="2.4.0" />
   </ItemGroup>
 
   <ItemGroup Label="Test">

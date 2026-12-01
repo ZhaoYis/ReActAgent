@@ -64,11 +64,12 @@ ReActAgent.Cli
 | `ReActAgent.Core` | ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪 | Abstractions |
 | `ReActAgent.OpenAI` | OpenAI 协议适配器（DTO、映射、HTTP、SSE） | Abstractions |
 | `ReActAgent.Tools` | 工具实现、注册表、JSON Schema 生成、技能装载 | Abstractions |
-| `ReActAgent.Mcp` | MCP 客户端与 MCP 工具注册表 | Abstractions |
+| `ReActAgent.Mcp` | MCP 客户端与 MCP 工具注册表（基于官方 `ModelContextProtocol` SDK） | Abstractions |
 | `ReActAgent.Cli` | 演示宿主、配置装配 | 全部实现层 |
 
 > 第三方包只允许出现在实现层：`Tools` 引入 `YamlDotNet`（MIT、零传递依赖）解析技能包
-> 的 frontmatter；其余协议适配与 MCP 仍全部手写，不引入任何厂商 SDK 或 MCP SDK。
+> 的 frontmatter；`Mcp` 引入官方 MCP C# SDK（`ModelContextProtocol.Core`，Apache-2.0）承担协议实现；
+> 其余协议适配仍全部手写，不引入任何模型厂商 SDK。
 
 **禁止项（违反即需重构）**
 
@@ -77,7 +78,9 @@ ReActAgent.Cli
 - ❌ 任何实现层之间互相引用（`Tools` ↔ `OpenAI` 也不行）。
 - ❌ 在 `Abstractions` 中出现 HTTP / 文件系统 / 进程等基础设施细节。
 - ❌ 引入任何模型厂商 SDK（OpenAI / Azure / DeepSeek / Qwen 等）——协议必须手写，保持可扩展。
-- ❌ 引入任何 MCP SDK——MCP 走自实现的 JSON-RPC 2.0。
+- ❌ 引入官方 `ModelContextProtocol` 之外的任何 MCP 实现（含第三方 MCP SDK 或厂商自研的 MCP 客户端）——
+  MCP 协议只允许通过官方 SDK 接入，避免多套协议实现并存导致行为分叉。
+- ❌ 在 `ReActAgent.Mcp` 之外直接使用 MCP SDK 类型——MCP 相关类型只允许经由本项目的适配层暴露。
 
 ---
 
@@ -449,10 +452,11 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 ### 7.4 新增一个 MCP 传输协议
 
-1. 实现 `IMcpTransport`，返回 JSON-RPC 消息流。
-2. 在 `McpOptions` 增加配置项。
+1. 在 `McpTransportFactory` 中把新的传输方式映射为官方 SDK 的 `IClientTransport` 实现。
+2. 在 `McpOptions` 增加配置项（含传输方式取值）。
 3. MCP 工具命名统一加服务器前缀（如 `mcp__github__create_issue`）避免冲突。
 4. MCP 服务器不可用时**只告警不中断**主流程。
+5. 不在 `ReActAgent.Mcp` 之外直接引用 SDK 类型。
 
 ---
 
@@ -548,6 +552,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | `docs/REMEDIATION_PLAN.md` | 遗留问题的逐项修复计划与执行记录 |
 | `docs/SKILL_DESIGN.md` | 技能注入与使用的设计方案 |
 | `docs/SKILL_IMPLEMENTATION_PLAN.md` | 技能支持的实施任务计划 |
+| `docs/MCP_SDK_REFACTOR_PLAN.md` | MCP 接入官方 SDK 的实施计划 |
 | `docs/ACCEPTANCE_CHECKLIST.md` | 验收清单（可执行命令） |
 | `docs/ARCHITECTURE.md` | 分层详解与数据流 |
 | `docs/USAGE.md` | 配置项、CLI 用法、工具清单、服务商配置 |
@@ -555,3 +560,9 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 ---
 
 **规范维护**：本文件随架构演进更新。任何规范变更必须（1）在本文件留痕修改原因，（2）同步 `docs/DEVELOPMENT_PLAN.md` 中受影响章节。
+
+### 规范变更记录
+
+| 日期 | 变更 | 原因 |
+|---|---|---|
+| 2026-12 | 第 3 章允许 `ReActAgent.Mcp` 引入官方 `ModelContextProtocol.Core`（Apache-2.0），并禁止引入官方之外的任何 MCP 实现；第 7.4 节改为"在 `McpTransportFactory` 中映射 SDK 传输" | 自实现 JSON-RPC 2.0 无法持续跟进协议演进（版本协商、会话管理、分页、重连），且已产生"MCP HTTP 传输只取首个 SSE 事件"等已知限制。改为官方 SDK 后，`ReActAgent.Mcp` 退化为适配层，工具层与装配层的对外形状保持不变；相关实施计划见 `docs/MCP_SDK_REFACTOR_PLAN.md` |
