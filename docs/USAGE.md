@@ -45,6 +45,8 @@ dotnet run --project src/ReActAgent.Cli
 | `/session <标识>` | 切换或创建会话（后续提问带上历史） |
 | `/session delete <标识>` | 删除会话 |
 | `/new` | 开启不带历史的新会话 |
+| `/grant <工具名>` | 允许当前会话直接调用该工具（跳过重复确认） |
+| `/revoke <工具名>` | 撤销当前会话对该工具的授权 |
 
 ## 4. 配置项
 
@@ -99,6 +101,9 @@ dotnet run --project src/ReActAgent.Cli
 | `SystemPrompt` | 空 | 自定义系统提示词（覆盖默认模板） |
 | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
 | `TaskTimeout` | `00:05:00` | 单次任务总时长上限 |
+| `MaxContextChars` | `0` | 单次请求允许携带的最大上下文字符数；`0` 表示不裁剪。超限时按"回合"丢弃最早的历史，系统提示词与当前这一轮永不裁剪 |
+| `ResponseFormatType` | 空 | 结构化输出类型：`json_object` 或 `json_schema`；留空表示不施加约束 |
+| `ResponseFormatSchema` | 空 | `json_schema` 模式下的 JSON Schema 文本；解析失败时放弃该约束而不中断请求 |
 
 ### Tracing 段
 
@@ -143,13 +148,35 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 
 | 键 | 默认 | 说明 |
 |---|---|---|
+| `Storage` | `Memory` | 存储方式：`Memory`（内存）或 `FileSystem`（落盘，跨进程可续接） |
+| `StoragePath` | `./.sessions` | 文件存储的根目录；会话文件名由会话标识的摘要派生，不直接使用标识拼路径 |
+| `MaxSessionFileBytes` | `5242880` | 单个会话文件大小上限，超限时写入失败并报错，不静默丢历史 |
 | `MaxSessions` | `1000` | 同时保留的会话数量上限，超出后淘汰最久未更新的会话 |
 | `MaxMessagesPerSession` | `500` | 单会话消息条数上限，超出后丢弃最早的消息 |
 | `TimeToLive` | `1.00:00:00` | 会话存活时长，超时后下次访问视为新会话；`00:00:00` 表示永不过期 |
+| `SummarizeAfterMessages` | `0` | 消息条数超过该值时触发滚动摘要；`0` 表示关闭 |
+| `KeepRecentMessages` | `20` | 滚动摘要时保留的最近消息条数下限（实际可能略多，压缩点必须落在回合边界上） |
+| `MaxSummaryChars` | `2000` | 单条摘要文本的最大字符数 |
 
 > 会话存储默认是**进程内存**实现：会话只在同一个 CLI 进程内有效，
 > 退出进程即丢失。交互模式用 `/session <标识>` 切换会话，
 > 单次模式用 `--session <标识>` 指定。
+> 改成 `Storage: FileSystem` 后会话落盘，进程重启可续接；
+> 落盘目录已被 `.gitignore` 排除，但其中含有对话内容，请自行管理其可见范围。
+
+### Approval 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `RequireApproval` | `false` | 是否要求有副作用的工具在执行前获得人工确认 |
+| `ApprovalTimeout` | `00:01:00` | 单次确认的等待时长，超时按拒绝处理 |
+
+> 开启后，只有风险等级高于只读的工具才会触发确认；
+> 未声明风险等级的工具按有副作用处理（宁可多问一次）。
+> 库内默认确认器一律拒绝：审批能力缺失不等于默认放行。
+> CLI 只在交互式终端注册控制台确认器；输入被重定向（管道、CI）时沿用拒绝实现，
+> 避免读 stdin 得到不可预期的结果。
+> 确认过的工具可以用 `/grant <工具名>` 在当前会话内授权，之后不再重复询问。
 
 ### Tools 段
 
@@ -164,6 +191,16 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `MaxHttpResponseChars` | `20000` | HTTP 响应截断 |
 | `ShellTimeoutSeconds` | `30` | Shell 超时 |
 | `ShellCommandBlacklist` | `rm`、`rmdir`、`del`、`format`、`mkfs`、`shutdown`、`reboot`、`halt`、`dd`、`chown`、`chmod`、`kill`、`killall`、`mv`、`curl`、`wget` | 按命令名匹配的黑名单，命中即拒绝执行 |
+
+### Pricing 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `Prices` | `{}` | 模型 token 单价表，键为模型标识，值为 `InputPerMillion` / `OutputPerMillion`（美元/百万 token） |
+
+> 内置表覆盖 `gpt-4o`、`gpt-4o-mini`、`gpt-4.1`、`gpt-4.1-mini`、`o3-mini`，
+> 配置里的条目会覆盖同名内置项。查不到单价时不给出费用估算（而不是报 0）。
+> 估算值不含阶梯价与缓存折扣，只用于量级判断。
 
 ### Mcp 段
 

@@ -95,6 +95,13 @@ A2A 协议互操作、完整 LLMOps。
 > Milestone 门禁）；优先落点在**既有扩展点**（见 AGENTS.md §12），不破坏现有公开契约；
 > 第三方包只允许出现在实现层（AGENTS.md §3 硬性约束）。
 >
+> **收敛与实施状态（2026-12）**：本 Roadmap 已被收敛为
+> [CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md) 中的 8 项必须能力，
+> 并已全部落地（A/B/C/D/H3/I5/B3 对应项）。下列各阶段中未被收敛进去的部分
+> （多模态、RAG 检索、多 Agent 编排、图编排、护栏规则、ask_user、挂起恢复、
+> 服务化宿主、OTel、评测体系、web_search/sql 工具、长时任务、跨厂商 failover）
+> **按原优先级继续推后**，触发条件见收敛文档第 3 节。
+>
 > 估时按单人粗略工期，与 DEVELOPMENT_PLAN §11 口径一致（人日）。
 
 ### Phase A —— 记忆升级（P0，≈3 人日）

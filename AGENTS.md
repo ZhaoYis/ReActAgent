@@ -556,6 +556,9 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | `docs/ACCEPTANCE_CHECKLIST.md` | 验收清单（可执行命令） |
 | `docs/ARCHITECTURE.md` | 分层详解与数据流 |
 | `docs/USAGE.md` | 配置项、CLI 用法、工具清单、服务商配置 |
+| `docs/CURRENT_MUST_HAVE_SCOPE.md` | 当前阶段必须具备的能力与明确推后的能力 |
+| `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` | 必须能力的落地任务计划（改动文件、风险、最小安全方案） |
+| `docs/GAP_ANALYSIS_AND_ROADMAP.md` | 与主流框架的能力差距调研与原始补齐路线 |
 
 ---
 
@@ -565,4 +568,5 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | Abstractions 新增 6 个端口：`IMessageSummarizer`、`IAgentHooks`（含 `NoOpAgentHooks`）、`IConfirmationProvider`、`IToolRiskMetadata`、`IEmbeddingModel`；Core 新增 `IToolGrantStore`。端口一律只放抽象，具体实现留在实现层 | 为会话持久化、上下文裁剪、结构化输出、可拦截管线、危险操作审批、成本估算与后续 RAG 铺路。端口先于实现落地，避免为了加能力回头改 `Abstractions` 的公开契约；范围与取舍见 `docs/CURRENT_MUST_HAVE_SCOPE.md` 与 `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` |
 | 2026-12 | 第 3 章允许 `ReActAgent.Mcp` 引入官方 `ModelContextProtocol.Core`（Apache-2.0），并禁止引入官方之外的任何 MCP 实现；第 7.4 节改为"在 `McpTransportFactory` 中映射 SDK 传输" | 自实现 JSON-RPC 2.0 无法持续跟进协议演进（版本协商、会话管理、分页、重连），且已产生"MCP HTTP 传输只取首个 SSE 事件"等已知限制。改为官方 SDK 后，`ReActAgent.Mcp` 退化为适配层，工具层与装配层的对外形状保持不变；相关实施计划见 `docs/MCP_SDK_REFACTOR_PLAN.md` |

@@ -22,6 +22,7 @@
 | M9 MCP | ✅ | 原为 JSON-RPC 2.0 自实现，现已改为官方 MCP C# SDK 适配层（见第 9 节） |
 | M10 测试 | ✅ | 215 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
 | M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md / 验收清单 |
+| M12 能力收敛（必须项） | ✅ | 会话文件持久化、上下文裁剪与滚动摘要、结构化输出、生命周期钩子、危险操作人工确认、会话级工具授权、成本估算、嵌入模型端口；详见 [CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md) |
 
 ## 2. 与原计划的主要差异
 
@@ -52,11 +53,13 @@
 | 限制 | 说明 |
 |---|---|
 | 文本模式无法并行执行工具 | 经典 ReAct 协议本身一次一个 Action |
-| 会话记忆仅内存 | `ISessionStore` 已抽象，替换实现即可持久化 |
+| 会话记忆默认仅内存 | 已新增 `FileSystemSessionStore`，把 `Session:Storage` 改为 `FileSystem` 即可跨进程续接（默认仍为内存） |
 | HTTP 工具仅 GET/HEAD | 防止对第三方产生不可逆副作用；放开需显式改代码 |
 | Shell 工具不支持管道与重定向 | 刻意绕过 shell 解析以降低注入风险 |
 | 集成测试需真实密钥 | 无密钥时 early-return 跳过，不会失败 |
-| 会话存储仅进程内存 | 跨进程续接需替换 `ISessionStore` 实现 |
+| 会话存储默认仅进程内存 | 已提供文件存储实现，需显式配置 `Session:Storage=FileSystem` |
+| 滚动摘要会额外消耗一次模型调用 | 摘要默认关闭；开启后可用 `AgentResult.EstimatedCost` 观察成本变化 |
+| 生命周期钩子不支持改写消息 | v1 只提供"观察 + 拒绝"：改写消息极易破坏工具调用与结果的配对 |
 
 ## 5. 遗留问题修复记录
 
