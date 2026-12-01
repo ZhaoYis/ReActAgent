@@ -14,7 +14,6 @@ using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Mcp;
-using ReActAgent.Mcp.Extensions;
 using ReActAgent.OpenAI;
 using ReActAgent.OpenAI.Extensions;
 using ReActAgent.Tools;
@@ -41,8 +40,6 @@ internal static class Program
 
         var configuration = BuildConfiguration();
         var renderer = new ConsoleRenderer();
-        var tracingOptions = new TracingOptions();
-        configuration.GetSection(TracingOptions.SectionName).Bind(tracingOptions);
 
         // MCP 配置只绑定一次：工具发现与依赖注入共用同一份配置。
         var mcpOptions = new McpOptions();
@@ -58,10 +55,13 @@ internal static class Program
         // 工具发现需要建立连接，而容器解析是同步的。
         await using var mcpRegistry = await CreateMcpRegistryAsync(mcpOptions, bootstrapLoggerFactory).ConfigureAwait(false);
 
-        var services = BuildServices(configuration, cli, renderer, mcpOptions, mcpRegistry);
+        var services = BuildServices(configuration, cli, renderer, mcpRegistry);
 
         await using var provider = services.BuildServiceProvider();
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ReActAgent.Cli");
+
+        // 轨迹配置从容器取单一来源：手工再绑一份会与容器里的那份产生分叉。
+        var tracingOptions = provider.GetRequiredService<IOptions<TracingOptions>>().Value;
 
         var toolRegistry = provider.GetRequiredService<IToolRegistry>();
         var sessionStore = provider.GetRequiredService<ISessionStore>();
@@ -154,13 +154,11 @@ internal static class Program
     /// <param name="configuration">配置根对象。</param>
     /// <param name="cli">命令行参数。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
-    /// <param name="mcpOptions">已绑定好的 MCP 配置。</param>
     /// <param name="mcpRegistry">MCP 工具注册表；未启用 MCP 时为 <see langword="null"/>。</param>
     private static IServiceCollection BuildServices(
         IConfiguration configuration,
         CommandLineOptions cli,
         ITraceSink renderer,
-        McpOptions mcpOptions,
         McpToolRegistry? mcpRegistry)
     {
         var services = new ServiceCollection();
@@ -242,17 +240,6 @@ internal static class Program
         services.AddBuiltInTools(options =>
         {
             configuration.GetSection(ToolOptions.SectionName).Bind(options);
-        });
-
-        services.AddMcp(options =>
-        {
-            // 复用已绑定的配置副本，保证容器内的选项与实际生效的配置一致。
-            options.Enabled = mcpOptions.Enabled;
-
-            foreach (var server in mcpOptions.Servers)
-            {
-                options.Servers.Add(server);
-            }
         });
 
         services.AddSkills(options =>
