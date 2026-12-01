@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using ModelContextProtocol.Client;
 
 namespace ReActAgent.Mcp;
 
@@ -20,25 +19,25 @@ public static class McpToolRegistryFactory
         McpOptions options,
         ILoggerFactory? loggerFactory = null,
         CancellationToken ct = default) =>
-        CreateAsync(options, new SdkMcpTransportFactory(), loggerFactory, ct);
+        CreateAsync(options, new SdkMcpClientFactory(), loggerFactory, ct);
 
     /// <summary>
-    /// 按配置与指定的传输工厂创建并连接全部 MCP 服务器。
+    /// 按配置与指定的客户端工厂创建并连接全部 MCP 服务器。
     /// </summary>
     /// <param name="options">MCP 配置。</param>
-    /// <param name="transportFactory">传输通道工厂。</param>
+    /// <param name="clientFactory">客户端工厂；宿主可借此接管客户端的创建过程。</param>
     /// <param name="loggerFactory">可选的日志工厂。</param>
     /// <param name="ct">取消令牌，用于中止正在进行的连接建立。</param>
     /// <returns>已完成工具发现的注册表。</returns>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
-    internal static async Task<McpToolRegistry> CreateAsync(
+    public static async Task<McpToolRegistry> CreateAsync(
         McpOptions options,
-        IMcpTransportFactory transportFactory,
+        IMcpClientFactory clientFactory,
         ILoggerFactory? loggerFactory = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(transportFactory);
+        ArgumentNullException.ThrowIfNull(clientFactory);
 
         var logger = loggerFactory?.CreateLogger<McpClient>();
         var entries = new List<McpServerEntry>();
@@ -51,11 +50,11 @@ public static class McpToolRegistryFactory
                 continue;
             }
 
-            IClientTransport transport;
+            McpClient client;
 
             try
             {
-                transport = transportFactory.Create(server);
+                client = clientFactory.Create(server, logger, loggerFactory);
             }
             catch (McpException ex)
             {
@@ -64,7 +63,7 @@ public static class McpToolRegistryFactory
                 continue;
             }
 
-            entries.Add(new McpServerEntry(new McpClient(transport, server.Name, logger, loggerFactory)));
+            entries.Add(new McpServerEntry(client));
         }
 
         var registry = new McpToolRegistry(entries, logger);
