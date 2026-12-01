@@ -123,5 +123,10 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
     private static ReasoningStep Build(string content, IReadOnlyList<ToolCall> toolCalls, TokenUsage? usage) =>
         toolCalls.Count > 0
             ? ReasoningStep.Action(toolCalls, usage: usage)
-            : ReasoningStep.Final(content, usage: usage);
+            : string.IsNullOrWhiteSpace(content)
+                // 既没有工具调用也没有任何文本：模型没有产出可执行的东西。
+                // 按协议解析失败处理，交由 Agent 回填格式纠正提示，
+                // 而不是把空字符串当成最终答案静默收敛。
+                ? ReasoningStep.Unknown(usage: usage)
+                : ReasoningStep.Final(content, usage: usage);
 }

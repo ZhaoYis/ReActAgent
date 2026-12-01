@@ -118,6 +118,45 @@ public sealed class ReasoningTimingTests
         step.Usage!.TotalTokens.Should().Be(25);
     }
 
+    [Fact]
+    public async Task NativeToolCall_模型既无内容也无工具调用_产出Unknown而不是空答案()
+    {
+        // 空产出不能被当成最终答案：否则 Agent 会静默地以空字符串收敛。
+        var model = new ScriptedChatModel().EnqueueText(string.Empty);
+        var strategy = new NativeToolCallStrategy(model, new AgentOptions { Stream = false });
+
+        var step = await strategy.NextStepAsync(Context());
+
+        step.Kind.Should().Be(ReasoningStepKind.Unknown);
+        step.FinalAnswer.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Textual_模型既无内容也无行动_产出Unknown()
+    {
+        var model = new ScriptedChatModel().EnqueueText("   ");
+        var strategy = new TextualReasoningStrategy(model, new AgentOptions { Stream = false });
+
+        var step = await strategy.NextStepAsync(Context());
+
+        step.Kind.Should().Be(ReasoningStepKind.Unknown);
+    }
+
+    [Fact]
+    public async Task 两种模式_模型给出有效内容_都产出最终答案()
+    {
+        var nativeModel = new ScriptedChatModel().EnqueueText("答案");
+        var native = await new NativeToolCallStrategy(nativeModel, new AgentOptions { Stream = false })
+            .NextStepAsync(Context());
+
+        var textualModel = new ScriptedChatModel().EnqueueText("Final Answer: 答案");
+        var textual = await new TextualReasoningStrategy(textualModel, new AgentOptions { Stream = false })
+            .NextStepAsync(Context());
+
+        native.Kind.Should().Be(ReasoningStepKind.FinalAnswer);
+        textual.Kind.Should().Be(ReasoningStepKind.FinalAnswer);
+    }
+
     private static ReasoningContext Context() => new()
     {
         Messages = [ChatMessage.User("问题")],

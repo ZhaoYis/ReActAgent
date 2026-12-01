@@ -144,11 +144,10 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
         }
 
         // 既没有行动也没有答案：说明模型没有遵守协议格式，交由 Agent 纠正。
-        return new ReasoningStep
+        return ReasoningStep.Unknown(
+            string.IsNullOrWhiteSpace(content) ? null : content,
+            usage) with
         {
-            Kind = ReasoningStepKind.Unknown,
-            Thought = string.IsNullOrWhiteSpace(content) ? null : content,
-            Usage = usage,
             Elapsed = stopwatch.Elapsed,
             TimeToFirstToken = timeToFirstToken,
         };
