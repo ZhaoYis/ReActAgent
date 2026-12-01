@@ -10,18 +10,19 @@ namespace ReActAgent.Mcp;
 /// MCP 协议客户端，负责与服务器的握手、列工具与调工具。
 /// </summary>
 /// <remarks>
-/// <para><b>职责边界：</b>本类是适配层——协议细节由官方 MCP SDK 承担
+/// <para>职责边界：本类是适配层——协议细节由官方 MCP SDK 承担
 /// （版本协商、会话管理、分页、重连），本类只负责三件事：
 /// 建立连接、把 SDK 的工具描述映射为 <see cref="McpToolDescriptor"/>、
 /// 把 SDK 的异常与结果映射为本项目的契约。</para>
-/// <para><b>线程安全：</b>连接建立通过信号量串行化，连接完成后可并发调用工具。</para>
-/// <para><b>失败语义：</b>SDK 抛出的异常统一转换为 <see cref="McpException"/>；
+/// <para>线程安全：连接建立通过信号量串行化，连接完成后可并发调用工具。</para>
+/// <para>失败语义：SDK 抛出的异常统一转换为 <see cref="McpException"/>；
 /// 传输层异常原样上抛；取消原样上抛，不被转换成错误结果。</para>
 /// </remarks>
 public sealed class McpClient : IAsyncDisposable
 {
     private readonly IClientTransport _transport;
     private readonly string _serverName;
+    private readonly TimeSpan? _initializationTimeout;
     private readonly ILogger _logger;
     private readonly ILoggerFactory? _loggerFactory;
     private readonly SemaphoreSlim _connectGate = new(1, 1);
@@ -37,7 +38,12 @@ public sealed class McpClient : IAsyncDisposable
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <exception cref="McpException">配置缺失或传输方式不受支持时抛出。</exception>
     public McpClient(McpServerOptions options, ILogger? logger = null, ILoggerFactory? loggerFactory = null)
-        : this(CreateTransport(options), options.Name, logger, loggerFactory)
+        : this(
+            CreateTransport(options),
+            options.Name,
+            logger,
+            loggerFactory,
+            TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds)))
     {
     }
 
@@ -48,8 +54,14 @@ public sealed class McpClient : IAsyncDisposable
     /// <param name="serverName">服务器名称，用于日志与错误信息。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="loggerFactory">可选的日志工厂。</param>
+    /// <param name="initializationTimeout">可选的握手超时；为 <see langword="null"/> 时沿用 SDK 默认值。</param>
     /// <exception cref="ArgumentNullException"><paramref name="transport"/> 为 <see langword="null"/> 时抛出。</exception>
-    internal McpClient(IClientTransport transport, string serverName, ILogger? logger = null, ILoggerFactory? loggerFactory = null)
+    internal McpClient(
+        IClientTransport transport,
+        string serverName,
+        ILogger? logger = null,
+        ILoggerFactory? loggerFactory = null,
+        TimeSpan? initializationTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentException.ThrowIfNullOrWhiteSpace(serverName);
@@ -58,6 +70,7 @@ public sealed class McpClient : IAsyncDisposable
         _serverName = serverName;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         _loggerFactory = loggerFactory;
+        _initializationTimeout = initializationTimeout;
     }
 
     /// <summary>
@@ -93,8 +106,12 @@ public sealed class McpClient : IAsyncDisposable
             }
 
             // 握手由 SDK 完成：包含 initialize 请求与 initialized 通知。
+            var clientOptions = _initializationTimeout is null
+                ? null
+                : new McpClientOptions { InitializationTimeout = _initializationTimeout.Value };
+
             _client = await SdkMcpClient
-                .CreateAsync(_transport, clientOptions: null, loggerFactory: _loggerFactory, ct)
+                .CreateAsync(_transport, clientOptions, loggerFactory: _loggerFactory, ct)
                 .ConfigureAwait(false);
 
             _logger.LogDebug("MCP 服务器 {Server} 初始化完成。", _serverName);
@@ -110,8 +127,10 @@ public sealed class McpClient : IAsyncDisposable
                 ex,
                 _serverName);
         }
-        catch (Exception ex) when (ex is HttpRequestException or ClientTransportClosedException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or ClientTransportClosedException or IOException or TimeoutException)
         {
+            // TimeoutException 是 SDK 在初始化超时时抛出的，同样归一为 McpException，
+            // 否则调用方要同时处理两种异常类型。
             throw new McpException(
                 $"MCP 服务器 {_serverName} 连接失败：{ex.Message}",
                 ex,
@@ -227,7 +246,8 @@ public sealed class McpClient : IAsyncDisposable
             }
         }
 
-        _connectGate.Dispose();
+        // 信号量故意不释放：并发调用 InitializeAsync 时可能仍有等待者，
+        // 释放会让它们抛 ObjectDisposedException，而信号量本身没有需要释放的句柄。
     }
 
     /// <summary>
@@ -269,7 +289,7 @@ public sealed class McpClient : IAsyncDisposable
     {
         if (string.IsNullOrWhiteSpace(argumentsJson))
         {
-            return new Dictionary<string, object?>(StringComparer.Ordinal);
+            return EmptyArguments();
         }
 
         try
@@ -278,7 +298,7 @@ public sealed class McpClient : IAsyncDisposable
 
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
-                return new Dictionary<string, object?>(StringComparer.Ordinal);
+                return EmptyArguments();
             }
 
             var arguments = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -292,7 +312,17 @@ public sealed class McpClient : IAsyncDisposable
         }
         catch (JsonException)
         {
-            return new Dictionary<string, object?>(StringComparer.Ordinal);
+            return EmptyArguments();
         }
     }
+
+    /// <summary>
+    /// 构造空的参数集合。
+    /// </summary>
+    /// <remarks>
+    /// 每次都返回新实例：SDK 可能持有并改写传入的字典，
+    /// 共享同一个可变实例会把一次调用的参数泄漏到另一次调用。
+    /// </remarks>
+    private static IReadOnlyDictionary<string, object?> EmptyArguments() =>
+        new Dictionary<string, object?>(StringComparer.Ordinal);
 }

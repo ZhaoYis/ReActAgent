@@ -69,8 +69,12 @@ public sealed class McpServerOptions
         new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>
-    /// 获取或设置连接与请求的超时秒数。
+    /// 获取或设置建立连接与完成握手的超时秒数。
     /// </summary>
+    /// <remarks>
+    /// 该值只作用于连接建立与初始化握手；
+    /// 单次工具调用的超时由 Agent 侧的 <c>Agent:ToolTimeout</c> 控制。
+    /// </remarks>
     public int TimeoutSeconds { get; set; } = 30;
 
     /// <summary>
@@ -90,6 +94,15 @@ public sealed class McpServerOptions
     /// </remarks>
     public IDictionary<string, string> Headers { get; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 获取或设置 http 传输要恢复的会话标识。
+    /// </summary>
+    /// <remarks>
+    /// 留空表示新建会话。填写此前会话返回的标识即可在进程重启后恢复该会话，
+    /// 适用于 Streamable HTTP 传输。
+    /// </remarks>
+    public string? SessionId { get; set; }
 
     /// <summary>
     /// 获取或设置 http 传输的 OAuth 鉴权配置。
