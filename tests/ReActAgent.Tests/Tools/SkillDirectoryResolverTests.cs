@@ -65,9 +65,10 @@ public sealed class SkillDirectoryResolverTests
     }
 
     [Fact]
-    public void TryResolve_相对路径在仓库根下存在_回退到仓库根解析()
+    public void TryResolve_相对路径不存在_不做仓库根猜测只按工作目录与应用目录尝试()
     {
-        // 构造一个"仓库"：根目录带解决方案文件，技能放在仓库根的子目录下。
+        // 上层目录带着解决方案文件，但解析不应因此向上猜测仓库根：
+        // 基准只有当前工作目录与应用目录两个，含义必须明确。
         var repository = CreateTempDirectory();
         File.WriteAllText(Path.Combine(repository, "ReActAgent.slnx"), string.Empty);
         Directory.CreateDirectory(Path.Combine(repository, "samples", "skills"));
@@ -78,21 +79,38 @@ public sealed class SkillDirectoryResolverTests
 
         try
         {
-            // 当前工作目录在子目录里：相对路径在这里不存在，必须回退到仓库根。
             Directory.SetCurrentDirectory(workingDirectory);
             var ok = SkillDirectoryResolver.TryResolve("./samples/skills", out var resolved, out var attempts);
 
-            ok.Should().BeTrue();
-            // 期望值基于已解析的真实路径：macOS 上临时目录本身是符号链接，
-            // 解析器是从已解析的当前工作目录向上找仓库根的。
-            var expectedRoot = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", ".."));
-            resolved.Should().Be(Path.GetFullPath(Path.Combine(expectedRoot, "samples", "skills")));
-            attempts.Should().HaveCountGreaterThan(1);
+            ok.Should().BeFalse();
+            resolved.Should().BeNull();
+            attempts.Should().HaveCount(2);
+            attempts[0].Should().StartWith(Path.GetFullPath(Directory.GetCurrentDirectory()));
         }
         finally
         {
             Directory.SetCurrentDirectory(original);
             Directory.Delete(repository, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TryResolve_相对路径_候选基准为当前工作目录与应用目录()
+    {
+        var original = Directory.GetCurrentDirectory();
+
+        try
+        {
+            Directory.SetCurrentDirectory(original);
+            SkillDirectoryResolver.TryResolve("./不存在的目录", out _, out var attempts).Should().BeFalse();
+
+            attempts.Should().HaveCount(2);
+            attempts[0].Should().StartWith(Path.GetFullPath(Directory.GetCurrentDirectory()));
+            attempts[1].Should().StartWith(Path.GetFullPath(AppContext.BaseDirectory));
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(original);
         }
     }
 

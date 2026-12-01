@@ -312,13 +312,15 @@ MCP 此前是自实现的 JSON-RPC 2.0：自己维护请求 id 匹配、读取�
 
 | 项 | 处理 |
 |---|---|
-| 目录解析 | 新增 `SkillDirectoryResolver`：绝对路径直接用；相对路径按「当前工作目录 → 仓库根 → 应用目录」依次取第一个存在者。仓库根通过向上查找 `ReActAgent.slnx` / `ReActAgent.sln` / `.git` 判定 |
+| 目录解析 | 新增 `SkillDirectoryResolver`：绝对路径直接用；相对路径按「当前工作目录 → 应用目录」依次取第一个存在者。不做向上查找仓库根目录之类的隐式猜测——基准明确比"猜对路径"更重要 |
 | 告警可诊断 | 目录不存在时，日志列出**尝试过的全部绝对路径**，并新增一条 info 日志说明目录最终解析到哪里 |
 | 覆盖提示 | `USAGE.md` 写明解析规则，并提示 Debug 下 `appsettings.Development.json` 会覆盖 `appsettings.json` 的同名配置段 |
-| 测试 | 新增 `SkillDirectoryResolverTests`（绝对/相对/仓库根回退/`~` 展开）与既有技能用例，69 项技能相关测试全绿 |
+| 测试 | 新增 `SkillDirectoryResolverTests`（绝对/相对/候选基准/`~` 展开/不做仓库根猜测）与既有技能用例，70 项技能相关测试全绿 |
 
 ### 10.3 验证
 
-从 `src/ReActAgent.Cli`、从输出目录启动，技能目录均解析到仓库的 `samples/skills`；
-从仓库外启动时给出可定位的告警。真实模型端到端跑通：
+从仓库根启动，技能目录解析到 `samples/skills`；从其它目录启动时给出可定位的告警
+（列出尝试过的绝对路径）。真实模型端到端跑通：
 模型看到技能清单 → 调用 `load_skill(name="demo-skill")` → 读到正文 → 给出概括。
+
+> 相对路径依赖启动目录：需要从任意目录都能加载时，请在配置里写绝对路径。
