@@ -35,6 +35,7 @@
       导致测试项目的输出里也会出现可能含真实密钥的开发环境配置。
       改用下方目标显式复制，只影响本项目自己的输出与发布目录。
     -->
+    <AppConfiguration Include="appsettings.Development.json" />
     <AppConfiguration Include="appsettings.json" />
 
     <!--
