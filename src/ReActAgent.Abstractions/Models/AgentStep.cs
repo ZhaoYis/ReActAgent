@@ -131,4 +131,13 @@ public sealed record AgentStep
     /// 获取使循环终止的原因；该步骤不是终止点时为 <see langword="null"/>。
     /// </summary>
     public string? TerminationReason { get; init; }
+
+    /// <summary>
+    /// 获取该步骤的估算费用（美元）。
+    /// </summary>
+    /// <remarks>
+    /// 只有最终答案步骤带有值：它是整次执行累计费用的落点。
+    /// 该值是估算值，不能当作账单金额。
+    /// </remarks>
+    public decimal? EstimatedCost { get; init; }
 }

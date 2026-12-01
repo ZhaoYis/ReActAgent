@@ -132,6 +132,8 @@ public static class ServiceCollectionExtensions
                     new ModelMessageSummarizer(model, options.MaxSummaryChars),
                     options.SummarizeAfterMessages,
                     options.KeepRecentMessages,
+                    options.KeepOriginalMessages,
+                    provider.GetService<ITraceSink>(),
                     logger);
             }
 

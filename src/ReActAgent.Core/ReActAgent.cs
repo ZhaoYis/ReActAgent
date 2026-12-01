@@ -538,6 +538,9 @@ public sealed class ReActAgent : IAgent
         var messages = batch.Messages;
         messages.Add(ChatMessage.Assistant(content));
 
+        var totalUsage = usage.Build();
+        var estimatedCost = _costEstimator?.Estimate(totalUsage, modelName);
+
         var traceStep = new AgentStep
         {
             Iteration = iteration,
@@ -547,8 +550,9 @@ public sealed class ReActAgent : IAgent
             CompletedAt = completedAt,
             Duration = completedAt - startedAt,
             Elapsed = completedAt - startedAt,
-            Usage = usage.Build(),
+            Usage = totalUsage,
             TerminationReason = terminationReason,
+            EstimatedCost = estimatedCost,
         };
 
         steps.Add(traceStep);
@@ -562,7 +566,8 @@ public sealed class ReActAgent : IAgent
             Name = terminationReason,
             TerminationReason = terminationReason,
             FinalAnswer = content,
-            Usage = usage.Build(),
+            Usage = totalUsage,
+            EstimatedCost = estimatedCost,
             DurationMs = (completedAt - startedAt).TotalMilliseconds,
         });
 
@@ -577,8 +582,6 @@ public sealed class ReActAgent : IAgent
 
         await NotifyFinalAnswerAsync(content, ct).ConfigureAwait(false);
 
-        var totalUsage = usage.Build();
-
         return new AgentResult
         {
             Content = content,
@@ -586,7 +589,7 @@ public sealed class ReActAgent : IAgent
             Usage = totalUsage,
             Iterations = iteration + 1,
             SessionId = sessionId,
-            EstimatedCost = _costEstimator?.Estimate(totalUsage, modelName),
+            EstimatedCost = estimatedCost,
         };
     }
 

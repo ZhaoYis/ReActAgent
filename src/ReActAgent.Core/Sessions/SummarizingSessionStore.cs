@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
+using ReActAgent.Core.Observability;
 
 namespace ReActAgent.Core.Sessions;
 
@@ -30,6 +31,8 @@ public sealed class SummarizingSessionStore : ISessionStore
     private readonly IMessageSummarizer _summarizer;
     private readonly int _summarizeAfterMessages;
     private readonly int _keepRecentMessages;
+    private readonly bool _keepOriginalMessages;
+    private readonly ITraceSink? _trace;
     private readonly ILogger<SummarizingSessionStore> _logger;
 
     /// <summary>
@@ -39,6 +42,8 @@ public sealed class SummarizingSessionStore : ISessionStore
     /// <param name="summarizer">摘要生成器。</param>
     /// <param name="summarizeAfterMessages">消息条数超过该阈值时触发压缩；小于 1 表示不压缩。</param>
     /// <param name="keepRecentMessages">压缩时保留的最近消息条数下限。</param>
+    /// <param name="keepOriginalMessages">压缩后是否保留被摘要的原始消息。</param>
+    /// <param name="trace">可选的轨迹输出目标；用于记录摘要内容以便复核。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <exception cref="ArgumentNullException"><paramref name="inner"/> 或 <paramref name="summarizer"/> 为 <see langword="null"/> 时抛出。</exception>
     public SummarizingSessionStore(
@@ -46,6 +51,8 @@ public sealed class SummarizingSessionStore : ISessionStore
         IMessageSummarizer summarizer,
         int summarizeAfterMessages,
         int keepRecentMessages,
+        bool keepOriginalMessages = false,
+        ITraceSink? trace = null,
         ILogger<SummarizingSessionStore>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
@@ -55,6 +62,8 @@ public sealed class SummarizingSessionStore : ISessionStore
         _summarizer = summarizer;
         _summarizeAfterMessages = summarizeAfterMessages;
         _keepRecentMessages = keepRecentMessages > 0 ? keepRecentMessages : 20;
+        _keepOriginalMessages = keepOriginalMessages;
+        _trace = trace;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SummarizingSessionStore>.Instance;
     }
 
@@ -188,11 +197,59 @@ public sealed class SummarizingSessionStore : ISessionStore
         if (!string.IsNullOrWhiteSpace(summary))
         {
             compressed.Add(ChatMessage.User($"{SummaryPrefix}\n{summary}"));
+
+            EmitSummaryEvent(session.SessionId, older.Count, summary);
+        }
+
+        // "摘要与原文并存"：默认不保留原文（否则压缩失去意义），
+        // 需要复核摘要是否失真时可开启，代价是上下文体积回升。
+        if (_keepOriginalMessages)
+        {
+            compressed.AddRange(older);
         }
 
         compressed.AddRange(recent);
 
         return session with { Messages = compressed };
+    }
+
+    /// <summary>
+    /// 向轨迹输出目标发送一条摘要事件。
+    /// </summary>
+    /// <param name="sessionId">会话标识。</param>
+    /// <param name="compressedCount">被压缩的消息条数。</param>
+    /// <param name="summary">摘要正文。</param>
+    /// <remarks>
+    /// 摘要正文来自模型生成，可能带出敏感内容，写入轨迹前先做脱敏。
+    /// 轨迹是旁路能力：写失败不能影响会话本身。
+    /// </remarks>
+    private void EmitSummaryEvent(string sessionId, int compressedCount, string summary)
+    {
+        if (_trace is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _trace.OnEvent(new TraceEvent
+            {
+                Type = TraceEventType.SessionSummary,
+                Timestamp = DateTimeOffset.UtcNow,
+                Name = sessionId,
+                Observation = SecretRedactor.Redact(summary),
+                IsError = false,
+            });
+
+            _logger.LogDebug(
+                "会话 {SessionId} 的 {Count} 条历史被压缩为摘要。",
+                sessionId,
+                compressedCount);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "写入摘要轨迹失败，会话 {SessionId}", sessionId);
+        }
     }
 
     /// <summary>

@@ -60,6 +60,15 @@ public sealed class SessionOptions
     public int KeepRecentMessages { get; set; } = 20;
 
     /// <summary>
+    /// 获取或设置压缩后是否保留被摘要的原始消息。
+    /// </summary>
+    /// <remarks>
+    /// 默认关闭：保留原文会让上下文体积回到压缩前的水平，失去压缩的意义。
+    /// 需要复核摘要是否失真时可临时开启，代价是上下文占用显著上升。
+    /// </remarks>
+    public bool KeepOriginalMessages { get; set; }
+
+    /// <summary>
     /// 获取或设置单条摘要文本的最大字符数。
     /// </summary>
     public int MaxSummaryChars { get; set; } = 2000;

@@ -61,6 +61,14 @@ public enum TraceEventType
     /// 发生了结构化错误。
     /// </summary>
     Error = 8,
+
+    /// <summary>
+    /// 会话历史被压缩为摘要。
+    /// </summary>
+    /// <remarks>
+    /// 事件携带被压缩的消息条数与摘要正文，便于复核压缩是否丢失了关键事实。
+    /// </remarks>
+    SessionSummary = 9,
 }
 
 /// <summary>
@@ -183,4 +191,12 @@ public sealed record TraceEvent
     /// 获取循环终止原因；仅终止事件有值。
     /// </summary>
     public string? TerminationReason { get; init; }
+
+    /// <summary>
+    /// 获取本次事件的估算费用（美元）。
+    /// </summary>
+    /// <remarks>
+    /// 仅在能够按模型单价换算时才有值；它是估算值，不是账单金额。
+    /// </remarks>
+    public decimal? EstimatedCost { get; init; }
 }
