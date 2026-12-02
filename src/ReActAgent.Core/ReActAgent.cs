@@ -117,7 +117,7 @@ public sealed class ReActAgent : AgentBase
         var usage = new TokenUsageTotals();
         var consecutiveErrors = 0;
 
-        // 记录本次执行实际使用的模型：费用估算按模型单价换算。
+        // 记录本次执行使用的模型名，用于费用估算。
         string? modelName = null;
 
         var turnStartedAt = DateTimeOffset.UtcNow;
@@ -143,8 +143,7 @@ public sealed class ReActAgent : AgentBase
 
             if (step.Kind == ReasoningStepKind.FinalAnswer)
             {
-                // 交给终止策略判定：终止原因以策略的判定为准，
-                // Agent 与策略对“何时收敛”的认知保持一致。
+                // 终止原因以终止策略的判定为准。
                 var finalDecision = _termination.ShouldTerminate(new TerminationContext
                 {
                     Iteration = iteration + 1,
@@ -175,7 +174,7 @@ public sealed class ReActAgent : AgentBase
 
             if (step.Kind == ReasoningStepKind.Unknown)
             {
-                // 模型没有遵守协议格式：回填一条纠正提示让它重来，而不是直接失败。
+                // 模型未给出可解析的行动时，回填一条格式纠正提示。
                 Logger.LogDebug("第 {Iteration} 轮未能解析出行动或答案，回填格式纠正提示。", iteration);
                 messages.Add(ChatMessage.User(
                     "[系统提示] 上一条回复未能被解析为可执行的行动或最终答案。"
@@ -205,8 +204,7 @@ public sealed class ReActAgent : AgentBase
             {
                 if (decision.Reason == TerminationReason.MaxIterations)
                 {
-                    // 迭代上限由终止策略判定：不再继续消耗预算，
-                    // 直接以异常收敛，异常里带上已产生的轨迹供排查。
+                    // 迭代上限以异常收敛，异常中携带已产生的轨迹。
                     break;
                 }
 
@@ -237,8 +235,7 @@ public sealed class ReActAgent : AgentBase
     /// 推导下一步行动，并在可重试故障上重试。
     /// </summary>
     /// <remarks>
-    /// 一旦已经把内容增量吐给调用方，就不再重试：
-    /// 重试会让同一段内容被渲染两次，比直接失败更难理解。
+    /// 已经输出内容增量后不再重试。
     /// </remarks>
     private async Task<ReasoningStep> NextStepWithRetryAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct)
     {
@@ -303,8 +300,7 @@ public sealed class ReActAgent : AgentBase
     /// 记录一次模型调用的跨度事件。
     /// </summary>
     /// <remarks>
-    /// 事件通道承载"模型调用花了多久、首字等了多久、用了多少 token"，
-    /// 这些事实无法从单个阶段步骤里还原。
+    /// 记录模型调用的耗时、首字延迟与 token 用量。
     /// </remarks>
     private void RecordModelCall(
         int iteration,
@@ -340,8 +336,7 @@ public sealed class ReActAgent : AgentBase
                 ArgumentsJson = call.ArgumentsJson,
                 ToolCallId = call.Id,
 
-                // 行动阶段一步对应一次工具调用，这里把该次调用一并记下，
-                // 避免轨迹里出现“有工具名却查不到调用参数”的半截记录。
+                // 行动阶段记录本次工具调用及其参数。
                 ToolCalls = [call],
                 StartedAt = dispatchedAt,
             };
