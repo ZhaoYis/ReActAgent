@@ -53,13 +53,13 @@ public sealed class SoulPromptBuilderTests
     [Fact]
     public void Build_正文超出上限_截断并标注()
     {
-        var prompt = new SoulPromptBuilder(maxChars: 20)
+        var prompt = new SoulPromptBuilder()
             .WithIdentity("小艺")
-            .WithDescription(new string('长', 100))
+            .WithDescription(new string('长', SoulPromptBuilder.DefaultMaxChars + 100))
             .Build();
 
         prompt.Should().Contain("（已截断）");
-        prompt.Length.Should().BeLessThan(80);
+        prompt.Length.Should().BeLessThan(SoulPromptBuilder.DefaultMaxChars + 100);
     }
 
     [Fact]

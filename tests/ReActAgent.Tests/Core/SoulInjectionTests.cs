@@ -19,7 +19,7 @@ public sealed class SoulInjectionTests
             model,
             ToolRegistryBuilder.Build(new RecordingTool()),
             new AgentOptions { Stream = false },
-            souls: new StubSoulProvider(new AgentSoul { Name = "小艺", Text = "你是严谨的助理。" }));
+            souls: new StubSoulProvider(new AgentSoul { Name = "小艺", Description = "你是严谨的助理。" }));
 
         await agent.RunAsync("问题");
 
@@ -38,7 +38,7 @@ public sealed class SoulInjectionTests
             model,
             ToolRegistryBuilder.Build(new RecordingTool()),
             new AgentOptions { Stream = false, SystemPrompt = "自定义的基础提示词。" },
-            souls: new StubSoulProvider(new AgentSoul { Name = "小艺", Text = "你是严谨的助理。" }));
+            souls: new StubSoulProvider(new AgentSoul { Name = "小艺", Description = "你是严谨的助理。" }));
 
         await agent.RunAsync("问题");
 

@@ -32,9 +32,9 @@ public sealed record AgentSoul
     /// 获取人设正文，即"关于你是谁"的那段描述。
     /// </summary>
     /// <remarks>
-    /// <para>原样进入系统提示词，不做解析与改写：来自 soul 文件时，
+    /// <para>原样进入系统提示词，不做解析与改写：来自人设文件时，
     /// 文件内容整体就是这段正文。</para>
     /// <para>为空时表示只有名字、没有人设描述。</para>
     /// </remarks>
-    public string Text { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
 }

@@ -27,7 +27,7 @@
 | 设计 | 说明 |
 |---|---|
 | 名字（`Name`） | 单独一项，随时可换，不必重写正文 |
-| 正文（`Text`） | 一段自由文本，写什么就是什么 |
+| 正文（`Description`） | 一段自由文本，写什么就是什么 |
 
 **为什么不做结构化字段**：固定字段既冗余（每段人设都要填满四五个格子），
 又限制表达力（用户想写成散文、写成清单、写成一句话都表达不了）。
@@ -106,7 +106,7 @@ ReActAgent.BuildInitialMessagesAsync → ChatMessage.System(...) → 消息历�
 | D7 | 覆盖语义 | **文件 &gt; 内置人设**，两者都是"一整段正文"，没有字段级合并 | 简单可预测：只有一段正文，来源只有一个；内联描述是多余的第二来源，删掉 |
 | D8 | 人设文件是否解析 | **不解析**：文件内容逐字作为正文 | 需求明确"直接加载即可"；解析即格式约束 |
 | D9 | 端口粒度 | `ISoulProvider.Current()` 无参，返回 `AgentSoul?`（`null` = 不注入） | V1 不做会话路由；无参最简单 |
-| D10 | 长度上限 | 正文按 2000 字符截断并标注 | 人设来自配置或外部文件，属外部输入，必须有界；截断即可，不必做优先级裁剪 |
+| D10 | 长度上限 | 正文按 2000 字符截断并标注（常量，不做成可配置项） | 人设来自配置或外部文件，属外部输入，必须有界；截断即可，不必做优先级裁剪 |
 | D11 | 提示词重构幅度 | **保守重构**：抽共用准则 + 加小节标题 + 参数可读性；不改任何既有语义断言 | 提示词文本是行为契约，无谓改写会引入不可见的质量回归 |
 | D12 | 人设文件粒度 | **系统级单一文件**（`Soul:Path`） | 需求确认"系统级"；多套人设需要会话级路由（V1 不做） |
 | D13 | 人设文件路径解析 | 与技能目录**同一套规则**：绝对路径直接用、`~` 展开、相对路径逐级向上查找后再试应用目录 | 同一份配置里两个相对路径的语义必须一致，否则照抄技能写法就会踩空；两个实现层不能共享代码（契约层不得出现文件系统细节），规则保持同步 |
@@ -127,7 +127,7 @@ ReActAgent.BuildInitialMessagesAsync → ChatMessage.System(...) → 消息历�
 │    Soul/DefaultSoul         内置人设正文（严谨措辞）              │
 │    Soul/SoulFileReader      路径解析与读取（不抛异常）             │
 │    Soul/SoulProvider        ISoulProvider 实现（装配优先级）      │
-│    Prompting/SoulPromptBuilder  人设段构建（builder 模式）         │
+│    Prompting/SoulPromptBuilder  人设段构建（builder 模式，内部实现） │
 │    ReActAgent.BuildInitialMessagesAsync                         │
 │        base   = SystemPrompt ?? builder.Build(tools)            │
 │        system = 人设段 + "\n\n" + base                          │
@@ -170,7 +170,7 @@ Enabled = true 且没有 Path    → 内置人设（名字取 Soul:Name，缺省
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `Name` | `string` | 名字；提供 `DefaultName = "小艺"` 常量作为缺省 |
-| `Text` | `string` | 人设正文，**一段自由文本**，原样进入提示词 |
+| `Description` | `string` | 人设正文，**一段自由文本**，原样进入提示词 |
 
 ### 4.2 `ISoulProvider`（`ReActAgent.Abstractions/ISoulProvider.cs`）
 

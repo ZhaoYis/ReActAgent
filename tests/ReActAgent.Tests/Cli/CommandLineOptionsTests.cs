@@ -14,11 +14,9 @@ public sealed class CommandLineOptionsTests
     [InlineData("textual", ReActMode.Textual)]
     [InlineData("TEXTUAL", ReActMode.Textual)]
     [InlineData("auto", ReActMode.Auto)]
-    public void TryParseMode_合法取值_解析出对应模式(string value, ReActMode expected)
+    public void ParseMode_合法取值_解析出对应模式(string value, ReActMode expected)
     {
-        CommandLineOptions.TryParseMode(value, out var mode).Should().BeTrue();
-
-        mode.Should().Be(expected);
+        CommandLineOptions.ParseMode(value).Should().Be(expected);
     }
 
     [Theory]
@@ -26,9 +24,10 @@ public sealed class CommandLineOptionsTests
     [InlineData("   ")]
     [InlineData("unknown")]
     [InlineData(null)]
-    public void TryParseMode_非法取值_解析失败(string? value)
+    public void ParseMode_非法取值_返回null(string? value)
     {
-        CommandLineOptions.TryParseMode(value, out _).Should().BeFalse();
+        // 解析失败必须能被区分出来：静默回落到某个默认值会让用户以为自己换了模式。
+        CommandLineOptions.ParseMode(value).Should().BeNull();
     }
 
     [Fact]

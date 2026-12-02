@@ -1,6 +1,6 @@
-namespace ReActAgent.Cli;
-
 using ReActAgent.Core.Reasoning;
+
+namespace ReActAgent.Cli;
 
 /// <summary>
 /// 命令行参数的解析结果。
@@ -129,33 +129,28 @@ public sealed class CommandLineOptions
     /// 解析推理模式名称。
     /// </summary>
     /// <param name="value">模式名称，大小写不敏感。</param>
-    /// <param name="mode">解析出的推理模式；解析失败时为默认值。</param>
-    /// <returns>解析是否成功。</returns>
+    /// <returns>解析出的推理模式；名称非法时返回 <see langword="null"/>。</returns>
     /// <remarks>
     /// 命令行使用短名 <c>native</c>，而枚举成员叫 <c>NativeToolCall</c>，
     /// 直接用 <c>Enum.TryParse</c> 会解析失败——必须显式映射，
     /// 否则帮助信息里写着的 <c>--mode native</c> 根本不可用。
     /// </remarks>
-    public static bool TryParseMode(string? value, out ReActMode mode)
+    public static ReActMode? ParseMode(string? value)
     {
         switch (value?.Trim().ToLowerInvariant())
         {
             case "native":
             case "nativetoolcall":
-                mode = ReActMode.NativeToolCall;
-                return true;
+                return ReActMode.NativeToolCall;
 
             case "textual":
-                mode = ReActMode.Textual;
-                return true;
+                return ReActMode.Textual;
 
             case "auto":
-                mode = ReActMode.Auto;
-                return true;
+                return ReActMode.Auto;
 
             default:
-                mode = default;
-                return false;
+                return null;
         }
     }
 

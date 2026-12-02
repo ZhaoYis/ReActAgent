@@ -275,13 +275,15 @@ internal static class Program
 
                 if (!string.IsNullOrWhiteSpace(cli.Mode))
                 {
-                    if (!CommandLineOptions.TryParseMode(cli.Mode, out var mode))
+                    var mode = CommandLineOptions.ParseMode(cli.Mode);
+
+                    if (mode is null)
                     {
                         throw new InvalidOperationException(
                             $"未知的推理模式 '{cli.Mode}'，可选值：native、textual、auto。");
                     }
 
-                    options.Mode = mode;
+                    options.Mode = mode.Value;
                 }
 
                 if (cli.NoStream.HasValue)

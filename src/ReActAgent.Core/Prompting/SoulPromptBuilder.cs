@@ -13,7 +13,7 @@ namespace ReActAgent.Core.Prompting;
 /// <para><b>线程安全：</b>构建器是有状态的，<b>不可</b>跨线程共享；
 /// 每次构建用新实例即可。</para>
 /// </remarks>
-public sealed class SoulPromptBuilder
+internal sealed class SoulPromptBuilder
 {
     /// <summary>
     /// 人设正文的默认长度上限（字符）。
@@ -25,16 +25,6 @@ public sealed class SoulPromptBuilder
     public const int DefaultMaxChars = 2000;
 
     private readonly List<string> _sections = [];
-    private readonly int _maxChars;
-
-    /// <summary>
-    /// 初始化构建器。
-    /// </summary>
-    /// <param name="maxChars">人设正文的长度上限（字符）；小于等于 0 表示不限制。</param>
-    public SoulPromptBuilder(int maxChars = DefaultMaxChars)
-    {
-        _maxChars = maxChars;
-    }
 
     /// <summary>
     /// 追加点名片段，点明智能体的名字。
@@ -67,9 +57,9 @@ public sealed class SoulPromptBuilder
 
         var content = text.Trim();
 
-        if (_maxChars > 0 && content.Length > _maxChars)
+        if (content.Length > DefaultMaxChars)
         {
-            content = string.Concat(content.AsSpan(0, _maxChars), "…（已截断）");
+            content = string.Concat(content.AsSpan(0, DefaultMaxChars), "…（已截断）");
         }
 
         _sections.Add(content);

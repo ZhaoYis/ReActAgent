@@ -19,7 +19,7 @@ internal static class DefaultSoul
     /// <remarks>
     /// 保持为一段自由文本：格式由内容自己决定，不预设"性格/语气/准则"等固定小节。
     /// </remarks>
-    public const string Text = """
+    public const string DefaultDescription = """
         你是一个严谨、可靠的通用智能助理。
 
         性格严谨、直接、审慎、有条理；表达简洁克制，先给结论再给依据，不夸大，也不铺陈情绪词。
@@ -39,6 +39,6 @@ internal static class DefaultSoul
     public static AgentSoul Create(string name) => new()
     {
         Name = string.IsNullOrWhiteSpace(name) ? AgentSoul.DefaultName : name.Trim(),
-        Text = Text,
+        Description = DefaultDescription,
     };
 }

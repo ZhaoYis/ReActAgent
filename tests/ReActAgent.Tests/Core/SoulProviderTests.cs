@@ -25,7 +25,7 @@ public sealed class SoulProviderTests
 
         soul.Should().NotBeNull();
         soul!.Name.Should().Be(AgentSoul.DefaultName);
-        soul.Text.Should().Contain("严谨");
+        soul.Description.Should().Contain("严谨");
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class SoulProviderTests
 
         soul.Should().NotBeNull();
         soul!.Name.Should().Be("小晚");
-        soul.Text.Should().Contain("严谨");
+        soul.Description.Should().Contain("严谨");
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class SoulProviderTests
         var soul = provider.Current();
 
         soul.Should().NotBeNull();
-        soul!.Text.Should().Be("你是一只住在终端里的猫。\n\n认真，但不啰嗦。");
+        soul!.Description.Should().Be("你是一只住在终端里的猫。\n\n认真，但不啰嗦。");
 
         // 文件不做解析：正文就是文件内容，名字仍由配置决定。
         soul.Name.Should().Be(AgentSoul.DefaultName);
@@ -65,7 +65,7 @@ public sealed class SoulProviderTests
 
         var provider = new SoulProvider(new SoulOptions { Path = sandbox.Root });
 
-        provider.Current()!.Text.Should().Be("目录里的灵魂。");
+        provider.Current()!.Description.Should().Be("目录里的灵魂。");
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class SoulProviderTests
 
         var provider = new SoulProvider(new SoulOptions { Path = Path.Combine(sandbox.Root, "缺失.md") });
 
-        provider.Current()!.Text.Should().Contain("严谨");
+        provider.Current()!.Description.Should().Contain("严谨");
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class SoulProviderTests
 
         var provider = new SoulProvider(new SoulOptions { Path = path, MaxFileBytes = 128 });
 
-        provider.Current()!.Text.Should().Contain("严谨");
+        provider.Current()!.Description.Should().Contain("严谨");
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class SoulProviderTests
 
         var provider = new SoulProvider(new SoulOptions { Path = Path.Combine(sandbox.Root, "缺失.md") });
 
-        provider.Current()!.Text.Should().Contain("严谨");
+        provider.Current()!.Description.Should().Contain("严谨");
     }
 
     [Fact]
