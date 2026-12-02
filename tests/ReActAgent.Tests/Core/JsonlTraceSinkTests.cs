@@ -171,6 +171,38 @@ public sealed class JsonlTraceSinkTests
     }
 
     [Fact]
+    public void 写入摘要事件_类型与摘要正文都进入轨迹文件()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trace-summary-{Guid.NewGuid():n}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path, new TracingOptions { JsonlPath = path }))
+            {
+                sink.OnEvent(new TraceEvent
+                {
+                    Type = TraceEventType.SessionSummary,
+                    Timestamp = DateTimeOffset.UtcNow,
+                    Name = "s1",
+                    Summary = "摘要正文",
+                    EstimatedCost = 0.0123m,
+                });
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllLines(path).Single());
+
+            // 事件类型必须可识别：落到 unknown 会让摘要事件在轨迹里无法区分。
+            document.RootElement.GetProperty("type").GetString().Should().Be("session.summary");
+            document.RootElement.GetProperty("summary").GetString().Should().Be("摘要正文");
+            document.RootElement.GetProperty("estimatedCost").GetDecimal().Should().Be(0.0123m);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void 写入含疑似密钥的文本_脱敏后落盘()
     {
         var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");

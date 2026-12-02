@@ -170,6 +170,7 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
         AddText(payload, "errorName", traceEvent.ErrorName);
         AddText(payload, "errorReason", traceEvent.ErrorReason);
         AddText(payload, "terminationReason", traceEvent.TerminationReason);
+        AddText(payload, "summary", traceEvent.Summary);
 
         if (traceEvent.IsError)
         {
@@ -197,6 +198,11 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
         }
 
         AddUsage(payload, traceEvent.Usage);
+
+        if (traceEvent.EstimatedCost is { } cost)
+        {
+            payload["estimatedCost"] = cost;
+        }
 
         Write(payload, flush: true);
     }
@@ -245,6 +251,7 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
         TraceEventType.ToolResult => "tool.result",
         TraceEventType.ContentDelta => "content.delta",
         TraceEventType.Error => "error",
+        TraceEventType.SessionSummary => "session.summary",
         _ => "unknown",
     };
 

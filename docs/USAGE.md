@@ -121,7 +121,9 @@ dotnet run --project src/ReActAgent.Cli
 
 - 步骤记录形如 `{"schemaVersion":1,"seq":3,"timestamp":"...","type":"step.action","iteration":0,"toolName":"read_file"}`；
 - 事件记录形如 `{"schemaVersion":1,"seq":7,"timestamp":"...","type":"tool.result","iteration":0,"name":"read_file","durationMs":12.5,"isError":false}`；
-- 内容增量记录形如 `{"schemaVersion":1,"seq":9,"timestamp":"...","type":"content.delta","delta":"..."}`（默认不写）。
+- 内容增量记录形如 `{"schemaVersion":1,"seq":9,"timestamp":"...","type":"content.delta","delta":"..."}`（默认不写）；
+- 会话摘要记录形如 `{"schemaVersion":1,"seq":10,"timestamp":"...","type":"session.summary","name":"会话标识","summary":"..."}`，
+  用于复核历史压缩是否丢失关键事实；带费用估算的事件额外含 `"estimatedCost"`（美元）。
 
 `type` 的取值：`step.*`（步骤）、`turn.start` / `turn.end`（轮次）、`model.call` / `model.retry`（模型调用与重试）、
 `tool.call` / `tool.result`（工具调用与结果，按 `toolCallId` 配对）、`content.delta`（内容增量）、`error`（结构化错误）。
