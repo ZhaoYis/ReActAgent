@@ -332,9 +332,8 @@ public sealed class ReActAgent : IAgent
         }
 
         // 灵魂必须前置：身份先于规则，模型才知道该以什么姿态执行后面的准则。
-        var block = new SoulPromptBuilder()
-            .WithDescription(soul.Description)
-            .Build();
+        // 正文在装载时已按上限截断，这里直接用即可。
+        var block = soul.Description;
 
         return string.IsNullOrWhiteSpace(block) ? basePrompt : $"{block}\n\n{basePrompt}";
     }

@@ -44,6 +44,10 @@ public sealed class SoulProvider : ISoulProvider
     /// <param name="options">人设配置。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <returns>解析出的人设；未启用时返回 <see langword="null"/>。</returns>
+    /// <remarks>
+    /// 人设正文在<b>装载时</b>就完成截断：正文属于不可信输入，
+    /// 边界放在装载处，调用方拿到的就一定是可以直接放进提示词的文本。
+    /// </remarks>
     private static AgentSoul? Resolve(SoulOptions options, ILogger<SoulProvider>? logger)
     {
         if (!options.Enabled)
@@ -59,12 +63,29 @@ public sealed class SoulProvider : ISoulProvider
             {
                 logger?.LogInformation("已装载人设文件 {Path}。", result.ResolvedPath);
 
-                return new AgentSoul { Description = result.Description.Trim() };
+                return Create(result.Description);
             }
 
             logger?.LogWarning("人设文件装载失败（{Error}），已回落到内置人设。", result.Error);
         }
 
         return DefaultSoul.Create();
+    }
+
+    /// <summary>
+    /// 用一段正文构造人设，并按上限截断。
+    /// </summary>
+    /// <param name="description">人设正文。</param>
+    /// <returns>人设。</returns>
+    private static AgentSoul Create(string description)
+    {
+        var text = description.Trim();
+
+        if (text.Length > AgentSoul.MaxDescriptionChars)
+        {
+            text = string.Concat(text.AsSpan(0, AgentSoul.MaxDescriptionChars), "…（已截断）");
+        }
+
+        return new AgentSoul { Description = text };
     }
 }

@@ -63,8 +63,8 @@
 | T2.2 | 新增 `DefaultSoul`（internal static）：内置人设正文（严谨措辞，"你是「小艺」。"开头）与 `Create()` | `src/ReActAgent.Core/Soul/DefaultSoul.cs` | ✅ |
 | T2.3 | 新增 `SoulFileReader`（internal static）：路径解析（`~` 展开、目录追加 `SOUL.md`、相对路径）、大小上限、读取失败返回原因；**不抛异常** | `src/ReActAgent.Core/Soul/SoulFileReader.cs` | ✅ |
 | T2.4 | 新增 `SoulProvider`（`ISoulProvider` 实现）：装配优先级 文件 > 内置人设；**文件内容逐字作为正文，不解析**；文件失效时告警并回落 | `src/ReActAgent.Core/Soul/SoulProvider.cs` | ✅ |
-| T2.5 | 新增 `SoulPromptBuilder`（**builder 模式**）：`WithDescription(text)` 追加人设正文，`Build()` 输出片段；正文超 2000 字符截断并标注 | `src/ReActAgent.Core/Prompting/SoulPromptBuilder.cs` | ✅ |
-| T2.6 | 单测：`SoulPromptBuilderTests`、`SoulProviderTests`、`SoulPathResolverTests` | `tests/ReActAgent.Tests/Core/` | ✅ |
+| T2.5 | 人设片段的构建：正文整段前置，截断在装载时完成（`AgentSoul.MaxDescriptionChars`）。原先的 `SoulPromptBuilder` 在"名字并入正文"后只剩一个片段，已删除 | `src/ReActAgent.Core/Soul/SoulProvider.cs` | ✅ |
+| T2.6 | 单测：`SoulProviderTests`（含"装载即截断"）、`SoulPathResolverTests`、`SoulInjectionTests` | `tests/ReActAgent.Tests/Core/` | ✅ |
 
 **验证**：来源装配与片段构建均为确定性逻辑 → 同样输入必然同样输出；无第三方依赖。
 
@@ -79,7 +79,7 @@
 | ID | 任务 | 产出 | 状态 |
 |---|---|---|---|
 | T3.1 | `AgentCollaborators` 增加可选成员 `Souls`（`ISoulProvider?`），保持既有构造调用兼容 | `src/ReActAgent.Core/AgentCollaborators.cs` | ✅ |
-| T3.2 | `ReActAgent`：新增 `_souls` 字段；`BuildInitialMessagesAsync` 改为 `base = SystemPrompt ?? builder.Build(tools)`，再经 `ComposeSystemPrompt(base)` 前置人设段（由 `SoulPromptBuilder` 构建）；无人设时**原样返回 base** | `src/ReActAgent.Core/ReActAgent.cs` | ✅ |
+| T3.2 | `ReActAgent`：新增 `_souls` 字段；`BuildInitialMessagesAsync` 改为 `base = SystemPrompt ?? builder.Build(tools)`，再经 `ComposeSystemPrompt(base)` 前置人设正文；无人设时**原样返回 base** | `src/ReActAgent.Core/ReActAgent.cs` | ✅ |
 | T3.3 | DI：`AddReActAgent` 内 `AddOptions<SoulOptions>()`；`TryAddSingleton<ISoulProvider>(SoulProvider)`；`IAgent` 注册处把 `ISoulProvider` 传入 `AgentCollaborators` | `src/ReActAgent.Core/Extensions/ServiceCollectionExtensions.cs` | ✅ |
 | T3.4 | 单测（`SoulInjectionTests`）：系统消息以人设开头；`SystemPrompt` 非空时人设仍前置；**无人设时与基线逐字节相同（回归守护）**；会话复用系统消息时人设不重复叠加；`TestAgentFactory` 增加可选 `souls` 参数 | `tests/ReActAgent.Tests/Core/SoulInjectionTests.cs`、`tests/ReActAgent.Tests/Fakes/TestAgentFactory.cs` | ✅ |
 

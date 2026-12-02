@@ -109,10 +109,11 @@ ReActAgent.BuildInitialMessagesAsync → ChatMessage.System(...) → 消息历�
 | D7 | 覆盖语义 | **文件 &gt; 内置人设**，两者都是"一整段正文"，没有字段级合并 | 简单可预测：只有一段正文，来源只有一个；内联描述是多余的第二来源，删掉 |
 | D8 | 人设文件是否解析 | **不解析**：文件内容逐字作为正文 | 需求明确"直接加载即可"；解析即格式约束 |
 | D9 | 端口粒度 | `ISoulProvider.Current()` 无参，返回 `AgentSoul?`（`null` = 不注入） | V1 不做会话路由；无参最简单 |
-| D10 | 长度上限 | 正文按 2000 字符截断并标注（常量，不做成可配置项） | 人设来自配置或外部文件，属外部输入，必须有界；截断即可，不必做优先级裁剪 |
+| D10 | 长度上限 | 正文按 2000 字符截断并标注（`AgentSoul.MaxDescriptionChars`），**在装载时**完成 | 人设来自配置或外部文件，属外部输入，必须有界；边界放在装载处，调用方拿到的就是可直接放进提示词的文本 |
 | D11 | 提示词重构幅度 | **保守重构**：抽共用准则 + 加小节标题 + 参数可读性；不改任何既有语义断言 | 提示词文本是行为契约，无谓改写会引入不可见的质量回归 |
 | D12 | 人设文件粒度 | **系统级单一文件**（`Soul:Path`） | 需求确认"系统级"；多套人设需要会话级路由（V1 不做） |
-| D13 | 人设文件路径解析 | 与技能目录**同一套规则**：绝对路径直接用、`~` 展开、相对路径逐级向上查找后再试应用目录 | 同一份配置里两个相对路径的语义必须一致，否则照抄技能写法就会踩空；两个实现层不能共享代码（契约层不得出现文件系统细节），规则保持同步 |
+| D13 | 人设片段的构建方式 | **不做 builder**：正文整段前置即可 | 名字并入正文后人设只剩一段，多段 builder 没有可组合的内容，只剩"把一个元素 join 起来"的形式；原先的 builder 形态是"名字与正文分两段"时期的产物 |
+| D14 | 人设文件路径解析 | 与技能目录**同一套规则**：绝对路径直接用、`~` 展开、相对路径逐级向上查找后再试应用目录 | 同一份配置里两个相对路径的语义必须一致，否则照抄技能写法就会踩空；两个实现层不能共享代码（契约层不得出现文件系统细节），规则保持同步 |
 
 ---
 
@@ -129,8 +130,7 @@ ReActAgent.BuildInitialMessagesAsync → ChatMessage.System(...) → 消息历�
 │    Soul/SoulOptions         配置契约                            │
 │    Soul/DefaultSoul         内置人设正文（严谨措辞）              │
 │    Soul/SoulFileReader      路径解析与读取（不抛异常）             │
-│    Soul/SoulProvider        ISoulProvider 实现（装配优先级）      │
-│    Prompting/SoulPromptBuilder  人设段构建（builder 模式，内部实现） │
+│    Soul/SoulProvider        ISoulProvider 实现（装配优先级 + 截断）  │
 │    ReActAgent.BuildInitialMessagesAsync                         │
 │        base   = SystemPrompt ?? builder.Build(tools)            │
 │        system = 人设段 + "\n\n" + base                          │
@@ -146,10 +146,10 @@ ReActAgent.BuildInitialMessagesAsync → ChatMessage.System(...) → 消息历�
 **数据流（一次任务）**：
 
 ```
-ISoulProvider.Current() → AgentSoul? → SoulPromptBuilder → 人设段
-                                                              │
+ISoulProvider.Current() → AgentSoul?（装载时已按上限截断）→ 人设段
+                                                             │
 SystemPrompt ?? IPromptBuilder.BuildSystemPrompt(tools) → 基础提示词 ┤
-                                                              ▼
+                                                             ▼
                                           ChatMessage.System(人设段 + "\n\n" + 基础提示词)
 ```
 

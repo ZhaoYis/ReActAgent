@@ -1,3 +1,4 @@
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Soul;
 
 namespace ReActAgent.Tests.Core;
@@ -73,6 +74,21 @@ public sealed class SoulProviderTests
         var provider = new SoulProvider(new SoulOptions { Path = path, MaxFileBytes = 128 });
 
         provider.Current()!.Description.Should().Contain("你是「小艺」");
+    }
+
+    [Fact]
+    public void Current_人设正文超长_装载时即截断()
+    {
+        using var sandbox = new TempSandbox();
+        var path = sandbox.WriteFile("SOUL.md", new string('长', AgentSoul.MaxDescriptionChars + 500));
+
+        var provider = new SoulProvider(new SoulOptions { Path = path });
+
+        var description = provider.Current()!.Description;
+
+        // 截断发生在装载处：调用方拿到的文本可以直接放进提示词。
+        description.Should().Contain("（已截断）");
+        description.Length.Should().BeLessThanOrEqualTo(AgentSoul.MaxDescriptionChars + 10);
     }
 
     [Fact]

@@ -175,7 +175,7 @@ load_skill(name) → 工具观测返回技能正文（数千 token）
 人设在系统提示词的**最前面**，因此它的注入位置是刻意选择的：
 
 ```
-ISoulProvider.Current() → AgentSoul? → SoulPromptBuilder → 人设段
+ISoulProvider.Current() → AgentSoul?（装载时已按上限截断）→ 人设段
                                                              │
 SystemPrompt ?? IPromptBuilder.BuildSystemPrompt(tools) → 基础提示词 ┤
                                                              ▼
