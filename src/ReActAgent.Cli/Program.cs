@@ -287,15 +287,27 @@ internal static class Program
                 {
                     options.Stream = !cli.NoStream.Value;
                 }
-            },
-            sessions => configuration.GetSection(SessionOptions.SectionName).Bind(sessions),
-            pricing => configuration.GetSection(PricingOptions.SectionName).Bind(pricing),
-            approval => configuration.GetSection(ToolApprovalOptions.SectionName).Bind(approval));
+            });
+
+        // 其余配置段用 Configure<T> 传入：装配入口只保留一个委托，
+        // 新增配置类型不必改公开签名。
+        services.Configure<SessionOptions>(options => configuration.GetSection(SessionOptions.SectionName).Bind(options));
+        services.Configure<PricingOptions>(options => configuration.GetSection(PricingOptions.SectionName).Bind(options));
+
+        // 审批配置只绑定一次：提示判断与容器配置都读这一份，避免两处来源不一致。
+        var approvalOptions = new ToolApprovalOptions();
+        configuration.GetSection(ToolApprovalOptions.SectionName).Bind(approvalOptions);
+
+        services.Configure<ToolApprovalOptions>(options =>
+        {
+            options.RequireApproval = approvalOptions.RequireApproval;
+            options.ApprovalTimeout = approvalOptions.ApprovalTimeout;
+        });
 
         // 人工确认：只有在交互式终端里才注册控制台确认器。
         // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
         // 因此这种情况下继续沿用默认的"一律拒绝"实现。
-        var approvalRequired = configuration.GetValue<bool>("Approval:RequireApproval");
+        var approvalRequired = approvalOptions.RequireApproval;
 
         if (approvalRequired)
         {

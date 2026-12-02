@@ -23,11 +23,9 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <param name="configure">用于配置 <see cref="AgentOptions"/> 的委托。</param>
-    /// <param name="configureSessions">用于配置 <see cref="SessionOptions"/> 的委托。</param>
-    /// <param name="configureHooks">用于配置 <see cref="AgentHooksOptions"/> 的委托。</param>
-    /// <param name="configureExecution">用于配置 <see cref="ToolExecutionOptions"/> 的委托；后注册的配置覆盖先注册的。</param>
-    /// <param name="configurePricing">用于配置 <see cref="PricingOptions"/> 的委托。</param>
-    /// <param name="configureApproval">用于配置 <see cref="ToolApprovalOptions"/> 的委托。</param>
+    /// <para>其余选项类型（<see cref="SessionOptions"/>、<see cref="ToolApprovalOptions"/>、
+    /// <see cref="PricingOptions"/>、<see cref="AgentHooksOptions"/>）由宿主用
+    /// <c>services.Configure&lt;T&gt;(...)</c> 配置，注册顺序在后者生效。</para>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
     /// <para>本方法只注册与具体模型协议无关的部分；
@@ -39,29 +37,19 @@ public static class ServiceCollectionExtensions
     /// </remarks>
     public static IServiceCollection AddReActAgent(
         this IServiceCollection services,
-        Action<AgentOptions>? configure = null,
-        Action<SessionOptions>? configureSessions = null,
-        Action<AgentHooksOptions>? configureHooks = null,
-        Action<ToolExecutionOptions>? configureExecution = null,
-        Action<PricingOptions>? configurePricing = null,
-        Action<ToolApprovalOptions>? configureApproval = null)
+        Action<AgentOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddOptions<AgentOptions>()
             .Configure(options => configure?.Invoke(options));
 
-        services.AddOptions<SessionOptions>()
-            .Configure(options => configureSessions?.Invoke(options));
-
-        services.AddOptions<ToolApprovalOptions>()
-            .Configure(options => configureApproval?.Invoke(options));
-
-        services.AddOptions<PricingOptions>()
-            .Configure(options => configurePricing?.Invoke(options));
-
-        services.AddOptions<AgentHooksOptions>()
-            .Configure(options => configureHooks?.Invoke(options));
+        // 其余选项类型不在这里收委托：每多一个配置类型就多一个公开参数，
+        // 装配入口会持续膨胀。宿主改用 services.Configure<T>(...) 即可覆盖默认值。
+        services.AddOptions<SessionOptions>();
+        services.AddOptions<ToolApprovalOptions>();
+        services.AddOptions<PricingOptions>();
+        services.AddOptions<AgentHooksOptions>();
 
         services.AddOptions<ToolExecutionOptions>()
             .Configure<IOptions<AgentOptions>>((execution, agent) =>
@@ -69,8 +57,7 @@ public static class ServiceCollectionExtensions
                 execution.Timeout = agent.Value.ToolTimeout;
                 execution.AllowParallel = agent.Value.ParallelToolCalls;
                 execution.MaxOutputChars = agent.Value.MaxToolOutputChars;
-            })
-            .Configure(options => configureExecution?.Invoke(options));
+            });
 
         services.TryAddSingleton<ITraceSink>(NullTraceSink.Instance);
 

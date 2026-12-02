@@ -60,10 +60,43 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddReActAgent_宿主用Configure覆盖会话容量_选项按配置生效()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .Configure<SessionOptions>(options => options.MaxSessions = 7)
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<IOptions<SessionOptions>>().Value.MaxSessions.Should().Be(7);
+    }
+
+    [Fact]
+    public void AddReActAgent_宿主用Configure覆盖审批开关_选项按配置生效()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .Configure<ToolApprovalOptions>(options => options.RequireApproval = false)
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<IOptions<ToolApprovalOptions>>().Value.RequireApproval.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AddReActAgent_未覆盖时审批默认开启()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<IOptions<ToolApprovalOptions>>().Value.RequireApproval.Should().BeTrue();
+    }
+
+    [Fact]
     public void AddReActAgent_配置会话容量_选项按配置生效()
     {
         using var provider = new ServiceCollection()
-            .AddReActAgent(configureSessions: options =>
+            .AddReActAgent()
+            .Configure<SessionOptions>(options =>
             {
                 options.MaxSessions = 2;
                 options.MaxMessagesPerSession = 1;
