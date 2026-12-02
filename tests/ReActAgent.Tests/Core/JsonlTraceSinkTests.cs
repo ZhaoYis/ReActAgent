@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Observability;
 
 namespace ReActAgent.Tests.Core;

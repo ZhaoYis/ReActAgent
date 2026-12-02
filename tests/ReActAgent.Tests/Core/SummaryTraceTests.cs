@@ -1,5 +1,6 @@
 namespace ReActAgent.Tests.Core;
 
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;

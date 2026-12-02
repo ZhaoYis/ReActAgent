@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Observability;
 
 namespace ReActAgent.Core.Resilience;

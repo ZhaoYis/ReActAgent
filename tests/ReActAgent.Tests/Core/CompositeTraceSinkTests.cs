@@ -1,3 +1,5 @@
+using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Observability;
 
 namespace ReActAgent.Tests.Core;
