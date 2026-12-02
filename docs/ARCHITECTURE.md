@@ -40,6 +40,24 @@
 `SummarizingSessionStore` 在写入时把早期对话压缩为摘要（摘要内容写入轨迹以便复核）；
 会话文件本身还有体积上限，超限时写入失败而不是静默丢历史。
 
+### Agent 基类与范式扩展
+
+`AgentBase`（`src/ReActAgent.Core/AgentBase.cs`）承载与推理范式无关的执行骨架，
+`ReActAgent` 继承它并只实现范式特有部分（推理循环、终止判定、工具执行）。
+
+| 基类提供 | 职责 |
+|---|---|
+| `ExecuteTaskAsync` | 任务模板：建立时间预算、装配消息、调用范式实现、把预算到期映射为 `AgentTimeoutException` |
+| `PrepareScopeAsync` / `CommitSessionAsync` | 会话装载、消息装配与追加提交 |
+| `ComposeSystemPrompt` | 人设前置到基础提示词之前 |
+| `TrimContext` | 按字符预算裁剪送往模型的视图 |
+| `BuildResult` | 组装结果与费用估算 |
+| `EmitEvent` / `SafeNotifyAsync` | 轨迹发射与钩子调用（异常不影响主流程） |
+| `ExecuteWithRetryAsync` | 可重试故障上重试，失败时记录错误事件并上抛 |
+
+扩展新范式时继承 `AgentBase`，在其 `RunAsync` / `ResumeAsync` 中调用 `ExecuteTaskAsync`，
+范式特有逻辑放在传入的执行委托里。
+
 ### 危险操作的门禁
 
 工具调用在真正执行前要过两道门：`ToolCallGuard` 先问宿主钩子（`IAgentHooks`）是否否决，
@@ -226,6 +244,7 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 新模型协议 | 新建 `src/ReActAgent.<Vendor>/`，实现 `IChatModel` + `IModelProvider` |
 | 新工具来源 | 实现 `IToolRegistry`，用 `CompositeToolRegistry` 合并 |
 | 新推理方式 | 实现 `IReasoningStrategy`，在 `ReasoningStrategyFactory` 注册 |
+| 新 Agent 范式 | 继承 `AgentBase`，在其 `RunAsync` / `ResumeAsync` 中调用 `ExecuteTaskAsync` |
 | 新终止条件 | 实现 `ITerminationStrategy`，加入 `CompositeTerminationStrategy` |
 | 持久化会话 | 实现 `ISessionStore`，替换 `InMemorySessionStore` |
 | 新技能来源 | 实现 `ISkillProvider`，替换 `FileSystemSkillProvider` |
