@@ -540,6 +540,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的追踪输出 | `ITraceSink` | `src/ReActAgent.Core/Observability/` |
 | 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Core/Prompting/` |
 | 新的技能来源 | `ISkillProvider` | `src/ReActAgent.Tools/Skills/` |
+| 新的智能体灵魂（人设） | `ISoulProvider` | `src/ReActAgent.Core/Soul/` |
 | 新的生命周期拦截点 | `IAgentHooks` | `src/ReActAgent.Abstractions/IAgentHooks.cs` |
 | 新的危险操作审批 | `IConfirmationProvider` + `IToolRiskMetadata` | `src/ReActAgent.Abstractions/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
@@ -575,3 +576,4 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 |---|---|---|
 | 2026-12 | Abstractions 新增 6 个端口：`IMessageSummarizer`、`IAgentHooks`（含 `NoOpAgentHooks`）、`IConfirmationProvider`、`IToolRiskMetadata`、`IEmbeddingModel`；Core 新增 `IToolGrantStore`。端口一律只放抽象，具体实现留在实现层 | 为会话持久化、上下文裁剪、结构化输出、可拦截管线、危险操作审批、成本估算与后续 RAG 铺路。端口先于实现落地，避免为了加能力回头改 `Abstractions` 的公开契约；范围与取舍见 `docs/CURRENT_MUST_HAVE_SCOPE.md` 与 `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` |
 | 2026-12 | 第 3 章允许 `ReActAgent.Mcp` 引入官方 `ModelContextProtocol.Core`（Apache-2.0），并禁止引入官方之外的任何 MCP 实现；第 7.4 节改为"在 `McpTransportFactory` 中映射 SDK 传输" | 自实现 JSON-RPC 2.0 无法持续跟进协议演进（版本协商、会话管理、分页、重连），且已产生"MCP HTTP 传输只取首个 SSE 事件"等已知限制。改为官方 SDK 后，`ReActAgent.Mcp` 退化为适配层，工具层与装配层的对外形状保持不变；相关实施计划见 `docs/MCP_SDK_REFACTOR_PLAN.md` |
+| 2026-12 | Abstractions 新增端口 `ISoulProvider` 与领域模型 `AgentSoul`（智能体灵魂：名字 + 一段自由文本）；Core 新增 `Soul` 配置段与人设文件装载；人设由 **Agent 层前置注入**系统提示词，`IPromptBuilder` 签名不变 | 为智能体注入稳定人设，并让"你是谁"与"怎么做事"正交：自定义 `Agent:SystemPrompt` 时人设仍生效。注入点选在 Agent 层而非提示词装饰器，因为人设必须前置（身份先于规则）。人设刻意只保留"名字 + 一段自由文本"、人设文件逐字使用不做解析：固定字段与解析机制既冗余又限制表达力，简单的取舍更符合本项目的定位。设计与取舍见 `docs/AGENT_SOUL_DESIGN.md` |

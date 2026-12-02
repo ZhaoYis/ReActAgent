@@ -129,12 +129,30 @@ dotnet run --project src/ReActAgent.Cli -- --list-tools
 |---|---|
 | `README.md` | 快速开始、支持的服务商配置 |
 | `docs/ARCHITECTURE.md` | 分层与扩展点 |
-| `docs/USAGE.md` | 配置项、CLI 用法、工具清单 |
+| `docs/USAGE.md` | 配置项、CLI 用法、工具清单、智能体灵魂 |
 | `docs/DEVELOPMENT_PLAN-STATUS.md` | 执行进度与已知限制 |
+| `docs/AGENT_SOUL_DESIGN.md` | 灵魂的设计方案（注入位置、覆盖语义、文件格式） |
 
 - [ ] 通过
 
-## 8. 仓库中无任何密钥
+## 8. 智能体灵魂生效
+
+```bash
+# 默认：系统提示词含内置人设（名字「小艺」）
+dotnet run --project src/ReActAgent.Cli -- --input "你是谁"
+
+# 关闭：系统提示词不含身份信息
+Soul__Enabled=false dotnet run --project src/ReActAgent.Cli -- --input "你是谁"
+
+# 走灵魂文件
+Soul__Path=./samples/soul/SOUL.md dotnet run --project src/ReActAgent.Cli -- --input "你是谁"
+```
+
+期望：默认与走文件两种情况下回答都体现人设；关闭后回答不再自称「小艺」。
+
+- [ ] 通过
+
+## 9. 仓库中无任何密钥
 
 ```bash
 bash scripts/check-secrets.sh

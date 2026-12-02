@@ -120,6 +120,18 @@ dotnet run --project src/ReActAgent.Cli
 | `ResponseFormatType` | 空 | 结构化输出类型：`json_object` 或 `json_schema`；留空表示不施加约束 |
 | `ResponseFormatSchema` | 空 | `json_schema` 模式下的 JSON Schema 文本；解析失败时放弃该约束而不中断请求 |
 
+### Soul 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `Enabled` | `true` | 是否注入智能体灵魂；关闭时系统提示词不含身份信息 |
+| `Name` | `小艺` | 智能体名字 |
+| `Path` | 空 | 灵魂文件路径（`SOUL.md`）；指向目录时读取目录下的 `SOUL.md` |
+| `Description` | 空 | 内联人设正文；留空时沿用内置人设 |
+| `MaxFileBytes` | `65536` | 灵魂文件大小上限（字节） |
+
+详见 [第 6 章 智能体灵魂](#6-智能体灵魂soul)。
+
 ### Tracing 段
 
 | 键 | 默认 | 说明 |
@@ -411,7 +423,114 @@ export Skills__Directories__1=$HOME/.agents/skills
 | 资源不自动执行 | 资源文件只会被读取，不会被执行 |
 | 正文会进入会话历史 | 技能正文作为工具观测写入上下文，多轮对话中会持续占用 |
 
-## 6. 内置工具清单
+## 6. 智能体灵魂（Soul）
+
+灵魂是智能体**跨轮次稳定不变**的自我设定，回答"你是谁、你以什么姿态说话"，
+与"怎么做事"（ReAct 流程、工具、技能）正交——技能教一件事怎么做，灵魂决定始终是谁。
+
+灵魂刻意保持为**一段自由文本**：不拆成"身份/性格/语气/准则"等固定字段，
+写什么就是什么。名字单独一项，随时可换而不必重写正文。
+
+注入后的系统提示词长这样：
+
+```
+你是「小艺」。
+
+你是一个严谨、可靠的通用智能助理。
+
+性格严谨、直接、审慎、有条理；表达简洁克制，先给结论再给依据，不夸大，也不铺陈情绪词。
+
+行为准则：
+- 先给结论，再给依据；依据不足时明说，不用猜测填补空白。
+- ……
+
+你是一个具备工具调用能力的智能体。
+【工作准则】
+1. ……
+```
+
+> 灵魂是**系统级**配置：同一套配置下的所有会话共享同一份人设，不随会话变化。
+> 已在进行中的会话不会因为改了配置而换人设——会话里保存的系统消息优先沿用。
+
+### 6.1 Soul 段
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `Enabled` | `true` | 灵魂总开关；关闭时系统提示词不含任何身份信息 |
+| `Name` | `小艺` | 智能体名字 |
+| `Path` | 空 | 灵魂文件路径；指向目录时读取该目录下的 `SOUL.md` |
+| `Description` | 空 | 内联人设正文；留空时使用内置人设 |
+| `MaxFileBytes` | `65536` | 灵魂文件大小上限（字节），超出则拒绝装载 |
+
+**来源优先级**（只有一段正文，来源只有一个）：
+
+```
+Path 指向的文件  >  Description  >  内置人设
+```
+
+文件缺失、超过大小上限或读取失败时，会记录告警并**回落到下一级**，
+不会让宿主启动失败：
+
+```
+warn: 人设文件装载失败（文件不存在：/path/to/SOUL.md），已回落到内联描述或内置人设。
+```
+
+关闭灵魂（`Soul:Enabled=false`）后，系统提示词与引入灵魂之前完全一致。
+
+### 6.2 灵魂文件（SOUL.md）
+
+灵魂文件是一个普通文本文件，**内容整体作为人设正文使用，不做任何解析**——
+写 Markdown、纯散文、清单都行：
+
+```markdown
+你是一个严谨、可靠的通用智能助理。
+
+性格严谨、直接、审慎、有条理；表达简洁克制，先给结论再给依据，不夸大，也不铺陈情绪词。
+
+行为准则：
+- 先给结论，再给依据；依据不足时明说。
+- 涉及风险或不可逆操作时，先说明影响，必要时请求确认。
+```
+
+启用方式：
+
+```jsonc
+{
+  "Soul": {
+    "Enabled": true,
+    "Name": "小艺",
+    "Path": "./samples/soul/SOUL.md"
+  }
+}
+```
+
+**路径解析**：`~` 开头展开为用户主目录；相对路径按当前工作目录解析；
+指向目录时读取该目录下的 `SOUL.md`。
+
+> 仓库内有一份可直接参考的示例：`samples/soul/SOUL.md`。
+> 文件**不决定**名字——名字始终由 `Soul:Name` 决定。
+
+### 6.3 作为库使用
+
+宿主可以注册自己的 `ISoulProvider` 替换默认实现：
+
+```csharp
+services.AddSingleton<ISoulProvider>(new SoulProvider(
+    new SoulOptions { Name = "小艺", Description = "专注代码审查的助理。" }));
+```
+
+实现必须线程安全且幂等；返回 `null` 表示"当前没有灵魂"，
+此时系统提示词与未启用灵魂时逐字节相同。
+
+### 6.4 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 会话内换人设不生效 | 会话里保存的系统消息优先沿用，改配置后需要新建会话 |
+| 灵魂不支持会话级 | 当前只有系统级人设；按会话切换需要扩展 `ISoulProvider` 契约 |
+| 灵魂内容不可信 | 来自配置或外部文件，渲染时按 2000 字符上限截断 |
+
+## 7. 内置工具清单
 
 | 工具 | 参数 | 说明与约束 |
 |---|---|---|
@@ -424,7 +543,7 @@ export Skills__Directories__1=$HOME/.agents/skills
 | `run_shell` | `command` | **默认关闭**；命令黑名单；不过 shell，无管道与重定向 |
 | `load_skill` | `name`, `resource?` | 加载技能正文；仅在 `Skills:Enabled=true` 时注册 |
 
-## 7. 接入不同的服务商
+## 8. 接入不同的服务商
 
 协议是 OpenAI 标准协议，因此多数服务只需改两个值：
 
@@ -449,7 +568,7 @@ export OPENAI_API_KEY=ollama
 dotnet run --project src/ReActAgent.Cli -- --mode textual --input "你的问题"
 ```
 
-## 8. 作为库使用
+## 9. 作为库使用
 
 ```csharp
 using ReActAgent.Core.Extensions;
@@ -494,6 +613,14 @@ services.AddReActAgent(options =>
 services.Configure<SessionOptions>(options => options.Storage = SessionStorageMode.FileSystem);
 services.Configure<ToolApprovalOptions>(options => options.RequireApproval = false);
 
+// 可选：定制智能体灵魂。默认已启用内置人设（名字“小艺”），
+// 这里只是覆盖名字与正文；Path 可指向自己的 SOUL.md 文件。
+services.Configure<SoulOptions>(options =>
+{
+    options.Name = "小艺";
+    options.Description = "专注代码审查的助理。";
+});
+
 var provider = services.BuildServiceProvider();
 var agent = provider.GetRequiredService<IAgent>();
 
@@ -501,7 +628,7 @@ var result = await agent.RunAsync("帮我算一下 1+1");
 Console.WriteLine(result.Content);
 ```
 
-## 9. 排查
+## 10. 排查
 
 | 现象 | 排查方向 |
 |---|---|

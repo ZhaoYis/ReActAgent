@@ -25,6 +25,7 @@ dotnet run --project src/ReActAgent.Cli -- --list-tools
 | **危险操作需确认** | 有副作用的工具（写文件、执行进程、HTTP 写请求）执行前需人工确认，**默认拒绝**；只读工具不受影响 |
 | **上下文有界** | 请求前按"完整回合"裁剪历史，长会话可滚动摘要；摘要与成本进入轨迹可复核 |
 | **技能装载** | 渐进式披露：提示词只放技能清单，正文按需用 `load_skill` 加载；默认关闭，仓库示例配置只扫描 `samples/skills` |
+| **智能体灵魂** | 人设（名字 + 一段自由文本）前置注入系统提示词；默认内置人设「小艺」，支持 `SOUL.md` 系统级文件（内容逐字使用，不解析） |
 | **自我纠正** | 工具异常/超时/不存在一律转为错误观测回喂模型，而不是中断流程 |
 | **可观测** | `ITraceSink` 抽象：控制台渲染、JSONL 落盘、内存记录 |
 | **协议中立** | 不引入任何厂商 SDK；换服务商只改 `BaseUrl` + `Model` |
@@ -69,7 +70,8 @@ tests/
 ├── ReActAgent.Tests           单元测试（零网络）
 └── ReActAgent.Tests.Integration  集成测试（需环境变量，缺失时自动跳过）
 samples/
-└── skills/demo-skill/         示例技能（SKILL.md 格式参考）
+├── skills/demo-skill/         示例技能（SKILL.md 格式参考）
+└── soul/SOUL.md               示例灵魂（人设文件格式参考）
 scripts/
 ├── check-coverage.sh          覆盖率门禁
 ├── check-secrets.sh           密钥扫描
@@ -104,5 +106,7 @@ bash scripts/check-secrets.sh     # 密钥扫描
 | [docs/REMEDIATION_PLAN.md](docs/REMEDIATION_PLAN.md) | 遗留问题修复计划与执行记录 |
 | [docs/SKILL_DESIGN.md](docs/SKILL_DESIGN.md) | 技能注入与使用的设计方案 |
 | [docs/SKILL_IMPLEMENTATION_PLAN.md](docs/SKILL_IMPLEMENTATION_PLAN.md) | 技能支持的实施任务计划 |
+| [docs/AGENT_SOUL_DESIGN.md](docs/AGENT_SOUL_DESIGN.md) | 智能体灵魂的设计方案 |
+| [docs/AGENT_SOUL_IMPLEMENTATION_PLAN.md](docs/AGENT_SOUL_IMPLEMENTATION_PLAN.md) | 智能体灵魂的实施任务计划 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层详解与数据流 |
 | [docs/USAGE.md](docs/USAGE.md) | 配置项、CLI 用法、工具清单、服务商配置 |
