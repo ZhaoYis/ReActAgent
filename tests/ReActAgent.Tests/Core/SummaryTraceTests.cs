@@ -38,8 +38,11 @@ public sealed class SummaryTraceTests
         var events = trace.Events.Where(e => e.Type == TraceEventType.SessionSummary).ToList();
 
         events.Should().ContainSingle();
-        events[0].Observation.Should().Contain("摘要正文");
+        events[0].Summary.Should().Contain("摘要正文");
         events[0].Name.Should().Be("s");
+
+        // 摘要不是观测：占用 Observation 字段会让下游误判事件语义。
+        events[0].Observation.Should().BeNull();
     }
 
     [Fact]

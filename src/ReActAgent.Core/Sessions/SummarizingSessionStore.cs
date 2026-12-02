@@ -237,7 +237,7 @@ public sealed class SummarizingSessionStore : ISessionStore
                 Type = TraceEventType.SessionSummary,
                 Timestamp = DateTimeOffset.UtcNow,
                 Name = sessionId,
-                Observation = SecretRedactor.Redact(summary),
+                Summary = SecretRedactor.Redact(summary),
                 IsError = false,
             });
 
