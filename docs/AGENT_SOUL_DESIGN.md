@@ -156,7 +156,7 @@ SystemPrompt ?? IPromptBuilder.BuildSystemPrompt(tools) → 基础提示词 ┤
 **装配优先级**（`SoulProvider` 构造期一次性解析，运行期只读）：
 
 ```
-Enabled = false              → 没有人设
+Enabled = false              → 没有人设（此时 Path 不会被读取）
 Enabled = true 且 Path 可用   → 文件内容整体作为正文
 Enabled = true 且 Path 失效   → 告警后回落到内置人设
 Enabled = true 且没有 Path    → 内置人设（"你是「小艺」。……"）
@@ -241,7 +241,7 @@ AgentSoul? Current();
 |---|---|---|---|
 | `Enabled` | `bool` | `true` | 是否注入人设；`false` 时提示词与改造前逐字节相同 |
 | `Path` | `string` | `""` | 人设文件路径；指向目录时读取 `SOUL.md` |
-| `MaxFileBytes` | `int` | `65536` | 人设文件大小上限 |
+| `MaxFileBytes` | `int` | `65536` | 人设文件大小上限（管"读文件"；进提示词前另有 2000 字符上限） |
 
 ---
 
@@ -257,7 +257,7 @@ AgentSoul? Current();
 | `~` 前缀 | 展开为用户主目录 |
 | 目录 | 追加 `SOUL.md` |
 | 相对路径 | 从当前工作目录**逐级向上**查找，全部找不到时再试应用目录（与技能目录同一套规则） |
-| 大小上限 | `Soul:MaxFileBytes`（默认 64 KB），超出拒绝装载 |
+| 大小上限 | `Soul:MaxFileBytes`（默认 64 KB），超出拒绝装载——管的是"读文件"；进提示词前另有 2000 字符的正文上限 |
 | 读取失败 | 记录告警并回落到内置人设，**不让宿主启动失败** |
 | 信任边界 | 正文属外部输入：渲染时按 2000 字符上限截断 |
 
