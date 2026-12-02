@@ -28,6 +28,7 @@ public static class TestAgentFactory
     /// <param name="retryPolicy">重试策略。</param>
     /// <param name="hooks">生命周期钩子。</param>
     /// <param name="costEstimator">费用估算器。</param>
+    /// <param name="souls">灵魂来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
     /// <returns>构造好的 Agent。</returns>
     public static ReActAgent.Core.ReActAgent Create(
         IChatModel model,
@@ -38,7 +39,8 @@ public static class TestAgentFactory
         ISessionStore? sessions = null,
         IRetryPolicy? retryPolicy = null,
         IAgentHooks? hooks = null,
-        CostEstimator? costEstimator = null)
+        CostEstimator? costEstimator = null,
+        ISoulProvider? souls = null)
     {
         options ??= new AgentOptions();
         options.Mode = mode;
@@ -70,6 +72,6 @@ public static class TestAgentFactory
             trace ?? NullTraceSink.Instance,
             sessions,
             NullLogger<ReActAgent.Core.ReActAgent>.Instance,
-            new AgentCollaborators(Hooks: hooks, CostEstimator: costEstimator));
+            new AgentCollaborators(Hooks: hooks, CostEstimator: costEstimator, Souls: souls));
     }
 }

@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
@@ -7,6 +9,7 @@ using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Sessions;
+using ReActAgent.Core.Soul;
 using ReActAgent.Core.Termination;
 using ReActAgent.Tools;
 
@@ -132,5 +135,74 @@ public sealed class ServiceCollectionExtensionsTests
 
         model.Requests[1].Messages.Should().Contain(m => m.Role == ChatRole.User && m.Content == "第一个问题");
         model.Requests[1].Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.Content == "第一个回答");
+    }
+
+    [Fact]
+    public void AddReActAgent_解析灵魂来源_默认返回内置人设()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        var soul = provider.GetRequiredService<ISoulProvider>().Current();
+
+        soul.Should().NotBeNull();
+        soul!.Name.Should().Be(AgentSoul.DefaultName);
+    }
+
+    [Fact]
+    public void AddReActAgent_灵魂关闭_返回null()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .Configure<SoulOptions>(options => options.Enabled = false)
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<ISoulProvider>().Current().Should().BeNull();
+    }
+
+    [Fact]
+    public void AddReActAgent_宿主自行注册灵魂来源_使用宿主的实现()
+    {
+        var stub = new StubSoulProvider(new AgentSoul { Name = "宿主灵魂" });
+
+        using var provider = new ServiceCollection()
+            .AddSingleton<ISoulProvider>(stub)
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<ISoulProvider>().Current()!.Name.Should().Be("宿主灵魂");
+    }
+
+    [Fact]
+    public async Task AddReActAgent_装配出的智能体_系统提示词含灵魂()
+    {
+        var model = new ScriptedChatModel().EnqueueText("回答");
+
+        using var provider = new ServiceCollection()
+            .AddSingleton<IChatModel>(model)
+            .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
+            .AddReActAgent(options => options.Stream = false)
+            .BuildServiceProvider();
+
+        var agent = provider.GetRequiredService<IAgent>();
+
+        await agent.RunAsync("问题");
+
+        var system = model.Requests[0].Messages.First(m => m.Role == ChatRole.System);
+
+        system.Content.Should().StartWith($"你是「{AgentSoul.DefaultName}」");
+    }
+
+    /// <summary>
+    /// 固定内容的灵魂来源替身。
+    /// </summary>
+    private sealed class StubSoulProvider : ISoulProvider
+    {
+        private readonly AgentSoul? _soul;
+
+        public StubSoulProvider(AgentSoul? soul) => _soul = soul;
+
+        public AgentSoul? Current() => _soul;
     }
 }

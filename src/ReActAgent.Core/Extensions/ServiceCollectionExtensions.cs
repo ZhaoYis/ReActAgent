@@ -9,6 +9,7 @@ using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Sessions;
+using ReActAgent.Core.Soul;
 using ReActAgent.Core.Termination;
 
 namespace ReActAgent.Core.Extensions;
@@ -50,6 +51,7 @@ public static class ServiceCollectionExtensions
         services.AddOptions<ToolApprovalOptions>();
         services.AddOptions<PricingOptions>();
         services.AddOptions<AgentHooksOptions>();
+        services.AddOptions<SoulOptions>();
 
         services.AddOptions<ToolExecutionOptions>()
             .Configure<IOptions<AgentOptions>>((execution, agent) =>
@@ -60,6 +62,12 @@ public static class ServiceCollectionExtensions
             });
 
         services.TryAddSingleton<ITraceSink>(NullTraceSink.Instance);
+
+        // 灵魂来源：默认按配置装配（含可选的 SOUL.md 文件）。
+        // 宿主可注册自己的实现替换它——TryAdd 保证宿主优先。
+        services.TryAddSingleton<ISoulProvider>(provider => new SoulProvider(
+            provider.GetRequiredService<IOptions<SoulOptions>>().Value,
+            provider.GetService<ILogger<SoulProvider>>()));
 
         // 生命周期钩子默认不做任何事：宿主可自行注册实现来拦截工具调用或观察流程。
         services.TryAddSingleton<IAgentHooks>(NoOpAgentHooks.Instance);
@@ -206,7 +214,8 @@ public static class ServiceCollectionExtensions
                 logger,
                 new AgentCollaborators(
                     provider.GetService<IAgentHooks>(),
-                    provider.GetService<CostEstimator>()));
+                    provider.GetService<CostEstimator>(),
+                    provider.GetService<ISoulProvider>()));
         });
 
         return services;

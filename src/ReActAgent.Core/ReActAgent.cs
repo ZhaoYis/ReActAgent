@@ -42,6 +42,7 @@ public sealed class ReActAgent : IAgent
     private readonly ITraceSink _trace;
     private readonly IAgentHooks _hooks;
     private readonly CostEstimator? _costEstimator;
+    private readonly ISoulProvider? _souls;
     private readonly ILogger<ReActAgent> _logger;
 
     /// <summary>
@@ -92,6 +93,7 @@ public sealed class ReActAgent : IAgent
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ReActAgent>.Instance;
         _hooks = collaborators?.Hooks ?? NoOpAgentHooks.Instance;
         _costEstimator = collaborators?.CostEstimator;
+        _souls = collaborators?.Souls;
     }
 
     /// <summary>
@@ -289,7 +291,8 @@ public sealed class ReActAgent : IAgent
             messages.AddRange(session.Messages);
         }
 
-        var systemPrompt = _options.SystemPrompt ?? _promptBuilder.BuildSystemPrompt(_tools.Definitions);
+        var basePrompt = _options.SystemPrompt ?? _promptBuilder.BuildSystemPrompt(_tools.Definitions);
+        var systemPrompt = ComposeSystemPrompt(basePrompt);
 
         // 会话里已保存的系统消息优先沿用，保证多轮之间系统提示词稳定。
         var systemMessage = messages.Find(m => m.Role == ChatRole.System)
@@ -306,6 +309,35 @@ public sealed class ReActAgent : IAgent
         messages.Add(ChatMessage.User(userInput));
 
         return new MessageBatch(messages, appendedFrom, systemMessage);
+    }
+
+    /// <summary>
+    /// 在基础系统提示词之前拼上智能体灵魂。
+    /// </summary>
+    /// <param name="basePrompt">基础系统提示词。</param>
+    /// <returns>最终的系统提示词。</returns>
+    /// <remarks>
+    /// <para>灵魂与基础提示词是<b>正交</b>的两件事：基础提示词回答"怎么做事"，
+    /// 灵魂回答"你是谁"。因此即使宿主用 <see cref="AgentOptions.SystemPrompt"/>
+    /// 完全替换了基础提示词，灵魂依然生效——否则会出现"配了灵魂却毫无变化"的静默失败。</para>
+    /// <para>没有灵魂时原样返回：未启用灵魂的场景不应有任何行为差异。</para>
+    /// </remarks>
+    private string ComposeSystemPrompt(string basePrompt)
+    {
+        var soul = _souls?.Current();
+
+        if (soul is null)
+        {
+            return basePrompt;
+        }
+
+        // 灵魂必须前置：身份先于规则，模型才知道该以什么姿态执行后面的准则。
+        var block = new SoulPromptBuilder()
+            .WithIdentity(soul.Name)
+            .WithDescription(soul.Text)
+            .Build();
+
+        return string.IsNullOrWhiteSpace(block) ? basePrompt : $"{block}\n\n{basePrompt}";
     }
 
     /// <summary>
