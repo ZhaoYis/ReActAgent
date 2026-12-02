@@ -193,6 +193,15 @@ public sealed record TraceEvent
     public string? TerminationReason { get; init; }
 
     /// <summary>
+    /// 获取会话摘要正文；仅 <see cref="TraceEventType.SessionSummary"/> 事件有值。
+    /// </summary>
+    /// <remarks>
+    /// 摘要与"观测"是两件事：观测指工具结果回填模型，摘要指会话历史被压缩后的产物，
+    /// 因此单独成字段，避免下游把摘要误当成工具观测。
+    /// </remarks>
+    public string? Summary { get; init; }
+
+    /// <summary>
     /// 获取本次事件的估算费用（美元）。
     /// </summary>
     /// <remarks>
