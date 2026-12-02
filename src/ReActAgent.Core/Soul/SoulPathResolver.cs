@@ -88,7 +88,7 @@ internal static class SoulPathResolver
     /// <param name="path">相对路径。</param>
     /// <param name="startDirectory">起点目录。</param>
     /// <returns>候选绝对路径序列。</returns>
-    private static IEnumerable<string> EnumerateCandidates(string path, string startDirectory)
+    internal static IEnumerable<string> EnumerateCandidates(string path, string startDirectory)
     {
         if (Path.IsPathRooted(path))
         {
@@ -130,6 +130,8 @@ internal static class SoulPathResolver
             return Path.Combine(home, path[2..]);
         }
 
+        // 只展开 "~" 与 "~/" 前缀：形如 "~user/x" 的路径不是用户主目录，
+        // 按前缀截断会把它变成另一个不存在的路径。
         return path;
     }
 }
