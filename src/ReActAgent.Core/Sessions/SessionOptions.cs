@@ -91,6 +91,15 @@ public sealed class SessionOptions
     public int MaxMessagesPerSession { get; set; } = 500;
 
     /// <summary>
+    /// 获取或设置等待其它进程释放会话锁的最长时间。
+    /// </summary>
+    /// <remarks>
+    /// 仅在使用文件存储时生效。预算耗尽仍未拿到锁会抛出存储异常，
+    /// 而不是无限等待：让调用方尽快知道"存储被占用"。
+    /// </remarks>
+    public TimeSpan LockTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
     /// 获取或设置会话的存活时长。
     /// </summary>
     /// <remarks>

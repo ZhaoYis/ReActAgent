@@ -30,6 +30,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     private readonly long _maxSessionFileBytes;
     private readonly int _maxMessagesPerSession;
     private readonly TimeSpan _timeToLive;
+    private readonly TimeSpan _lockTimeout;
     private readonly SessionFileCodec _codec = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _lockStripes = new(StringComparer.Ordinal);
 
@@ -42,7 +43,8 @@ public sealed class FileSystemSessionStore : ISessionStore
             rootPath,
             maxSessionFileBytes: 5 * 1024 * 1024,
             timeToLive: TimeSpan.FromHours(24),
-            maxMessagesPerSession: 500)
+            maxMessagesPerSession: 500,
+            lockTimeout: TimeSpan.FromSeconds(10))
     {
     }
 
@@ -53,12 +55,14 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// <param name="maxSessionFileBytes">单个会话文件允许的最大字节数；超出时写入失败。</param>
     /// <param name="timeToLive">会话存活时长；小于等于零表示永不过期。</param>
     /// <param name="maxMessagesPerSession">单会话保留的最大消息条数；小于 1 表示不限制。</param>
+    /// <param name="lockTimeout">等待其它进程释放会话锁的最长时间。</param>
     /// <exception cref="ArgumentException"><paramref name="rootPath"/> 为空时抛出。</exception>
     public FileSystemSessionStore(
         string rootPath,
         long maxSessionFileBytes,
         TimeSpan timeToLive,
-        int maxMessagesPerSession = 500)
+        int maxMessagesPerSession = 500,
+        TimeSpan? lockTimeout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
 
@@ -66,6 +70,9 @@ public sealed class FileSystemSessionStore : ISessionStore
         _maxSessionFileBytes = maxSessionFileBytes > 0 ? maxSessionFileBytes : long.MaxValue;
         _maxMessagesPerSession = maxMessagesPerSession;
         _timeToLive = timeToLive;
+        _lockTimeout = lockTimeout is { } value && value > TimeSpan.Zero
+            ? value
+            : TimeSpan.FromSeconds(10);
 
         Directory.CreateDirectory(_rootPath);
         SessionFilePermissions.RestrictDirectory(_rootPath);
@@ -398,8 +405,10 @@ public sealed class FileSystemSessionStore : ISessionStore
 
         try
         {
-            var lockPath = GetSessionPath(sessionId) + ".lock";
-            var fileLock = await SessionFileLock.AcquireAsync(lockPath, sessionId, ct).ConfigureAwait(false);
+            var lockPath = SessionFileLock.GetLockPath(GetSessionPath(sessionId));
+            var fileLock = await SessionFileLock
+                .AcquireAsync(lockPath, sessionId, _lockTimeout, ct)
+                .ConfigureAwait(false);
 
             return new FileLockHandle(gate, fileLock);
         }

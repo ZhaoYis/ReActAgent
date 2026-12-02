@@ -18,15 +18,23 @@ internal sealed class SessionFileLock : IDisposable
     /// <summary>
     /// 获取跨进程加锁失败时的重试间隔。
     /// </summary>
-    public static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(50);
 
     /// <summary>
-    /// 获取跨进程加锁失败时的最大重试次数。
+    /// 由锁文件路径推导会话锁文件路径。
     /// </summary>
+    /// <param name="sessionFilePath">会话文件路径。</param>
+    /// <returns>锁文件路径；与会话文件同目录。</returns>
     /// <remarks>
-    /// 默认最多等待约 2 秒：等待过久会让调用方误以为存储不可用。
+    /// 路径推导放在这里而不是存储实现里：锁的生命周期与命名规则都归锁自己管，
+    /// 存储实现只需给出会话文件路径。
     /// </remarks>
-    public const int RetryCount = 40;
+    public static string GetLockPath(string sessionFilePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionFilePath);
+
+        return sessionFilePath + ".lock";
+    }
 
     private readonly FileStream _stream;
     private bool _disposed;
@@ -41,11 +49,18 @@ internal sealed class SessionFileLock : IDisposable
     /// </summary>
     /// <param name="path">锁文件路径。</param>
     /// <param name="sessionId">会话标识；用于错误说明。</param>
+    /// <param name="timeout">等待其它进程释放锁的最长时间。</param>
     /// <param name="ct">取消令牌，用于中止等待。</param>
     /// <returns>已持有的锁；调用方负责释放。</returns>
-    /// <exception cref="SessionStorageException">在重试耗尽后仍无法加锁时抛出。</exception>
-    public static async Task<SessionFileLock> AcquireAsync(string path, string sessionId, CancellationToken ct)
+    /// <exception cref="SessionStorageException">在等待预算耗尽后仍无法加锁时抛出。</exception>
+    public static async Task<SessionFileLock> AcquireAsync(
+        string path,
+        string sessionId,
+        TimeSpan timeout,
+        CancellationToken ct)
     {
+        var maxAttempts = Math.Max(1, (int)Math.Ceiling(timeout / RetryDelay));
+
         for (var attempt = 0; ; attempt++)
         {
             ct.ThrowIfCancellationRequested();
@@ -64,7 +79,7 @@ internal sealed class SessionFileLock : IDisposable
 
                 return new SessionFileLock(stream);
             }
-            catch (IOException) when (attempt < RetryCount)
+            catch (IOException) when (attempt < maxAttempts)
             {
                 // 另一个进程正持有该会话的锁：稍候重试。
                 await Task.Delay(RetryDelay, ct).ConfigureAwait(false);
@@ -72,7 +87,7 @@ internal sealed class SessionFileLock : IDisposable
             catch (IOException ex)
             {
                 throw new SessionStorageException(
-                    $"会话 {sessionId} 的文件锁获取失败：{ex.Message}", ex)
+                    $"会话 {sessionId} 的文件锁获取失败（等待 {timeout.TotalSeconds:0.##} 秒后仍被占用）：{ex.Message}", ex)
                 {
                     SessionId = sessionId,
                 };

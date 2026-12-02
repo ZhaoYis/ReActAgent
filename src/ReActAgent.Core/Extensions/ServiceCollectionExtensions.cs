@@ -114,7 +114,8 @@ public static class ServiceCollectionExtensions
                     options.StoragePath,
                     options.MaxSessionFileBytes,
                     options.TimeToLive,
-                    options.MaxMessagesPerSession)
+                    options.MaxMessagesPerSession,
+                    options.LockTimeout)
                 : new InMemorySessionStore(
                     options.MaxSessions,
                     options.MaxMessagesPerSession,
