@@ -103,7 +103,7 @@ ReActAgent.BuildInitialMessagesAsync → ChatMessage.System(...) → 消息历�
 | D4 | 端口位置 | `ISoulProvider` + `AgentSoul` 放 `Abstractions` | 与 `ISkillProvider`/`AgentSkill` 同构；Abstractions 零第三方依赖 |
 | D5 | 实现位置 | 配置装配与文件读取放 `Core/Soul`，片段构建放 `Core/Prompting` | 人设是提示词/Agent 行为，不属于工具层；Core 已有文件系统能力（会话落盘） |
 | D6 | 默认是否启用 | **默认启用**内置人设（名字「小艺」），`Soul:Enabled=false` 可一键回退 | 需求明确要求"名字默认叫小艺"；内置人设仅约 200 字符，成本可忽略 |
-| D7 | 覆盖语义 | **文件 &gt; 内联描述 &gt; 内置人设**，三者都是"一整段正文"，没有字段级合并 | 简单可预测：只有一段正文，来源只有一个 |
+| D7 | 覆盖语义 | **文件 &gt; 内置人设**，两者都是"一整段正文"，没有字段级合并 | 简单可预测：只有一段正文，来源只有一个；内联描述是多余的第二来源，删掉 |
 | D8 | 人设文件是否解析 | **不解析**：文件内容逐字作为正文 | 需求明确"直接加载即可"；解析即格式约束 |
 | D9 | 端口粒度 | `ISoulProvider.Current()` 无参，返回 `AgentSoul?`（`null` = 不注入） | V1 不做会话路由；无参最简单 |
 | D10 | 长度上限 | 正文按 2000 字符截断并标注 | 人设来自配置或外部文件，属外部输入，必须有界；截断即可，不必做优先级裁剪 |
@@ -118,7 +118,7 @@ ReActAgent.BuildInitialMessagesAsync → ChatMessage.System(...) → 消息历�
 ```
 ┌───────────────────────────────────────────────────────────────┐
 │  ReActAgent.Cli                                                 │
-│    · 绑定 Soul 配置段（Enabled / Name / Path / Description）   │
+│    · 绑定 Soul 配置段（Enabled / Name / Path）                │
 └───────────────┬───────────────────────────────────────────────┘
                 │ IOptions<SoulOptions>
 ┌───────────────▼───────────────────────────────────────────────┐
@@ -155,9 +155,8 @@ SystemPrompt ?? IPromptBuilder.BuildSystemPrompt(tools) → 基础提示词 ┤
 ```
 Enabled = false              → 没有人设
 Enabled = true 且 Path 可用   → 文件内容整体作为正文
-Enabled = true 且 Path 失效   → 告警后回落到内联描述 / 内置人设
-Enabled = true 且有 Description → 内联描述作为正文
-Enabled = true 且都没有       → 内置人设（名字取 Soul:Name，缺省「小艺」）
+Enabled = true 且 Path 失效   → 告警后回落到内置人设
+Enabled = true 且没有 Path    → 内置人设（名字取 Soul:Name，缺省「小艺」）
 ```
 
 ---
@@ -243,7 +242,6 @@ AgentSoul? Current();
 | `Enabled` | `bool` | `true` | 是否注入人设；`false` 时提示词与改造前逐字节相同 |
 | `Name` | `string` | `小艺` | 智能体名字 |
 | `Path` | `string` | `""` | 人设文件路径；指向目录时读取 `SOUL.md` |
-| `Description` | `string` | `""` | 内联人设正文 |
 | `MaxFileBytes` | `int` | `65536` | 人设文件大小上限 |
 
 ---
@@ -261,7 +259,7 @@ AgentSoul? Current();
 | 目录 | 追加 `SOUL.md` |
 | 相对路径 | 从当前工作目录**逐级向上**查找，全部找不到时再试应用目录（与技能目录同一套规则） |
 | 大小上限 | `Soul:MaxFileBytes`（默认 64 KB），超出拒绝装载 |
-| 读取失败 | 记录告警并回落到内联描述或内置人设，**不让宿主启动失败** |
+| 读取失败 | 记录告警并回落到内置人设，**不让宿主启动失败** |
 | 信任边界 | 正文属外部输入：渲染时按 2000 字符上限截断 |
 
 ### 7.2 示例
@@ -335,7 +333,7 @@ AgentSoul? Current();
 | 层级 | 用例要点 |
 |---|---|
 | 构建器 | 点名 + 正文两段输出；正文为空不产生空段；名字为空兜底「小艺」；超长截断并标注；正文原样保留换行 |
-| 来源 | `Enabled=false` → `null`；空配置 → 内置人设；名字生效；内联描述生效；**文件内容逐字作为正文**；目录 → `SOUL.md`；文件缺失/超限 → 回落 |
+| 来源 | `Enabled=false` → `null`；空配置 → 内置人设；名字生效；**文件内容逐字作为正文**；目录 → `SOUL.md`；文件缺失/超限 → 回落 |
 | Agent 层 | 系统消息以人设开头；`SystemPrompt` 非空时人设仍前置；**无人设时与基线逐字节相同**；会话复用系统消息时人设不重复叠加 |
 | 提示词 | 优化后既有不变量仍成立；共用准则各只出现一次 |
 | 装配 | 默认注册可解析 `ISoulProvider`；`Soul:Enabled=false` 时返回 `null`；宿主自定义实现优先 |

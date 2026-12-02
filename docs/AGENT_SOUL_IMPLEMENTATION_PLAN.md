@@ -8,7 +8,7 @@
 > - **D2 正交性**：人设与 `AgentOptions.SystemPrompt` 正交，自定义系统提示词时人设仍生效；
 > - **D4/D5 分层**：契约在 `Abstractions`，实现与构建在 `Core`，装配在 `Cli`；
 > - **D6 默认启用**：内置人设默认生效（名字「小艺」），`Soul:Enabled=false` 可一键回退；
-> - **D7/D8 覆盖语义**：文件 &gt; 内联描述 &gt; 内置人设；**文件逐字使用，不做解析**；
+> - **D7/D8 覆盖语义**：文件 &gt; 内置人设；**文件逐字使用，不做解析**；
 > - **D9 形态**：人设就是"名字 + 一段自由文本"，不设固定字段。
 >
 > 约定沿用 AGENTS.md：
@@ -62,7 +62,7 @@
 | T2.1 | 新增 `SoulOptions`（配置段 `Soul`）：`Enabled`（默认 `true`）、`Name`（默认 `AgentSoul.DefaultName`）、`Path`、`Description`、`MaxFileBytes` | `src/ReActAgent.Core/Soul/SoulOptions.cs` | ✅ |
 | T2.2 | 新增 `DefaultSoul`（internal static）：内置人设正文（严谨措辞）与 `Create(name)` | `src/ReActAgent.Core/Soul/DefaultSoul.cs` | ✅ |
 | T2.3 | 新增 `SoulFileReader`（internal static）：路径解析（`~` 展开、目录追加 `SOUL.md`、相对路径）、大小上限、读取失败返回原因；**不抛异常** | `src/ReActAgent.Core/Soul/SoulFileReader.cs` | ✅ |
-| T2.4 | 新增 `SoulProvider`（`ISoulProvider` 实现）：装配优先级 文件 > 内联描述 > 内置人设；**文件内容逐字作为正文，不解析**；文件失效时告警并回落 | `src/ReActAgent.Core/Soul/SoulProvider.cs` | ✅ |
+| T2.4 | 新增 `SoulProvider`（`ISoulProvider` 实现）：装配优先级 文件 > 内置人设；**文件内容逐字作为正文，不解析**；文件失效时告警并回落 | `src/ReActAgent.Core/Soul/SoulProvider.cs` | ✅ |
 | T2.5 | 新增 `SoulPromptBuilder`（**builder 模式**）：`WithIdentity(name)` 点名 + `WithDescription(text)` 正文，`Build()` 输出两段；正文超 2000 字符截断并标注 | `src/ReActAgent.Core/Prompting/SoulPromptBuilder.cs` | ✅ |
 | T2.6 | 单测：`SoulPromptBuilderTests`、`SoulProviderTests` | `tests/ReActAgent.Tests/Core/` | ✅ |
 

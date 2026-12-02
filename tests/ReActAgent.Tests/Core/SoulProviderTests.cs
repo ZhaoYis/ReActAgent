@@ -41,17 +41,6 @@ public sealed class SoulProviderTests
     }
 
     [Fact]
-    public void Current_配置了描述_使用内联描述()
-    {
-        var provider = new SoulProvider(new SoulOptions { Description = "一位专注代码审查的助理。" });
-
-        var soul = provider.Current();
-
-        soul.Should().NotBeNull();
-        soul!.Text.Should().Be("一位专注代码审查的助理。");
-    }
-
-    [Fact]
     public void Current_人设文件存在_文件内容整体作为正文()
     {
         using var sandbox = new TempSandbox();
@@ -101,17 +90,13 @@ public sealed class SoulProviderTests
     }
 
     [Fact]
-    public void Current_文件缺失且有内联描述_回落到内联描述()
+    public void Current_文件缺失_回落到内置人设()
     {
         using var sandbox = new TempSandbox();
 
-        var provider = new SoulProvider(new SoulOptions
-        {
-            Path = Path.Combine(sandbox.Root, "缺失.md"),
-            Description = "内联人设。",
-        });
+        var provider = new SoulProvider(new SoulOptions { Path = Path.Combine(sandbox.Root, "缺失.md") });
 
-        provider.Current()!.Text.Should().Be("内联人设。");
+        provider.Current()!.Text.Should().Contain("严谨");
     }
 
     [Fact]

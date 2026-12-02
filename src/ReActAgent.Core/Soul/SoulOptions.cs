@@ -8,7 +8,7 @@ namespace ReActAgent.Core.Soul;
 /// <remarks>
 /// <para>对应配置文件的 <c>Soul</c> 段。人设是<b>系统级</b>配置：
 /// 同一套配置下的所有会话共享同一份人设，不随会话变化。</para>
-/// <para>取值优先级：<c>Path</c> 指向的文件 &gt; <see cref="Description"/> &gt; 内置人设。</para>
+/// <para>取值优先级：<c>Path</c> 指向的文件 &gt; 内置人设。</para>
 /// </remarks>
 public sealed class SoulOptions
 {
@@ -45,14 +45,6 @@ public sealed class SoulOptions
     /// <para>留空表示不使用文件。文件缺失或超限时记录告警并回落到内联描述或内置人设。</para>
     /// </remarks>
     public string Path { get; set; } = string.Empty;
-
-    /// <summary>
-    /// 获取或设置内联人设正文。
-    /// </summary>
-    /// <remarks>
-    /// 留空表示使用内置人设。仅在未配置文件时生效。
-    /// </remarks>
-    public string Description { get; set; } = string.Empty;
 
     /// <summary>
     /// 获取或设置人设文件的大小上限（字节）。

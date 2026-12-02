@@ -127,7 +127,6 @@ dotnet run --project src/ReActAgent.Cli
 | `Enabled` | `true` | 是否注入智能体灵魂；关闭时系统提示词不含身份信息 |
 | `Name` | `小艺` | 智能体名字 |
 | `Path` | 空 | 灵魂文件路径（`SOUL.md`）；指向目录时读取目录下的 `SOUL.md` |
-| `Description` | 空 | 内联人设正文；留空时沿用内置人设 |
 | `MaxFileBytes` | `65536` | 灵魂文件大小上限（字节） |
 
 详见 [第 6 章 智能体灵魂](#6-智能体灵魂soul)。
@@ -459,20 +458,19 @@ export Skills__Directories__1=$HOME/.agents/skills
 | `Enabled` | `true` | 灵魂总开关；关闭时系统提示词不含任何身份信息 |
 | `Name` | `小艺` | 智能体名字 |
 | `Path` | 空 | 灵魂文件路径；指向目录时读取该目录下的 `SOUL.md` |
-| `Description` | 空 | 内联人设正文；留空时使用内置人设 |
 | `MaxFileBytes` | `65536` | 灵魂文件大小上限（字节），超出则拒绝装载 |
 
 **来源优先级**（只有一段正文，来源只有一个）：
 
 ```
-Path 指向的文件  >  Description  >  内置人设
+Path 指向的文件  >  内置人设
 ```
 
-文件缺失、超过大小上限或读取失败时，会记录告警并**回落到下一级**，
+文件缺失、超过大小上限或读取失败时，会记录告警并**回落到内置人设**，
 不会让宿主启动失败：
 
 ```
-warn: 人设文件装载失败（文件不存在：/path/to/SOUL.md），已回落到内联描述或内置人设。
+warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md）），已回落到内置人设。
 ```
 
 关闭灵魂（`Soul:Enabled=false`）后，系统提示词与引入灵魂之前完全一致。
@@ -526,7 +524,7 @@ warn: 人设文件装载失败（文件不存在：/path/to/SOUL.md），已回�
 
 ```csharp
 services.AddSingleton<ISoulProvider>(new SoulProvider(
-    new SoulOptions { Name = "小艺", Description = "专注代码审查的助理。" }));
+    new SoulOptions { Name = "小艺", Path = "./soul/SOUL.md" }));
 ```
 
 实现必须线程安全且幂等；返回 `null` 表示"当前没有灵魂"，
@@ -628,7 +626,7 @@ services.Configure<ToolApprovalOptions>(options => options.RequireApproval = fal
 services.Configure<SoulOptions>(options =>
 {
     options.Name = "小艺";
-    options.Description = "专注代码审查的助理。";
+    options.Path = "./soul/SOUL.md";
 });
 
 var provider = services.BuildServiceProvider();
