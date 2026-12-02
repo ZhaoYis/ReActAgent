@@ -44,6 +44,15 @@
     <AppConfiguration Include="appsettings.Development.json" Condition="Exists('appsettings.Development.json')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="soul\SOUL.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="skills\demo-skill\SKILL.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
   <Target Name="CopyAppConfigurationToOutput" AfterTargets="Build">
     <Copy SourceFiles="@(AppConfiguration)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
