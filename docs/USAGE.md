@@ -151,6 +151,7 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `Storage` | `Memory` | 存储方式：`Memory`（内存）或 `FileSystem`（落盘，跨进程可续接） |
 | `StoragePath` | `./.sessions` | 文件存储的根目录；会话文件名由会话标识的摘要派生，不直接使用标识拼路径 |
 | `MaxSessionFileBytes` | `5242880` | 单个会话文件大小上限，超限时写入失败并报错，不静默丢历史 |
+| `LockTimeout` | `00:00:10` | 等待其它进程释放同一会话锁的最长时间；耗尽后抛出存储异常 |
 | `MaxSessions` | `1000` | 同时保留的会话数量上限，超出后淘汰最久未更新的会话 |
 | `MaxMessagesPerSession` | `500` | 单会话消息条数上限，超出后丢弃最早的消息 |
 | `TimeToLive` | `1.00:00:00` | 会话存活时长，超时后下次访问视为新会话；`00:00:00` 表示永不过期 |
@@ -164,6 +165,9 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 > 单次模式用 `--session <标识>` 指定。
 > 改成 `Storage: FileSystem` 后会话落盘，进程重启可续接；
 > 落盘目录已被 `.gitignore` 排除，但其中含有对话内容，请自行管理其可见范围。
+> 每个会话旁边还有一个零字节的 `.lock` 文件用于跨进程互斥：
+> 它**不会随会话删除而移除**（删除会让并发进程各自建出不同的锁文件，互斥随之失效），
+> 体积可忽略，介意时可手动清理。
 
 ### Approval 段
 
@@ -176,7 +180,7 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 > 未声明风险等级的工具按有副作用处理（宁可多问一次）。
 > 库内默认确认器一律拒绝：审批能力缺失不等于默认放行。
 > CLI 只在交互式终端注册控制台确认器；输入被重定向（管道、CI）时沿用拒绝实现，
-> 避免读 stdin 得到不可预期的结果。
+> 避免读 stdin 得到不可预期的结果——此时启动会打印提示，说明有副作用的工具会被直接拒绝。
 > 确认过的工具可以用 `/grant <工具名>` 在当前会话内授权，之后不再重复询问。
 
 ### Tools 段
@@ -192,18 +196,6 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `MaxHttpResponseChars` | `20000` | HTTP 响应截断 |
 | `ShellTimeoutSeconds` | `30` | Shell 超时 |
 | `ShellCommandBlacklist` | `rm`、`rmdir`、`del`、`format`、`mkfs`、`shutdown`、`reboot`、`halt`、`dd`、`chown`、`chmod`、`kill`、`killall`、`mv`、`curl`、`wget` | 按命令名匹配的黑名单，命中即拒绝执行 |
-
-### Embedding 段
-
-| 键 | 默认 | 说明 |
-|---|---|---|
-| `BaseUrl` | `https://api.openai.com/v1` | 向量化服务地址（与聊天模型分开配置，避免互相覆盖） |
-| `ApiKey` | 空 | 向量化服务凭据；同样只从环境变量注入 |
-| `Model` | `text-embedding-3-small` | 嵌入模型标识 |
-| `TimeoutSeconds` | `120` | 单次请求超时 |
-
-> 该段只在使用嵌入模型时生效；默认不注册向量化服务（`AddOpenAiEmbeddingModel` 需显式调用）。
-> 本项目只提供"文本 → 向量"，不含文档切分、向量存储与相似度检索。
 
 ### Pricing 段
 
@@ -457,6 +449,16 @@ services.AddOpenAiChatModel(options =>
 });
 
 services.AddBuiltInTools(options => options.AllowedHosts.Add("api.example.com"));
+
+// 可选：向量化。使用独立的配置类型 OpenAiEmbeddingOptions（配置段 Embedding），
+// 与聊天模型的 OpenAiOptions 分开，避免两者互相覆盖模型名。
+// 本项目只提供"文本 → 向量"，不含文档切分、向量存储与相似度检索。
+// services.AddOpenAiEmbeddingModel(options =>
+// {
+//     options.BaseUrl = "https://api.openai.com/v1";
+//     options.ApiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+//     options.Model = "text-embedding-3-small";
+// });
 
 // 可选：装载技能。启用后模型能看到技能清单并可调用 load_skill 读取正文。
 services.AddSkills(options =>

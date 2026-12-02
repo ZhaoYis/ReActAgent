@@ -21,7 +21,9 @@ dotnet run --project src/ReActAgent.Cli -- --list-tools
 | **双 ReAct 模式** | `NativeToolCall`（原生 function calling，推荐）/ `Textual`（经典 Thought-Action-Observation 文本协议） |
 | **流式输出** | SSE 增量输出；流式下工具参数按 `index` 跨分片聚合，聚合完整才执行工具 |
 | **可插拔工具集** | 内置计算器/时间/文件/HTTP/Shell 工具；MCP 服务器工具与内置工具完全等价 |
-| **会话记忆** | `ISessionStore` 抽象，首版为内存实现，同会话的读改写原子化 |
+| **会话记忆** | `ISessionStore` 抽象：内存实现（默认）/ 文件实现（跨进程可续接），同会话的读改写原子化 |
+| **危险操作需确认** | 有副作用的工具（写文件、执行进程、HTTP 写请求）执行前需人工确认，**默认拒绝**；只读工具不受影响 |
+| **上下文有界** | 请求前按"完整回合"裁剪历史，长会话可滚动摘要；摘要与成本进入轨迹可复核 |
 | **技能装载** | 渐进式披露：提示词只放技能清单，正文按需用 `load_skill` 加载；默认关闭，仓库示例配置只扫描 `samples/skills` |
 | **自我纠正** | 工具异常/超时/不存在一律转为错误观测回喂模型，而不是中断流程 |
 | **可观测** | `ITraceSink` 抽象：控制台渲染、JSONL 落盘、内存记录 |
@@ -39,6 +41,16 @@ export OPENAI_MODEL=gpt-4o-mini
 
 本机长期使用也可以把私有配置写进 `src/ReActAgent.Cli/appsettings.Development.json`
 （该文件已被 `.gitignore` 排除）；提交前用 `bash scripts/check-secrets.sh` 扫描。
+
+### 危险操作的人工确认
+
+默认开启（`Approval:RequireApproval=true`）：**有副作用的工具调用会被拒绝，直到获得确认**。
+
+- 只读工具（计算、取时间、读文件、列目录、GET/HEAD 请求）不受影响，直接执行；
+- 交互式终端下会打印工具名与**完整参数**，由你决定是否放行；
+- 输入被重定向（管道、CI）时无法交互，这类调用会**直接被拒绝**，启动时会打印提示；
+- 确认过的工具可在当前会话内授权（交互模式 `/grant <工具名>`），之后不再重复询问；
+- 需要恢复"直接执行"的行为：设置 `Approval:RequireApproval=false`。
 
 其余配置见 `src/ReActAgent.Cli/appsettings.json`，完整说明见 [docs/USAGE.md](docs/USAGE.md)。
 验收步骤见 [docs/ACCEPTANCE_CHECKLIST.md](docs/ACCEPTANCE_CHECKLIST.md)。

@@ -109,6 +109,23 @@
 - 新增 `docs/REVIEW_ROUND2.md`：本轮评审的发现与逐项处置（含"复核后撤销"的项）。
 - 更新 `docs/REMEDIATION_PLAN_REVIEW.md` 的实施状态。
 
+## 10.1 实施状态（2026-12）
+
+| 序 | 任务 | 状态 | 提交 |
+|---|---|---|---|
+| F1 | `TraceEvent` 新增 `Summary`（契约先行） | ✅ | `feat(core)` |
+| F2 | 摘要正文改用 `Summary` | ✅ | `fix(core)` |
+| F3 | 审批策略拆出 `ToolApprovalOptions` | ✅ | `refactor(core)` |
+| F4 | 守卫类型收敛为 `internal` | ✅ | `refactor(core)` |
+| F5+F6 | 锁等待预算可配置 + 锁路径归守卫 | ✅ | `feat(core)` |
+| F7 | 跨进程用例不再空跑 | ✅ | `fix(tests)` |
+| F8 | USAGE 修正 | ✅ | `docs` |
+| F9 | README 补审批说明 | ✅ | `docs` |
+| F10 | 留痕 | ✅ | `docs` |
+
+F7 验证：删除探针产物后以 `--no-build` 运行，用例**失败**并提示"未找到跨进程锁探针"；
+正常构建下用例通过且耗时约 1 秒（确实启动了子进程），不再是毫秒级空跑。
+
 ## 11. 复核后撤销的评审项
 
 | 评审项 | 处置 | 依据 |
