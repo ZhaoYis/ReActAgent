@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
 namespace ReActAgent.Core.Observability;

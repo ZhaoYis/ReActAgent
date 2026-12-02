@@ -1,6 +1,6 @@
 using ReActAgent.Abstractions.Models;
 
-namespace ReActAgent.Core.Prompting;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象系统提示词的构建方式。

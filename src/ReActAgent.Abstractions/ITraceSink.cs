@@ -1,6 +1,6 @@
 using ReActAgent.Abstractions.Models;
 
-namespace ReActAgent.Core.Observability;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象 ReAct 轨迹的输出目标。

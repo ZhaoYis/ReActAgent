@@ -1,4 +1,5 @@
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;

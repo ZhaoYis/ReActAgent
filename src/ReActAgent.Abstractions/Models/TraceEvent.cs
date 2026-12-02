@@ -1,6 +1,5 @@
-using ReActAgent.Abstractions.Models;
-
-namespace ReActAgent.Core.Observability;
+using ReActAgent.Abstractions;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 标识轨迹事件的类型。

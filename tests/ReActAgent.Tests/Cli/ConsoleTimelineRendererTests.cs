@@ -1,3 +1,4 @@
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Cli;
 using ReActAgent.Core.Observability;
 

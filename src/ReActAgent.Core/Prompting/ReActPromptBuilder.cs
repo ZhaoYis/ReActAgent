@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Reasoning;
 
