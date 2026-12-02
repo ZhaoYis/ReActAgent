@@ -145,7 +145,7 @@ public sealed class ReActPromptBuilder : IPromptBuilder
             ? req.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()).ToHashSet(StringComparer.Ordinal)
             : [];
 
-        if (properties.ValueKind != JsonValueKind.Object || properties.EnumerateObject().Count() == 0)
+        if (properties.ValueKind != JsonValueKind.Object || !properties.EnumerateObject().Any())
         {
             return "{}";
         }
