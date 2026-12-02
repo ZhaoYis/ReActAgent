@@ -122,7 +122,7 @@ public sealed class SoulPathResolverTests
         var result = SoulFileReader.TryRead(path, 1024);
 
         result.IsSuccess.Should().BeTrue();
-        result.Content.Should().Be("你是一只住在终端里的猫。");
+        result.Description.Should().Be("你是一只住在终端里的猫。");
         result.ResolvedPath.Should().Be(path);
     }
 }

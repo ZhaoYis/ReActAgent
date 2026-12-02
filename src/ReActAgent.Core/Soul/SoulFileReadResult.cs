@@ -1,3 +1,5 @@
+using ReActAgent.Abstractions.Models;
+
 namespace ReActAgent.Core.Soul;
 
 /// <summary>
@@ -16,9 +18,13 @@ internal sealed record SoulFileReadResult
     public bool IsSuccess { get; init; }
 
     /// <summary>
-    /// 获取读取到的文本；失败时为空字符串。
+    /// 取读取到的人设正文；失败时为空字符串。
     /// </summary>
-    public string Content { get; init; } = string.Empty;
+    /// <remarks>
+    /// 字段名与 <see cref="AgentSoul.Description"/> 一致：
+    /// 文件内容就是人设正文，叫"内容"会在调用点与"人设"混成两个概念。
+    /// </remarks>
+    public string Description { get; init; } = string.Empty;
 
     /// <summary>
     /// 获取解析后的绝对路径；失败时为空字符串。
@@ -33,13 +39,13 @@ internal sealed record SoulFileReadResult
     /// <summary>
     /// 构造成功结果。
     /// </summary>
-    /// <param name="content">文件内容。</param>
+    /// <param name="description">人设正文。</param>
     /// <param name="resolvedPath">文件的绝对路径。</param>
     /// <returns>成功结果。</returns>
-    public static SoulFileReadResult Success(string content, string resolvedPath) => new()
+    public static SoulFileReadResult Success(string description, string resolvedPath) => new()
     {
         IsSuccess = true,
-        Content = content,
+        Description = description,
         ResolvedPath = resolvedPath,
     };
 

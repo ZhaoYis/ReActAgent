@@ -59,7 +59,7 @@ public sealed class SoulProvider : ISoulProvider
             {
                 logger?.LogInformation("已装载人设文件 {Path}。", result.ResolvedPath);
 
-                return new AgentSoul { Description = result.Content.Trim() };
+                return new AgentSoul { Description = result.Description.Trim() };
             }
 
             logger?.LogWarning("人设文件装载失败（{Error}），已回落到内置人设。", result.Error);
