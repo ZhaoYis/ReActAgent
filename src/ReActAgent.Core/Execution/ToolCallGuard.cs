@@ -21,28 +21,28 @@ public sealed class ToolCallGuard
     private readonly AgentHooksOptions _hooksOptions;
     private readonly IConfirmationProvider? _confirmation;
     private readonly IToolGrantStore? _grants;
-    private readonly ToolExecutionOptions _options;
+    private readonly ToolApprovalOptions _approvalOptions;
     private readonly ILogger _logger;
 
     /// <summary>
     /// 使用给定的协作者与配置初始化判定器。
     /// </summary>
     /// <param name="collaborators">可插拔协作者；为 <see langword="null"/> 时使用空实现。</param>
-    /// <param name="options">工具执行配置。</param>
+    /// <param name="approvalOptions">审批策略配置。</param>
     /// <param name="logger">可选的日志记录器。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="approvalOptions"/> 为 <see langword="null"/> 时抛出。</exception>
     public ToolCallGuard(
         ToolExecutionCollaborators? collaborators,
-        ToolExecutionOptions options,
+        ToolApprovalOptions approvalOptions,
         ILogger? logger = null)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(approvalOptions);
 
         _hooks = collaborators?.Hooks ?? NoOpAgentHooks.Instance;
         _hooksOptions = collaborators?.HooksOptions ?? new AgentHooksOptions();
         _confirmation = collaborators?.Confirmation;
         _grants = collaborators?.Grants;
-        _options = options;
+        _approvalOptions = approvalOptions;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     }
 
@@ -143,7 +143,7 @@ public sealed class ToolCallGuard
         string? sessionId,
         CancellationToken ct)
     {
-        if (!_options.RequireApproval)
+        if (!_approvalOptions.RequireApproval)
         {
             return GuardDecision.Allowed;
         }
@@ -179,7 +179,7 @@ public sealed class ToolCallGuard
         }
 
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutSource.CancelAfter(_options.ApprovalTimeout);
+        timeoutSource.CancelAfter(_approvalOptions.ApprovalTimeout);
 
         try
         {

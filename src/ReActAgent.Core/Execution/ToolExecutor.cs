@@ -29,12 +29,14 @@ public sealed class ToolExecutor
     /// <param name="options">执行参数。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="collaborators">可选的可插拔协作者（钩子、确认器、授权记录）。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="registry"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <param name="approvalOptions">审批策略配置。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="registry"/>、<paramref name="options"/> 或 <paramref name="approvalOptions"/> 为 <see langword="null"/> 时抛出。</exception>
     public ToolExecutor(
         IToolRegistry registry,
         ToolExecutionOptions options,
         ILogger<ToolExecutor>? logger = null,
-        ToolExecutionCollaborators? collaborators = null)
+        ToolExecutionCollaborators? collaborators = null,
+        ToolApprovalOptions? approvalOptions = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(options);
@@ -42,7 +44,7 @@ public sealed class ToolExecutor
         _registry = registry;
         _options = options;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolExecutor>.Instance;
-        _guard = new ToolCallGuard(collaborators, options, _logger);
+        _guard = new ToolCallGuard(collaborators, approvalOptions ?? new ToolApprovalOptions(), _logger);
     }
 
     /// <summary>

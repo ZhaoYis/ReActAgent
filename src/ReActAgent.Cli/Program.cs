@@ -289,7 +289,8 @@ internal static class Program
                 }
             },
             sessions => configuration.GetSection(SessionOptions.SectionName).Bind(sessions),
-            execution => configuration.GetSection("Approval").Bind(execution));
+            pricing => configuration.GetSection(PricingOptions.SectionName).Bind(pricing),
+            approval => configuration.GetSection(ToolApprovalOptions.SectionName).Bind(approval));
 
         // 人工确认：只有在交互式终端里才注册控制台确认器。
         // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，

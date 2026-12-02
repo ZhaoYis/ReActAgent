@@ -65,7 +65,8 @@ public sealed class ToolGrantTests
         var confirmation = new CountingConfirmationProvider();
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
             collaborators: new ToolExecutionCollaborators(
                 Confirmation: confirmation,
                 Grants: grants));
@@ -91,7 +92,8 @@ public sealed class ToolGrantTests
         var confirmation = new CountingConfirmationProvider();
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
             collaborators: new ToolExecutionCollaborators(
                 Confirmation: confirmation,
                 Grants: grants));

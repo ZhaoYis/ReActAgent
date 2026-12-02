@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
     /// <param name="configureHooks">用于配置 <see cref="AgentHooksOptions"/> 的委托。</param>
     /// <param name="configureExecution">用于配置 <see cref="ToolExecutionOptions"/> 的委托；后注册的配置覆盖先注册的。</param>
     /// <param name="configurePricing">用于配置 <see cref="PricingOptions"/> 的委托。</param>
+    /// <param name="configureApproval">用于配置 <see cref="ToolApprovalOptions"/> 的委托。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
     /// <para>本方法只注册与具体模型协议无关的部分；
@@ -42,7 +43,8 @@ public static class ServiceCollectionExtensions
         Action<SessionOptions>? configureSessions = null,
         Action<AgentHooksOptions>? configureHooks = null,
         Action<ToolExecutionOptions>? configureExecution = null,
-        Action<PricingOptions>? configurePricing = null)
+        Action<PricingOptions>? configurePricing = null,
+        Action<ToolApprovalOptions>? configureApproval = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -51,6 +53,9 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<SessionOptions>()
             .Configure(options => configureSessions?.Invoke(options));
+
+        services.AddOptions<ToolApprovalOptions>()
+            .Configure(options => configureApproval?.Invoke(options));
 
         services.AddOptions<PricingOptions>()
             .Configure(options => configurePricing?.Invoke(options));
@@ -181,7 +186,9 @@ public static class ServiceCollectionExtensions
                 provider.GetService<IConfirmationProvider>(),
                 provider.GetService<IToolGrantStore>());
 
-            return new ToolExecutor(registry, options, logger, collaborators);
+            var approvalOptions = provider.GetRequiredService<IOptions<ToolApprovalOptions>>().Value;
+
+            return new ToolExecutor(registry, options, logger, collaborators, approvalOptions);
         });
 
         services.TryAddSingleton<IReasoningStrategy>(provider =>

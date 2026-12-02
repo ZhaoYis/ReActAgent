@@ -46,7 +46,8 @@ public sealed class ToolConfirmationTests
         var tool = new RecordingTool();
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = false },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = false },
             collaborators: new ToolExecutionCollaborators(
                 Confirmation: new StubConfirmationProvider(true)));
 
@@ -63,7 +64,8 @@ public sealed class ToolConfirmationTests
         var confirmation = new StubConfirmationProvider(true);
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
             collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
 
         await executor.ExecuteAsync([Call("read_only")]);
@@ -79,7 +81,8 @@ public sealed class ToolConfirmationTests
         var confirmation = new StubConfirmationProvider(true);
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
             collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
@@ -95,7 +98,8 @@ public sealed class ToolConfirmationTests
         var tool = new MutatingTool();
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
             collaborators: new ToolExecutionCollaborators(
                 Confirmation: new StubConfirmationProvider(false)));
 
@@ -113,7 +117,8 @@ public sealed class ToolConfirmationTests
         var tool = new MutatingTool();
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true });
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true });
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 
@@ -128,7 +133,8 @@ public sealed class ToolConfirmationTests
         var confirmation = new StubConfirmationProvider(false);
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
             collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
 
         var results = await executor.ExecuteAsync([Call("unknown")]);
@@ -144,7 +150,8 @@ public sealed class ToolConfirmationTests
         var tool = new MutatingTool();
         var executor = new ToolExecutor(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { RequireApproval = true },
+            new ToolExecutionOptions(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
             collaborators: new ToolExecutionCollaborators(
                 Confirmation: new ThrowingConfirmationProvider()));
 
