@@ -261,7 +261,13 @@ AgentSoul? Current();
 | 读取失败 | 记录告警并回落到内置人设，**不让宿主启动失败** |
 | 信任边界 | 正文属外部输入：渲染时按 2000 字符上限截断 |
 
-### 7.2 示例
+### 7.2 示例与内置人设的关系
+
+`samples/soul/SOUL.md` 与内置人设（`DefaultSoul.DefaultDescription`）是**同一段文字的两处定义**：
+示例文件供用户复制修改，内置人设保证没有文件时也有稳定的行为风格。
+两处天然会漂移，因此由 `SoulSampleConsistencyTests` 把这条不变量钉住——改了一处忘了另一处，测试直接失败。
+
+### 7.3 示例
 
 `samples/soul/SOUL.md`：
 
