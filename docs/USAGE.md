@@ -48,6 +48,21 @@ dotnet run --project src/ReActAgent.Cli
 | `/grant <工具名>` | 允许当前会话直接调用该工具（跳过重复确认） |
 | `/revoke <工具名>` | 撤销当前会话对该工具的授权 |
 
+## 3.1 迁移提示（面向从旧版本升级的宿主）
+
+| 旧写法 | 新写法 |
+|---|---|
+| `AddReActAgent(configureSessions: ...)` | `services.Configure<SessionOptions>(...)` |
+| `AddReActAgent(configureHooks: ...)` | `services.Configure<AgentHooksOptions>(...)` |
+| `AddReActAgent(configureExecution: ...)` | `services.Configure<ToolExecutionOptions>(...)` |
+| `AddReActAgent(configurePricing: ...)` | `services.Configure<PricingOptions>(...)` |
+| `AddReActAgent(configureApproval: ...)` | `services.Configure<ToolApprovalOptions>(...)` |
+| `new ToolExecutionOptions { RequireApproval = ... }` | `new ToolApprovalOptions { RequireApproval = ... }` |
+| `new ToolExecutionOptions { ApprovalTimeout = ... }` | `new ToolApprovalOptions { ApprovalTimeout = ... }` |
+
+`AddReActAgent` 现在只接受一个 `Action<AgentOptions>`：其余选项类型由宿主用
+`services.Configure<T>(...)` 配置，装配入口不再随配置类型增长而膨胀。
+
 ## 4. 配置项
 
 配置文件：`src/ReActAgent.Cli/appsettings.json`（也支持 `appsettings.{Environment}.json`）。
@@ -474,6 +489,10 @@ services.AddReActAgent(options =>
     options.Mode = ReActMode.NativeToolCall;
     options.MaxIterations = 8;
 });
+
+// 其余配置段用 Configure<T> 传入（注册顺序在后者生效）：
+services.Configure<SessionOptions>(options => options.Storage = SessionStorageMode.FileSystem);
+services.Configure<ToolApprovalOptions>(options => options.RequireApproval = false);
 
 var provider = services.BuildServiceProvider();
 var agent = provider.GetRequiredService<IAgent>();

@@ -81,6 +81,17 @@
 - 新增 `docs/REVIEW_ROUND3.md`：本轮评审发现与逐项处置。
 - `docs/DEVELOPMENT_PLAN-STATUS.md`：新增 M15 里程碑。
 
+## 7.1 实施状态（2026-12）
+
+| 序 | 任务 | 状态 | 提交 |
+|---|---|---|---|
+| G1 | 轨迹文件贯通摘要与成本 | ✅ | `fix(core)` |
+| G2 | 测试方法命名规范 | ✅ | `fix(core)` |
+| G3 | 锁预算溢出钳制 | ✅ | `fix(core)` |
+| G4+G5 | 审批单一来源 + 装配入口参数归组 | ✅ | `refactor(core)` |
+| G6 | `appsettings.json` 补 `LockTimeout` | ✅ | `refactor(core)` |
+| G7 | 迁移指引与留痕 | ✅ | `docs` |
+
 ## 8. 复核后撤销/保留
 
 | 评审项 | 处置 | 依据 |

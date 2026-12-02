@@ -22,6 +22,7 @@
 | M9 MCP | ✅ | 原为 JSON-RPC 2.0 自实现，现已改为官方 MCP C# SDK 适配层（见第 9 节） |
 | M10 测试 | ✅ | 215 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
 | M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md / 验收清单 |
+| M15 第三轮评审整改 | ✅ | 轨迹文件贯通摘要与费用、锁预算溢出钳制、装配入口参数归组、迁移指引；见 [REVIEW_ROUND3.md](REVIEW_ROUND3.md) |
 | M14 第二轮评审整改 | ✅ | 摘要字段与「观测」术语分离、审批策略独立配置、跨进程锁预算可配置、跨进程用例不再空跑、USAGE/README 与实现对齐；见 [REVIEW_ROUND2.md](REVIEW_ROUND2.md) |
 | M13 评审整改 | ✅ | 修复嵌入模型配置串味、跨进程锁竞态、上下文裁剪缺陷；补齐轨迹与审批语义；结构整理见 [REMEDIATION_PLAN_REVIEW.md](REMEDIATION_PLAN_REVIEW.md) |
 | M12 能力收敛（必须项） | ✅ | 会话文件持久化、上下文裁剪与滚动摘要、结构化输出、生命周期钩子、危险操作人工确认、会话级工具授权、成本估算、嵌入模型端口；详见 [CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md) |
