@@ -16,6 +16,14 @@
       这些逻辑不产生控制台输出，可在单元测试中直接验证。
     -->
     <ProjectReference Include="..\..\src\ReActAgent.Cli\ReActAgent.Cli.csproj" />
+
+    <!--
+      跨进程锁竞争探针：作为构建依赖引入（不参与程序集引用），
+      确保它总是被构建。否则跨进程用例会因探针缺失而"空跑通过"，
+      关键保证反而得不到验证。
+    -->
+    <ProjectReference Include="..\ReActAgent.SessionProbe\ReActAgent.SessionProbe.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

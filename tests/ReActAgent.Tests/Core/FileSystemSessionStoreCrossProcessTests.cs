@@ -22,12 +22,6 @@ public sealed class FileSystemSessionStoreCrossProcessTests
     {
         var probePath = LocateProbeAssembly();
 
-        if (probePath is null)
-        {
-            // 探针工程未构建：无法做跨进程验证，跳过断言而不是误报失败。
-            return;
-        }
-
         using var sandbox = new TempSandbox();
         var store = new FileSystemSessionStore(sandbox.Root);
 
@@ -64,11 +58,6 @@ public sealed class FileSystemSessionStoreCrossProcessTests
     {
         var probePath = LocateProbeAssembly();
 
-        if (probePath is null)
-        {
-            return;
-        }
-
         using var sandbox = new TempSandbox();
 
         // 先由当前进程写出会话，随后用另一个进程读取同一个文件。
@@ -89,30 +78,45 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         output.Should().Contain("hello-from-another-process");
     }
 
-    private static string? LocateProbeAssembly()
+    /// <summary>
+    /// 定位跨进程探针的可执行产物。
+    /// </summary>
+    /// <returns>探针程序集路径。</returns>
+    /// <exception cref="InvalidOperationException">探针未构建时抛出。</exception>
+    /// <remarks>
+    /// 探针是测试工程的构建依赖，正常情况下必然存在；
+    /// 找不到说明构建出了问题——此时必须让用例失败，
+    /// 否则跨进程互斥会在"空跑通过"的情况下被误认为已验证。
+    /// </remarks>
+    private static string LocateProbeAssembly()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
         while (directory is not null)
         {
-            var candidate = Path.Combine(
-                directory.FullName,
-                "tests",
-                "ReActAgent.SessionProbe",
-                "bin",
-                "Debug",
-                "net10.0",
-                "ReActAgent.SessionProbe.dll");
-
-            if (File.Exists(candidate))
+            foreach (var configuration in new[] { "Debug", "Release" })
             {
-                return candidate;
+                var candidate = Path.Combine(
+                    directory.FullName,
+                    "tests",
+                    "ReActAgent.SessionProbe",
+                    "bin",
+                    configuration,
+                    "net10.0",
+                    "ReActAgent.SessionProbe.dll");
+
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
             }
 
             directory = directory.Parent;
         }
 
-        return null;
+        throw new InvalidOperationException(
+            "未找到跨进程锁探针（tests/ReActAgent.SessionProbe）。"
+            + "探针是本测试工程的构建依赖，请先执行 dotnet build 整个解决方案。");
     }
 
     private static Process StartProbe(string probePath, string lockPath, int holdMilliseconds)
