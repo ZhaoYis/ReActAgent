@@ -22,7 +22,7 @@ public sealed class SoulProvider : ISoulProvider
     /// <summary>
     /// 使用给定的配置装配人设。
     /// </summary>
-    /// <param name="options">人设配置，提供启用开关、文件路径与内联正文。</param>
+    /// <param name="options">人设配置，提供启用开关与文件路径。</param>
     /// <param name="logger">可选的日志记录器，用于记录文件装载失败的原因。</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public SoulProvider(SoulOptions options, ILogger<SoulProvider>? logger = null)
@@ -51,10 +51,6 @@ public sealed class SoulProvider : ISoulProvider
             return null;
         }
 
-        var name = string.IsNullOrWhiteSpace(options.Name)
-            ? AgentSoul.DefaultName
-            : options.Name.Trim();
-
         if (!string.IsNullOrWhiteSpace(options.Path))
         {
             var result = SoulFileReader.TryRead(options.Path, options.MaxFileBytes);
@@ -63,12 +59,12 @@ public sealed class SoulProvider : ISoulProvider
             {
                 logger?.LogInformation("已装载人设文件 {Path}。", result.ResolvedPath);
 
-                return new AgentSoul { Name = name, Description = result.Content.Trim() };
+                return new AgentSoul { Description = result.Content.Trim() };
             }
 
             logger?.LogWarning("人设文件装载失败（{Error}），已回落到内置人设。", result.Error);
         }
 
-        return DefaultSoul.Create(name);
+        return DefaultSoul.Create();
     }
 }

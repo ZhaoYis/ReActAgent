@@ -125,7 +125,6 @@ dotnet run --project src/ReActAgent.Cli
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `Enabled` | `true` | 是否注入智能体灵魂；关闭时系统提示词不含身份信息 |
-| `Name` | `小艺` | 智能体名字 |
 | `Path` | 空 | 灵魂文件路径（`SOUL.md`）；指向目录时读取目录下的 `SOUL.md` |
 | `MaxFileBytes` | `65536` | 灵魂文件大小上限（字节） |
 
@@ -430,14 +429,13 @@ export Skills__Directories__1=$HOME/.agents/skills
 与"怎么做事"（ReAct 流程、工具、技能）正交——技能教一件事怎么做，灵魂决定始终是谁。
 
 灵魂刻意保持为**一段自由文本**：不拆成"身份/性格/语气/准则"等固定字段，
-写什么就是什么。名字单独一项，随时可换而不必重写正文。
+写什么就是什么。**名字也写在这段正文里**——想把智能体叫「小王」，
+改人设文件里的第一句即可，不需要额外的配置项。
 
 注入后的系统提示词长这样：
 
 ```
-你是「小艺」。
-
-你是一个严谨、可靠的通用智能助理。
+你是「小艺」，一个严谨、可靠的通用智能助理。
 
 性格严谨、直接、审慎、有条理；表达简洁克制，先给结论再给依据，不夸大，也不铺陈情绪词。
 
@@ -458,9 +456,10 @@ export Skills__Directories__1=$HOME/.agents/skills
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `Enabled` | `true` | 灵魂总开关；关闭时系统提示词不含任何身份信息 |
-| `Name` | `小艺` | 智能体名字 |
 | `Path` | 空 | 灵魂文件路径；指向目录时读取该目录下的 `SOUL.md` |
 | `MaxFileBytes` | `65536` | 灵魂文件大小上限（字节），超出则拒绝装载 |
+
+> 名字不单独配置：它写在人设正文里（"你是「小艺」。"），换名字改文件即可。
 
 **来源优先级**（只有一段正文，来源只有一个）：
 
@@ -483,7 +482,7 @@ warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md�
 写 Markdown、纯散文、清单都行：
 
 ```markdown
-你是一个严谨、可靠的通用智能助理。
+你是「小艺」，一个严谨、可靠的通用智能助理。
 
 性格严谨、直接、审慎、有条理；表达简洁克制，先给结论再给依据，不夸大，也不铺陈情绪词。
 
@@ -491,6 +490,9 @@ warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md�
 - 先给结论，再给依据；依据不足时明说。
 - 涉及风险或不可逆操作时，先说明影响，必要时请求确认。
 ```
+
+> 文件的第一句通常就是自我介绍（"你是「小艺」。"）。
+> 要换成别的名字与口吻，改这里就行，没有额外的配置项。
 
 启用方式：
 
@@ -519,7 +521,7 @@ warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md�
 
 > 仓库内有一份可直接参考的示例：`samples/soul/SOUL.md`，
 构建时随应用分发到输出目录的 `soul/SOUL.md`（仓库内只保留这一份原件）。
-> 文件**不决定**名字——名字始终由 `Soul:Name` 决定。
+> 想换个名字与口吻，直接改这个文件——名字写在正文里，没有单独的 `Soul:Name` 配置。
 
 ### 6.3 作为库使用
 
@@ -527,7 +529,7 @@ warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md�
 
 ```csharp
 services.AddSingleton<ISoulProvider>(new SoulProvider(
-    new SoulOptions { Name = "小艺", Path = "./soul/SOUL.md" }));
+    new SoulOptions { Path = "./soul/SOUL.md" }));
 ```
 
 实现必须线程安全且幂等；返回 `null` 表示"当前没有灵魂"，
@@ -628,7 +630,6 @@ services.Configure<ToolApprovalOptions>(options => options.RequireApproval = fal
 // 这里只是覆盖名字与正文；Path 可指向自己的 SOUL.md 文件。
 services.Configure<SoulOptions>(options =>
 {
-    options.Name = "小艺";
     options.Path = "./soul/SOUL.md";
 });
 

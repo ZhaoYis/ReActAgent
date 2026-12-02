@@ -9,7 +9,7 @@
 > - **D4/D5 分层**：契约在 `Abstractions`，实现与构建在 `Core`，装配在 `Cli`；
 > - **D6 默认启用**：内置人设默认生效（名字「小艺」），`Soul:Enabled=false` 可一键回退；
 > - **D7/D8 覆盖语义**：文件 &gt; 内置人设；**文件逐字使用，不做解析**；
-> - **D9 形态**：人设就是"名字 + 一段自由文本"，不设固定字段。
+> - **D9 形态**：人设就是**一段自由文本**（名字也写在正文里），不设固定字段、不单独配置名字。
 >
 > 约定沿用 AGENTS.md：
 > - 一次提交只做一件事；接口签名变更与实现变更分开提交；
@@ -44,7 +44,7 @@
 
 | ID | 任务 | 产出 | 状态 |
 |---|---|---|---|
-| T1.1 | 新增 `AgentSoul` 模型（`sealed record` + `init`）：**只有 `Name` 与 `Text` 两个字段**；`Name` 提供 `DefaultName = "小艺"` 常量；补齐 XML Doc（语义、形态取舍、不可变性、信任等级） | `src/ReActAgent.Abstractions/Models/AgentSoul.cs` | ✅ |
+| T1.1 | 新增 `AgentSoul` 模型（`sealed record` + `init`）：**只有 `Description` 一个字段**——名字也写在正文里，不单独建字段、不提供默认名常量；补齐 XML Doc（语义、形态取舍、不可变性、信任等级） | `src/ReActAgent.Abstractions/Models/AgentSoul.cs` | ✅ |
 | T1.2 | 新增 `ISoulProvider` 端口：`AgentSoul? Current()`；XML Doc 写明契约（返回 `null` = 不注入、线程安全、幂等、生命周期） | `src/ReActAgent.Abstractions/ISoulProvider.cs` | ✅ |
 
 **验证**：`dotnet build` 零警告；`Abstractions` 无新增第三方依赖。
@@ -59,12 +59,12 @@
 
 | ID | 任务 | 产出 | 状态 |
 |---|---|---|---|
-| T2.1 | 新增 `SoulOptions`（配置段 `Soul`）：`Enabled`（默认 `true`）、`Name`（默认 `AgentSoul.DefaultName`）、`Path`、`Description`、`MaxFileBytes` | `src/ReActAgent.Core/Soul/SoulOptions.cs` | ✅ |
-| T2.2 | 新增 `DefaultSoul`（internal static）：内置人设正文（严谨措辞）与 `Create(name)` | `src/ReActAgent.Core/Soul/DefaultSoul.cs` | ✅ |
+| T2.1 | 新增 `SoulOptions`（配置段 `Soul`）：`Enabled`（默认 `true`）、`Path`、`MaxFileBytes` | `src/ReActAgent.Core/Soul/SoulOptions.cs` | ✅ |
+| T2.2 | 新增 `DefaultSoul`（internal static）：内置人设正文（严谨措辞，"你是「小艺」。"开头）与 `Create()` | `src/ReActAgent.Core/Soul/DefaultSoul.cs` | ✅ |
 | T2.3 | 新增 `SoulFileReader`（internal static）：路径解析（`~` 展开、目录追加 `SOUL.md`、相对路径）、大小上限、读取失败返回原因；**不抛异常** | `src/ReActAgent.Core/Soul/SoulFileReader.cs` | ✅ |
 | T2.4 | 新增 `SoulProvider`（`ISoulProvider` 实现）：装配优先级 文件 > 内置人设；**文件内容逐字作为正文，不解析**；文件失效时告警并回落 | `src/ReActAgent.Core/Soul/SoulProvider.cs` | ✅ |
-| T2.5 | 新增 `SoulPromptBuilder`（**builder 模式**）：`WithIdentity(name)` 点名 + `WithDescription(text)` 正文，`Build()` 输出两段；正文超 2000 字符截断并标注 | `src/ReActAgent.Core/Prompting/SoulPromptBuilder.cs` | ✅ |
-| T2.6 | 单测：`SoulPromptBuilderTests`、`SoulProviderTests` | `tests/ReActAgent.Tests/Core/` | ✅ |
+| T2.5 | 新增 `SoulPromptBuilder`（**builder 模式**）：`WithDescription(text)` 追加人设正文，`Build()` 输出片段；正文超 2000 字符截断并标注 | `src/ReActAgent.Core/Prompting/SoulPromptBuilder.cs` | ✅ |
+| T2.6 | 单测：`SoulPromptBuilderTests`、`SoulProviderTests`、`SoulPathResolverTests` | `tests/ReActAgent.Tests/Core/` | ✅ |
 
 **验证**：来源装配与片段构建均为确定性逻辑 → 同样输入必然同样输出；无第三方依赖。
 
@@ -121,7 +121,7 @@
 
 | ID | 任务 | 产出 | 状态 |
 |---|---|---|---|
-| T6.1 | 用桩服务（本地 HTTP）跑通 CLI，核对真实请求里的系统提示词：① 默认内置人设；② `Soul:Enabled=false` 无人设；③ `Soul:Path` 走文件；④ `Soul:Name` 覆盖名字；⑤ 文本模式同样前置 | — | ✅ |
+| T6.1 | 用桩服务（本地 HTTP）跑通 CLI，核对真实请求里的系统提示词：① 默认内置人设；② `Soul:Enabled=false` 无人设；③ `Soul:Path` 走文件（换成"你是「小王」"即生效）；④ 文本模式同样前置 | — | ✅ |
 | T6.2 | 回归：`dotnet build` 零警告；`dotnet test` 全绿；`dotnet format --verify-no-changes`；`bash scripts/check-coverage.sh`；`bash scripts/check-secrets.sh` | — | ✅ |
 
 **提交**：`test(core): 补充灵魂注入的端到端回归用例`
@@ -183,7 +183,7 @@
 ## 11. 验收清单（提交前自检）
 
 - [x] `dotnet build` 零警告（含 CS1591 XML 文档缺失）
-- [x] `dotnet test` 全绿，新增用例覆盖构建器/来源/注入/装配四层
+- [x] `dotnet test` 全绿，新增用例覆盖路径解析/构建器/来源/注入/装配五层
 - [x] `dotnet format --verify-no-changes` 通过
 - [x] `bash scripts/check-coverage.sh` 覆盖率达标
 - [x] `bash scripts/check-secrets.sh` 未发现疑似密钥

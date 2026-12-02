@@ -333,7 +333,6 @@ public sealed class ReActAgent : IAgent
 
         // 灵魂必须前置：身份先于规则，模型才知道该以什么姿态执行后面的准则。
         var block = new SoulPromptBuilder()
-            .WithIdentity(soul.Name)
             .WithDescription(soul.Description)
             .Build();
 

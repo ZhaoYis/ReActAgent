@@ -19,13 +19,13 @@ public sealed class SoulInjectionTests
             model,
             ToolRegistryBuilder.Build(new RecordingTool()),
             new AgentOptions { Stream = false },
-            souls: new StubSoulProvider(new AgentSoul { Name = "小艺", Description = "你是严谨的助理。" }));
+            souls: new StubSoulProvider(new AgentSoul { Description = "你是「小艺」，你是严谨的助理。" }));
 
         await agent.RunAsync("问题");
 
         var system = model.Requests[0].Messages.First(m => m.Role == ChatRole.System);
 
-        system.Content.Should().StartWith("你是「小艺」。");
+        system.Content.Should().StartWith("你是「小艺」，你是严谨的助理。");
         system.Content.Should().Contain("你是严谨的助理。");
         system.Content.Should().Contain("工具调用");
     }
@@ -38,14 +38,14 @@ public sealed class SoulInjectionTests
             model,
             ToolRegistryBuilder.Build(new RecordingTool()),
             new AgentOptions { Stream = false, SystemPrompt = "自定义的基础提示词。" },
-            souls: new StubSoulProvider(new AgentSoul { Name = "小艺", Description = "你是严谨的助理。" }));
+            souls: new StubSoulProvider(new AgentSoul { Description = "你是「小艺」，你是严谨的助理。" }));
 
         await agent.RunAsync("问题");
 
         var system = model.Requests[0].Messages.First(m => m.Role == ChatRole.System);
 
         // 灵魂与基础提示词正交：自定义基础提示词不应让灵魂失效。
-        system.Content.Should().StartWith("你是「小艺」。");
+        system.Content.Should().StartWith("你是「小艺」，你是严谨的助理。");
         system.Content.Should().EndWith("自定义的基础提示词。");
     }
 
@@ -94,7 +94,7 @@ public sealed class SoulInjectionTests
             ToolRegistryBuilder.Build(new RecordingTool()),
             new AgentOptions { Stream = false },
             sessions: store,
-            souls: new StubSoulProvider(new AgentSoul { Name = "小艺" }));
+            souls: new StubSoulProvider(new AgentSoul { Description = "你是「小艺」。" }));
 
         await agent.ResumeAsync("s", "问题一");
         await agent.ResumeAsync("s", "问题二");
@@ -103,7 +103,7 @@ public sealed class SoulInjectionTests
         var systems = session.Messages.Where(m => m.Role == ChatRole.System).ToList();
 
         systems.Should().ContainSingle();
-        systems[0].Content.Should().Contain("你是「小艺」。");
+        systems[0].Content.Should().Contain("你是「小艺」");
         systems[0].Content.Count(c => c == '「').Should().Be(1);
     }
 

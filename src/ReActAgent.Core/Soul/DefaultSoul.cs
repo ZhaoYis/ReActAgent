@@ -17,10 +17,12 @@ internal static class DefaultSoul
     /// 内置人设正文。
     /// </summary>
     /// <remarks>
-    /// 保持为一段自由文本：格式由内容自己决定，不预设"性格/语气/准则"等固定小节。
+    /// <para>名字与其它设定一样写在这段正文里：要换名字，改这里或改人设文件即可，
+    /// 不需要额外的配置项。</para>
+    /// <para>保持为一段自由文本：格式由内容自己决定，不预设"性格/语气/准则"等固定小节。</para>
     /// </remarks>
     public const string DefaultDescription = """
-        你是一个严谨、可靠的通用智能助理。
+        你是「小艺」，一个严谨、可靠的通用智能助理。
 
         性格严谨、直接、审慎、有条理；表达简洁克制，先给结论再给依据，不夸大，也不铺陈情绪词。
 
@@ -34,11 +36,9 @@ internal static class DefaultSoul
     /// <summary>
     /// 构造内置人设。
     /// </summary>
-    /// <param name="name">智能体名字；为空时回落到 <see cref="AgentSoul.DefaultName"/>。</param>
     /// <returns>内置人设。</returns>
-    public static AgentSoul Create(string name) => new()
+    public static AgentSoul Create() => new()
     {
-        Name = string.IsNullOrWhiteSpace(name) ? AgentSoul.DefaultName : name.Trim(),
         Description = DefaultDescription,
     };
 }

@@ -147,7 +147,7 @@ public sealed class ServiceCollectionExtensionsTests
         var soul = provider.GetRequiredService<ISoulProvider>().Current();
 
         soul.Should().NotBeNull();
-        soul!.Name.Should().Be(AgentSoul.DefaultName);
+        soul!.Description.Should().Contain("你是「小艺」");
     }
 
     [Fact]
@@ -164,14 +164,14 @@ public sealed class ServiceCollectionExtensionsTests
     [Fact]
     public void AddReActAgent_宿主自行注册灵魂来源_使用宿主的实现()
     {
-        var stub = new StubSoulProvider(new AgentSoul { Name = "宿主灵魂" });
+        var stub = new StubSoulProvider(new AgentSoul { Description = "宿主灵魂" });
 
         using var provider = new ServiceCollection()
             .AddSingleton<ISoulProvider>(stub)
             .AddReActAgent()
             .BuildServiceProvider();
 
-        provider.GetRequiredService<ISoulProvider>().Current()!.Name.Should().Be("宿主灵魂");
+        provider.GetRequiredService<ISoulProvider>().Current()!.Description.Should().Be("宿主灵魂");
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         var system = model.Requests[0].Messages.First(m => m.Role == ChatRole.System);
 
-        system.Content.Should().StartWith($"你是「{AgentSoul.DefaultName}」");
+        system.Content.Should().StartWith("你是「小艺」");
     }
 
     /// <summary>

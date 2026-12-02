@@ -1,5 +1,3 @@
-using ReActAgent.Abstractions.Models;
-
 namespace ReActAgent.Core.Soul;
 
 /// <summary>
@@ -9,6 +7,7 @@ namespace ReActAgent.Core.Soul;
 /// <para>对应配置文件的 <c>Soul</c> 段。人设是<b>系统级</b>配置：
 /// 同一套配置下的所有会话共享同一份人设，不随会话变化。</para>
 /// <para>取值优先级：<c>Path</c> 指向的文件 &gt; 内置人设。</para>
+/// <para>人设的名字不单独配置：它写在人设正文里，改文件即可换名字。</para>
 /// </remarks>
 public sealed class SoulOptions
 {
@@ -25,15 +24,6 @@ public sealed class SoulOptions
     /// 与引入人设之前完全一致。
     /// </remarks>
     public bool Enabled { get; set; } = true;
-
-    /// <summary>
-    /// 获取或设置智能体名字。
-    /// </summary>
-    /// <remarks>
-    /// 默认取 <see cref="AgentSoul.DefaultName"/>。
-    /// 名字与人设正文相互独立：换名字不必重写人设。
-    /// </remarks>
-    public string Name { get; set; } = AgentSoul.DefaultName;
 
     /// <summary>
     /// 获取或设置人设文件路径。
