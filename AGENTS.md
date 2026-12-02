@@ -61,7 +61,7 @@ ReActAgent.Cli
 | 项目 | 职责 | 允许依赖 |
 |---|---|---|
 | `ReActAgent.Abstractions` | 领域模型 + 端口接口 + 异常体系 | **无**（零第三方包） |
-| `ReActAgent.Core` | ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪 | Abstractions |
+| `ReActAgent.Core` | Agent 基类、ReAct 循环、推理策略、终止策略、工具执行、记忆、追踪 | Abstractions |
 | `ReActAgent.OpenAI` | OpenAI 协议适配器（DTO、映射、HTTP、SSE） | Abstractions |
 | `ReActAgent.Tools` | 工具实现、注册表、JSON Schema 生成、技能装载 | Abstractions |
 | `ReActAgent.Mcp` | MCP 客户端与 MCP 工具注册表（基于官方 `ModelContextProtocol` SDK） | Abstractions |
@@ -176,25 +176,27 @@ public List<ToolCall> ToolCalls { get; set; } = new();
 
 ## 5. 注释与文档编写规范
 
-> 注释是代码的一部分，与代码同等对待。**注释解释"为什么"，不解释"是什么"**——"是什么"由代码本身和类型系统表达。
+> 注释是代码的一部分，与代码同等对待。**注释描述当前职责、边界与契约**，不写解释性内容——
+设计取舍与背景叙述属于设计文档与提交信息。
 
 ### 5.1 总体原则
 
 | # | 原则 | 说明 |
 |---|---|---|
-| P1 | **注释解释意图，不复述代码** | `// 增加计数` 是废话；`// 计数器按 100ms 批量落盘，避免高频写盘放大 IO` 才有价值 |
+| P1 | **注释描述当前职责与约束，不写解释性内容** | 写"这段代码在做什么、边界在哪"，不写"当初为什么这么设计"；后者属于设计文档 |
 | P2 | **注释必须与代码同步** | 改了行为必须改注释。**过期注释比没有注释更糟**（它会主动误导读者） |
 | P3 | **禁止注释掉的死代码** | 删除即可。Git 已经是最好的历史记录。需要保留就写进提交信息 |
-| P4 | **注释面向"未来的维护者"** | 他不知道你现在在想什么，只知道代码长什么样 |
+| P4 | **注释面向"未来的维护者"** | 他不需要读历史，只需要知道当前代码的职责与约束 |
 | P5 | **宁缺毋滥** | 显而易见的代码不需要注释；不确定该不该写 → 不写 |
 | P6 | **术语全文统一** | 同一概念只用一个词，不混用同义词 |
+| P7 | **解释性内容不进代码注释** | 设计取舍、背景叙述、"为什么当初这么做"写进设计文档或提交信息；注释只留当前职责、边界与契约 |
 
 ### 5.2 三类注释的选用
 
 | 注释形式 | 使用场景 | 使用限制 |
 |---|---|---|
 | `///` XML Doc | 所有 `public` / `protected` 类型与成员 | **强制**，见 5.3 |
-| `//` 行注释 | 实现内部的算法意图、约束、权衡 | 主要形式；独立成行优先 |
+| `//` 行注释 | 实现内部的职责、约束与契约 | 主要形式；独立成行优先 |
 | `/* */` 块注释 | 大段说明（> 3 行）、临时禁用代码 | 尽量少用；禁用代码必须满足 5.6 的要求 |
 
 ### 5.3 XML Doc 注释规范（公共 API 强制）
@@ -242,33 +244,36 @@ public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken c
 
 **应该写**
 
-- 算法/规则的**意图与来源**（"为什么是这个阈值""依据 RFC 规范第 3 节"）
-- 反直觉实现的**原因**（"这里不能并行，因为流式响应的 chunk 顺序有保证"）
-- **临时权衡与后续计划**（配合 TODO）
-- 被刻意跳过的边界情况及理由
+- 这段代码的**职责**（"裁剪送往模型的视图，会话内容保持完整"）
+- **约束与边界**（"只接受相对路径，解析失败时回落到内置人设"）
+- **契约**（"不抛异常，失败通过返回值表达"）
+- **临时方案与后续计划**（配合 TODO）
 
 **不应该写**
 
 - ❌ 逐行翻译代码（`// 声明变量` / `// 调用方法` / `// 返回结果`）
 - ❌ 复述类型名或方法名
 - ❌ 把代码逻辑用另一种语言重写一遍
+- ❌ 设计取舍与背景叙述（"当初这么做是因为…"）——这类内容写进设计文档
 
 ```csharp
-// ✅ 解释意图
-// SSE 的 tool_call 分片按 index 归属同一次调用；
-// arguments 是增量片段，必须拼接而非覆盖（协议见 OpenAI 流式文档）。
+// ✅ 描述职责
+// SSE 的 tool_call 分片按 index 归属同一次调用，arguments 为增量片段。
 toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 
 // ❌ 复述代码
 // 拼接参数
 toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
+
+// ❌ 解释性内容（属于设计文档）
+// 当初这么做是因为流式协议不保证分片顺序，怕下游解析出错。
 ```
 
 ### 5.5 块注释（`/* */`）
 
 - 适用于**多行连续说明**（如一段协议约定的完整描述）。
 - **禁止**用于注释掉大段代码；确需临时禁用时按 5.6 处理。
-- 块注释内容同样遵循 P1（解释意图）。
+- 块注释内容同样遵循 P1（描述职责与约束）。
 
 ### 5.6 临时禁用 / 临时方案的注释
 
@@ -344,9 +349,9 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 | OpenAI DTO 字段 | 标注**对应的 OpenAPI 字段路径**，例如 `/// 对应 OpenAI 响应中的 choices[0].message.tool_calls[].function.arguments` |
 | 协议映射方法 | 双向映射的**非对称之处**必须说明（"OpenAI 侧没有 X，故此字段仅在本地保留"） |
 | SSE 聚合逻辑 | 说明 `index` 语义与"arguments 为增量拼接"（**最易错点，必须写**） |
-| `ReActAgent` 主循环 | 关键状态流转处写明"**为何此时继续 / 终止**"，不要写"进入下一轮" |
-| 安全相关代码（路径规范化、域名白名单、命令过滤） | 必须说明**校验规则与存在的理由**，并标注对应安全条款 |
-| 工具执行错误转 Observation 处 | 说明**为什么不让异常冒泡**（ReAct 自我纠正机制） |
+| `ReActAgent` 主循环 | 关键状态流转处写明"**此处继续 / 终止的条件**"，不要写"进入下一轮" |
+| 安全相关代码（路径规范化、域名白名单、命令过滤） | 必须说明**校验规则**，并标注对应安全条款 |
+| 工具执行错误转 Observation 处 | 说明转换规则（错误转为观测后由模型自行纠正） |
 
 ### 5.11 注释语言与排版
 
@@ -373,7 +378,7 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 
 - [ ] 所有 public/protected 成员有完整 XML Doc（编译期 CS1591 已保证存在，需检查**内容质量**）
 - [ ] `<exception>` 说明了**触发条件**而非仅列类型
-- [ ] 关键算法、协议细节、流式聚合、安全校验处有解释意图的注释
+- [ ] 关键算法、协议细节、流式聚合、安全校验处有描述职责与约束的注释
 - [ ] 无逐行翻译式注释、无注释掉的死代码
 - [ ] 所有 TODO/FIXME/HACK 有责任人与可执行描述
 - [ ] 注释内容与当前代码行为一致
@@ -383,11 +388,11 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 
 | ❌ 反例 | ✅ 正例 |
 |---|---|
-| `// 调用工具` | `// 工具执行失败不中断流程：转为错误观测回喂，让模型基于错误信息自我纠正` |
+| `// 调用工具` | `// 工具执行失败转为错误观测，不中断流程` |
 | `/// <summary>ReActAgent 类。</summary>` | `/// <summary>驱动"推理—行动—观测"循环，按终止策略收敛后给出最终答案。</summary>` |
 | `// TODO: 优化` | `// TODO(zhangsan): 将重试退避改为可配置指数退避 [#58]` |
 | `// 复制自 StackOverflow` | `// 采用 Tony Hoare 的快速选择算法，平均 O(n)，最坏 O(n²)。参考：https://...` |
-| 无注释的 `Path.Combine(sandbox, userPath)` | `// 必须先规范化再校验前缀，否则 ../ 序列可逃逸沙箱（见 AGENTS.md 第 8 章安全规范）` |
+| 无注释的 `Path.Combine(sandbox, userPath)` | `// 先规范化再校验前缀，拒绝 ../ 序列` |
 
 ---
 
@@ -518,7 +523,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 把 API Key 写进 `appsettings.json` 提交 | 环境变量注入 |
 | 流式下拿半截 `arguments` 就执行工具 | 按 `index` 聚合完整后再执行 |
 | 一个类塞 500 行混杂多个职责 | 按职责拆分 + 单一职责 |
-| 注释复述代码（`// 调用工具`） | 注释解释意图与约束 |
+| 注释复述代码（`// 调用工具`） | 注释描述职责与约束 |
 | `// TODO: 优化` 无责任人 | `// TODO(责任人): 具体动作 [#issue]` |
 | 注释掉的死代码留在仓库 | 删除；历史交给 Git |
 | 过期注释与代码行为不一致 | 改代码同步改注释；过期注释比没注释更糟 |
@@ -537,8 +542,9 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的终止条件 | `ITerminationStrategy` | `src/ReActAgent.Core/Termination/` |
 | 新的重试/熔断策略 | `IRetryPolicy` | `src/ReActAgent.Core/Resilience/` |
 | 新的会话存储 | `ISessionStore` | `src/ReActAgent.Core/Sessions/` |
-| 新的追踪输出 | `ITraceSink` | `src/ReActAgent.Core/Observability/` |
-| 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Core/Prompting/` |
+| 新的追踪输出 | `ITraceSink` | `src/ReActAgent.Abstractions/ITraceSink.cs` |
+| 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Abstractions/IPromptBuilder.cs` |
+| 新的 Agent 范式（规划、多智能体等） | `AgentBase` | `src/ReActAgent.Core/AgentBase.cs` |
 | 新的技能来源 | `ISkillProvider` | `src/ReActAgent.Tools/Skills/` |
 | 新的智能体灵魂（人设） | `ISoulProvider` | `src/ReActAgent.Core/Soul/` |
 | 新的生命周期拦截点 | `IAgentHooks` | `src/ReActAgent.Abstractions/IAgentHooks.cs` |
@@ -576,4 +582,6 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 |---|---|---|
 | 2026-12 | Abstractions 新增 6 个端口：`IMessageSummarizer`、`IAgentHooks`（含 `NoOpAgentHooks`）、`IConfirmationProvider`、`IToolRiskMetadata`、`IEmbeddingModel`；Core 新增 `IToolGrantStore`。端口一律只放抽象，具体实现留在实现层 | 为会话持久化、上下文裁剪、结构化输出、可拦截管线、危险操作审批、成本估算与后续 RAG 铺路。端口先于实现落地，避免为了加能力回头改 `Abstractions` 的公开契约；范围与取舍见 `docs/CURRENT_MUST_HAVE_SCOPE.md` 与 `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` |
 | 2026-12 | 第 3 章允许 `ReActAgent.Mcp` 引入官方 `ModelContextProtocol.Core`（Apache-2.0），并禁止引入官方之外的任何 MCP 实现；第 7.4 节改为"在 `McpTransportFactory` 中映射 SDK 传输" | 自实现 JSON-RPC 2.0 无法持续跟进协议演进（版本协商、会话管理、分页、重连），且已产生"MCP HTTP 传输只取首个 SSE 事件"等已知限制。改为官方 SDK 后，`ReActAgent.Mcp` 退化为适配层，工具层与装配层的对外形状保持不变；相关实施计划见 `docs/MCP_SDK_REFACTOR_PLAN.md` |
+| 2026-12 | 端口下沉：`IPromptBuilder`、`ITraceSink`、`TraceEvent`/`TraceEventType` 由 Core 移入 Abstractions，实现类留在 Core 与 Cli | "端口只放抽象层"的约定要求端口与其它端口（`IChatModel`、`ISessionStore`、`IToolRegistry`）同层；此前它们落在实现层，既不符约定，也让范式无关的执行骨架无法在契约层复用 |
+| 2026-12 | Core 新增 `AgentBase`（public abstract，成员 protected），`ReActAgent` 改为继承；新增 §5.1 的 P7"注释只描述职责与约束，不写解释性内容" | 为后续扩展其它 Agent 范式提供可复用的执行骨架（任务预算、会话读写、消息装配、结果组装、轨迹发射、钩子通知、重试包装），ReActAgent 只保留范式特有的循环编排；同时收敛注释写法：设计取舍与背景叙述归入设计文档，代码注释只留当前职责与边界 |
 | 2026-12 | Abstractions 新增端口 `ISoulProvider` 与领域模型 `AgentSoul`（智能体灵魂：名字 + 一段自由文本）；Core 新增 `Soul` 配置段与人设文件装载；人设由 **Agent 层前置注入**系统提示词，`IPromptBuilder` 签名不变 | 为智能体注入稳定人设，并让"你是谁"与"怎么做事"正交：自定义 `Agent:SystemPrompt` 时人设仍生效。注入点选在 Agent 层而非提示词装饰器，因为人设必须前置（身份先于规则）。人设刻意只保留"名字 + 一段自由文本"、人设文件逐字使用不做解析：固定字段与解析机制既冗余又限制表达力，简单的取舍更符合本项目的定位。设计与取舍见 `docs/AGENT_SOUL_DESIGN.md` |

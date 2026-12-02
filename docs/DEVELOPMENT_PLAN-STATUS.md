@@ -451,3 +451,19 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 - 端到端：用本地桩服务跑通 CLI，核对真实请求里的系统提示词——默认内置人设、
   `Soul:Enabled=false` 无人设、`Soul:Path` 走文件（换成"你是「小王」"即生效）、
   文本模式同样前置，各条路径均符合预期。
+
+## 13. Agent 基类与端口下沉（2026-12）
+
+### 13.1 落地内容
+
+| 项 | 实现 |
+|---|---|
+| 端口下沉 | `IPromptBuilder`、`ITraceSink`、`TraceEvent`/`TraceEventType` 由 Core 移入 Abstractions；实现类留在 Core 与 Cli |
+| Agent 基类 | `Core/AgentBase.cs`（public abstract，成员 protected）：任务预算与会话读写、消息装配、人设拼接、上下文裁剪、结果组装、轨迹发射、钩子通知、重试包装 |
+| ReActAgent | 改为继承 `AgentBase`，只保留范式特有部分（推理循环、终止判定、工具执行、步骤记录） |
+
+### 13.2 不变量
+
+- `ReActAgent` 的构造函数与 `RunAsync`/`ResumeAsync` 签名未变；
+- 522 个既有用例未改一行断言，全部通过；
+- 注释写法同步收敛为"描述职责与约束"，解释性内容归入设计文档（AGENTS.md §5.1 P7）。

@@ -648,6 +648,32 @@ var result = await agent.RunAsync("帮我算一下 1+1");
 Console.WriteLine(result.Content);
 ```
 
+### 9.1 扩展新的 Agent 范式
+
+`ReActAgent.Core.AgentBase` 提供与推理范式无关的执行骨架：任务预算与会话读写、
+消息装配、上下文裁剪、结果组装、轨迹发射、钩子通知与重试包装。
+继承它并在其 `RunAsync` / `ResumeAsync` 中调用 `ExecuteTaskAsync` 即可：
+
+```csharp
+public sealed class MyAgent : AgentBase
+{
+    public MyAgent(AgentOptions options, IToolRegistry tools, IPromptBuilder promptBuilder)
+        : base(options, tools, promptBuilder, new ExponentialBackoffRetryPolicy(2, TimeSpan.FromSeconds(1)))
+    {
+    }
+
+    public override Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default) =>
+        ExecuteTaskAsync(sessionId: null, userInput, ExecuteAsync, ct);
+
+    public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
+        ExecuteTaskAsync(sessionId, userInput, ExecuteAsync, ct);
+
+    private Task<AgentResult> ExecuteAsync(AgentRunScope scope, CancellationToken ct) => Task.FromResult(new AgentResult());
+}
+```
+
+基类成员为 `protected`：范式实现只在自己的类里使用它们。
+
 ## 10. 排查
 
 | 现象 | 排查方向 |
