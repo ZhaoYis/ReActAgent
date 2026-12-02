@@ -59,7 +59,10 @@ internal sealed class SessionFileLock : IDisposable
         TimeSpan timeout,
         CancellationToken ct)
     {
-        var maxAttempts = Math.Max(1, (int)Math.Ceiling(timeout / RetryDelay));
+        // 用 long 计算并钳制上限：timeout 极大时直接转 int 会溢出成负数，
+        // 那样预算会被误判成"立刻失败"。
+        var attempts = (long)Math.Ceiling(timeout / RetryDelay);
+        var maxAttempts = (int)Math.Clamp(attempts, 1, int.MaxValue);
 
         for (var attempt = 0; ; attempt++)
         {

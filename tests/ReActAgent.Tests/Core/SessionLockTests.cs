@@ -11,7 +11,7 @@ using ReActAgent.Core.Sessions;
 public sealed class SessionLockTests
 {
     [Fact]
-    public async Task 锁文件路径与会话文件同目录且命名规则稳定()
+    public async Task GetLockPath_锁文件与会话文件同目录_命名规则稳定()
     {
         using var sandbox = new TempSandbox();
         var store = new FileSystemSessionStore(sandbox.Root);
@@ -31,7 +31,7 @@ public sealed class SessionLockTests
     }
 
     [Fact]
-    public async Task 等待预算耗尽_抛出存储异常而不是无限等待()
+    public async Task AcquireAsync_等待预算耗尽_抛出存储异常而不是无限等待()
     {
         using var sandbox = new TempSandbox();
         var store = new FileSystemSessionStore(
