@@ -9,9 +9,11 @@ namespace ReActAgent.Core.Prompting;
 /// 默认的系统提示词构建器。
 /// </summary>
 /// <remarks>
-/// 提示词随推理模式而变：原生工具调用模式下工具清单由协议字段传递，
+/// <para>提示词随推理模式而变：原生工具调用模式下工具清单由协议字段传递，
 /// 提示词只需说明工作准则；文本协议模式下工具清单与调用格式必须写进提示词，
-/// 因为模型只能看到纯文本。
+/// 因为模型只能看到纯文本。</para>
+/// <para>提示词只回答"怎么做事"；智能体是谁由灵魂片段负责，
+/// 二者由 <c>ReActAgent</c> 组装时拼接。</para>
 /// </remarks>
 public sealed class ReActPromptBuilder : IPromptBuilder
 {
@@ -33,42 +35,59 @@ public sealed class ReActPromptBuilder : IPromptBuilder
     /// <returns>系统提示词文本。</returns>
     public string BuildSystemPrompt(IReadOnlyList<ToolDefinition> tools)
     {
+        ArgumentNullException.ThrowIfNull(tools);
+
         var builder = new StringBuilder();
+
+        builder.AppendLine(_mode == ReActMode.Textual
+            ? "你是一个遵循 ReAct 协议的智能体。请严格按照下面规定的格式回复，不要输出格式之外的内容。"
+            : "你是一个具备工具调用能力的智能体。");
+
+        builder.AppendLine();
 
         if (_mode == ReActMode.Textual)
         {
-            builder.AppendLine("你是一个遵循 ReAct 协议的智能体。请严格按照下面规定的格式回复，不要输出格式之外的内容。");
-            builder.AppendLine();
-            builder.AppendLine("可用工具：");
-            builder.AppendLine(DescribeTools(tools));
-            builder.AppendLine();
-            builder.AppendLine("回复格式（Observation 由系统自动填入，你不需要输出）：");
+            // 文本协议下模型看不到 tools 字段，调用格式必须写进提示词。
+            builder.AppendLine("【回复格式】");
+            builder.AppendLine("Observation 由系统自动填入，你不需要输出。");
             builder.AppendLine("Thought: <你的思考>");
             builder.AppendLine("Action: <工具名>");
             builder.AppendLine("Action Input: <JSON 参数对象>");
             builder.AppendLine("Final Answer: <最终答案>");
             builder.AppendLine();
-            builder.AppendLine("规则：");
-            builder.AppendLine("1. 需要外部信息或需要执行操作时，输出 Thought、Action、Action Input 三行后立即停止，等待系统回填 Observation。");
-            builder.AppendLine("2. 信息足够时，只输出 Final Answer 一行，不要再输出 Action。");
-            builder.AppendLine("3. 每次只调用一个工具；需要多个结果时按上述流程重复。");
-            builder.AppendLine("4. Action Input 必须是合法 JSON 对象，字段名与工具参数定义一致。");
-            builder.AppendLine("5. 工具返回错误时，请根据错误信息修正参数后重试；连续失败则在 Final Answer 中说明原因。");
-        }
-        else
-        {
-            builder.AppendLine("你是一个具备工具调用能力的智能体。");
-            builder.AppendLine();
-            builder.AppendLine("工作准则：");
-            builder.AppendLine("1. 需要外部信息或需要执行操作时，直接发起工具调用，不要凭空猜测。");
-            builder.AppendLine("2. 互相独立的工具可以在同一轮并行调用。");
-            builder.AppendLine("3. 信息足够时直接给出最终答案，不要再发起工具调用。");
-            builder.AppendLine("4. 工具返回错误时，根据错误信息调整参数后重试；连续失败则向用户说明原因。");
         }
 
-        // 文本模式的工具清单已在上面写入，此处不再重复：
-        // 同一份清单写两遍既白白消耗上下文 token，也会让模型看到两个工具列表。
-        if (_mode != ReActMode.Textual && tools.Count > 0)
+        builder.AppendLine("【工作准则】");
+
+        // 共用准则放在前面：两种推理模式的差异只在"如何发起行动"，
+        // 其余要求完全一致，分开写只会让措辞逐渐漂移。
+        var rules = new List<string>
+        {
+            "需要外部信息或需要执行操作时，不要凭空猜测——先取得依据再回答。",
+            "信息足够时直接给出最终答案，不要再发起工具调用。",
+            "工具返回错误时，根据错误信息调整参数后重试；连续失败则向用户说明原因。",
+        };
+
+        rules.AddRange(_mode == ReActMode.Textual
+            ? new[]
+            {
+                "输出 Thought、Action、Action Input 三行后立即停止，等待系统回填 Observation。",
+                "每次只调用一个工具；需要多个结果时按上述流程重复。",
+                "Action Input 必须是合法 JSON 对象，字段名与工具参数定义一致。",
+            }
+            : new[]
+            {
+                "互相独立的工具可以在同一轮并行调用。",
+            });
+
+        for (var i = 0; i < rules.Count; i++)
+        {
+            builder.AppendLine($"{i + 1}. {rules[i]}");
+        }
+
+        // 工具清单只写一份：文本模式写两遍既白白消耗上下文 token，也会让模型看到两个工具列表。
+        // 原生模式由协议字段传递工具定义，没有工具时无需列出空清单。
+        if (_mode == ReActMode.Textual || tools.Count > 0)
         {
             builder.AppendLine();
             builder.AppendLine("可用工具：");
@@ -139,8 +158,9 @@ public sealed class ReActPromptBuilder : IPromptBuilder
                 ? typeElement.GetString()
                 : "any";
 
-            var flag = required.Contains(property.Name) ? string.Empty : "?";
-            parts.Add($"\"{property.Name}\": \"{type}{flag}\"");
+            // 可选项显式标注："string?" 这种伪 schema 容易被模型当成字面量类型名。
+            var typeText = required.Contains(property.Name) ? type : $"{type}（可选）";
+            parts.Add($"\"{property.Name}\": \"{typeText}\"");
         }
 
         return "{ " + string.Join(", ", parts) + " }";
