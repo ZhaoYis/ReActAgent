@@ -45,10 +45,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="soul\SOUL.md">
+    <!--
+      示例数据的唯一来源是仓库的 samples 目录；
+      这里用 Link 把它们挂到输出目录的固定位置，供随应用分发。
+      不用复制副本：两份内容相同的示例文件迟早会各自漂移。
+    -->
+    <None Include="..\..\samples\soul\SOUL.md" Link="soul\SOUL.md">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="skills\demo-skill\SKILL.md">
+    <None Include="..\..\samples\skills\demo-skill\SKILL.md" Link="skills\demo-skill\SKILL.md">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
