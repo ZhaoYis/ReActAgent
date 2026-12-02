@@ -1,7 +1,7 @@
 namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
-/// 描述智能体的人设（灵魂）。
+/// 描述智能体的人设。
 /// </summary>
 /// <remarks>
 /// <para><b>语义：</b>灵魂回答"你是谁、你以什么姿态说话"，

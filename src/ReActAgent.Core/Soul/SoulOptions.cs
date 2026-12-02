@@ -1,7 +1,7 @@
 namespace ReActAgent.Core.Soul;
 
 /// <summary>
-/// 配置智能体人设（灵魂）的来源与内容。
+/// 配置智能体人设的来源与内容。
 /// </summary>
 /// <remarks>
 /// <para>对应配置文件的 <c>Soul</c> 段。人设是<b>系统级</b>配置：

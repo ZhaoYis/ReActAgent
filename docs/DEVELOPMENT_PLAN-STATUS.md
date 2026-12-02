@@ -394,7 +394,7 @@ MCP 此前是自实现的 JSON-RPC 2.0：自己维护请求 id 匹配、读取�
 > 设计与实施计划见 [AGENT_SOUL_DESIGN.md](AGENT_SOUL_DESIGN.md) 与
 > [AGENT_SOUL_IMPLEMENTATION_PLAN.md](AGENT_SOUL_IMPLEMENTATION_PLAN.md)。
 
-Agent 支持注入稳定人设（灵魂）：决定"以什么姿态回答"，
+Agent 支持注入稳定人设：决定"以什么姿态回答"，
 与"怎么做事"（ReAct 流程、工具、技能）正交。
 
 ### 12.1 落地内容
