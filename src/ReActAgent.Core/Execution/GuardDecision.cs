@@ -5,7 +5,7 @@ namespace ReActAgent.Core.Execution;
 /// </summary>
 /// <param name="ErrorName">被拒绝时的稳定错误身份；放行时为 <see langword="null"/>。</param>
 /// <param name="Reason">被拒绝的原因；放行时为 <see langword="null"/>。</param>
-public readonly record struct GuardDecision(string? ErrorName, string? Reason)
+internal readonly record struct GuardDecision(string? ErrorName, string? Reason)
 {
     /// <summary>
     /// 获取放行的判定结果。

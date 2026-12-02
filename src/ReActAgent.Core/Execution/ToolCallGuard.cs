@@ -15,7 +15,7 @@ namespace ReActAgent.Core.Execution;
 /// 审批环节失效时必须宁缺毋滥。</para>
 /// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
 /// </remarks>
-public sealed class ToolCallGuard
+internal sealed class ToolCallGuard
 {
     private readonly IAgentHooks _hooks;
     private readonly AgentHooksOptions _hooksOptions;
