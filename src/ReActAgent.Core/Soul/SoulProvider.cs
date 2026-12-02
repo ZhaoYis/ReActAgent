@@ -57,14 +57,16 @@ public sealed class SoulProvider : ISoulProvider
 
         if (!string.IsNullOrWhiteSpace(options.Path))
         {
-            if (SoulFileReader.TryRead(options.Path, options.MaxFileBytes, out var content, out var resolvedPath, out var error))
-            {
-                logger?.LogInformation("已装载人设文件 {Path}。", resolvedPath);
+            var result = SoulFileReader.TryRead(options.Path, options.MaxFileBytes);
 
-                return new AgentSoul { Name = name, Text = content.Trim() };
+            if (result.IsSuccess)
+            {
+                logger?.LogInformation("已装载人设文件 {Path}。", result.ResolvedPath);
+
+                return new AgentSoul { Name = name, Text = result.Content.Trim() };
             }
 
-            logger?.LogWarning("人设文件装载失败（{Error}），已回落到内联描述或内置人设。", error);
+            logger?.LogWarning("人设文件装载失败（{Error}），已回落到内联描述或内置人设。", result.Error);
         }
 
         if (!string.IsNullOrWhiteSpace(options.Description))
