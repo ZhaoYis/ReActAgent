@@ -145,10 +145,11 @@ dotnet run --project src/ReActAgent.Cli -- --input "你是谁"
 Soul__Enabled=false dotnet run --project src/ReActAgent.Cli -- --input "你是谁"
 
 # 走灵魂文件
-Soul__Path=./samples/soul/SOUL.md dotnet run --project src/ReActAgent.Cli -- --input "你是谁"
+Soul__Path=./soul/SOUL.md dotnet run --project src/ReActAgent.Cli -- --input "你是谁"
 ```
 
 期望：默认与走文件两种情况下回答都体现人设；关闭后回答不再自称「小艺」。
+（默认配置已指向随应用分发的 `./soul/SOUL.md`，从仓库根或其它目录启动都能命中。）
 
 - [ ] 通过
 

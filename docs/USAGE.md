@@ -69,8 +69,8 @@ dotnet run --project src/ReActAgent.Cli
 
 > 下面各表的“默认”列指**配置项缺省时的取值**（代码里的默认值）。
 > 本仓库自带的 `appsettings.json` 覆盖了其中几项：`Skills:Enabled=true`
-> （只扫描仓库内的 `./samples/skills` 示例技能）、`Skills:Directories=["./samples/skills"]`、
-> `Tracing:ShowTimeline=false`。
+> （只扫描随应用分发的 `./skills` 示例技能）、`Skills:Directories=["./skills"]`、
+> `Soul:Enabled=true`（人设取自 `./soul/SOUL.md`）、`Tracing:ShowTimeline=false`。
 > 想体验完全缺省的行为，把这几项改回 `false` / `[]` / `true` 即可。
 >
 > MCP 默认关闭且不预置任何服务器：接入第三方 MCP 服务等于把对方的工具
@@ -322,16 +322,17 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
    第一个真实存在的目录胜出；全部找不到时再试应用目录（`AppContext.BaseDirectory`）。
 
    逐级向上查找与 Git 定位仓库根、包管理器定位依赖目录的做法一致，
-   因此 `"./samples/skills"` 这类配置在仓库的任意子目录下都能命中。
+   因此 `"./skills"` 这类配置在仓库的任意子目录下都能命中。
 
-> 示例：从 `<repo>/src/ReActAgent.Cli` 启动时，`./samples/skills` 会依次尝试
-> `<repo>/src/ReActAgent.Cli/samples/skills` → `<repo>/src/samples/skills` →
-> `<repo>/samples/skills`（命中）。
+> 示例：从 `<repo>/src/ReActAgent.Cli` 启动时，`./skills` 会依次尝试
+> `<repo>/src/ReActAgent.Cli/skills` → `<repo>/src/skills` → `<repo>/skills`，
+> 都不存在时再试应用目录 `<repo>/src/ReActAgent.Cli/bin/Debug/net10.0/skills`（命中——
+> 示例技能随应用分发，见 §5.2）。
 
 目录不存在时**不会静默跳过**，日志会给出尝试过的全部绝对路径：
 
 ```
-warn: 技能目录 './samples/skills' 不存在（已尝试：/tmp/samples/skills；.../bin/Debug/net10.0/samples/skills），已跳过。
+warn: 技能目录 './skills' 不存在（已尝试：/tmp/skills；.../bin/Debug/net10.0/skills），已跳过。
 ```
 
 > 提示：Debug 构建下 `appsettings.Development.json` 会**覆盖** `appsettings.json` 的同名配置段；
@@ -398,7 +399,8 @@ export Skills__Directories__1=$HOME/.agents/skills
 - 模型可调用 `load_skill(name=...)` 读取技能正文；
 - `--list-tools` 中会多出 `load_skill` 工具。
 
-仓库内提供了一个开箱示例：`samples/skills/demo-skill/`。
+仓库内提供了一个开箱示例：`samples/skills/demo-skill/`，
+构建时随应用分发到输出目录的 `skills/demo-skill/`（仓库内只保留这一份原件）。
 
 ### 5.3 安全约束
 
@@ -497,7 +499,7 @@ warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md�
   "Soul": {
     "Enabled": true,
     "Name": "小艺",
-    "Path": "./samples/soul/SOUL.md"
+    "Path": "./soul/SOUL.md"
   }
 }
 ```
@@ -515,7 +517,8 @@ warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md�
 > 因此 `"./soul/SOUL.md"` 这类配置在仓库的任意子目录下、甚至从其它目录启动时都能命中
 > 随应用分发的示例文件。
 
-> 仓库内有一份可直接参考的示例：`samples/soul/SOUL.md`。
+> 仓库内有一份可直接参考的示例：`samples/soul/SOUL.md`，
+构建时随应用分发到输出目录的 `soul/SOUL.md`（仓库内只保留这一份原件）。
 > 文件**不决定**名字——名字始终由 `Soul:Name` 决定。
 
 ### 6.3 作为库使用
