@@ -67,7 +67,7 @@ flowchart TB
     end
 
     subgraph ABS["ReActAgent.Abstractions — 契约层（零第三方依赖）"]
-        PORTS["端口：IChatModel / IModelProvider / ITool / IToolRegistry<br/>ISessionStore / IPromptBuilder / ISoulProvider / ISkillProvider<br/>ISessionStore / ITraceSink / IAgentHooks / IConfirmationProvider<br/>IToolRiskMetadata / IMessageSummarizer / IEmbeddingModel"]
+        PORTS["端口：IChatModel / IModelProvider / ITool / IToolRegistry<br/>ISessionStore / IPromptBuilder / ISoulProvider / ISkillProvider<br/>ITraceSink / IAgentHooks / IConfirmationProvider<br/>IToolRiskMetadata / IMessageSummarizer / IEmbeddingModel"]
         MODELS["领域模型：ChatMessage / ChatRequest / ChatResponse<br/>ToolCall / ToolResult / ToolDefinition / AgentStep / AgentSession<br/>AgentResult / AgentSkill / AgentSoul / TraceEvent"]
         EXC["异常体系：ReActException 及子类"]
     end
