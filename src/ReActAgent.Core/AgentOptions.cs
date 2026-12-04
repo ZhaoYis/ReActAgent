@@ -119,6 +119,38 @@ public sealed class AgentOptions
     public int MaxContextChars { get; set; }
 
     /// <summary>
+    /// 获取或设置单次请求允许携带的最大上下文 token 数。
+    /// </summary>
+    /// <remarks>
+    /// <para>token 预算比字符预算更贴近服务端的真实限制：英文约 4 字符折 1 token，
+    /// 中文约 1 字折 0.6–1 token，按字符设预算会在中文场景高估安全边际。</para>
+    /// <para>与 <see cref="MaxContextChars"/> 同时配置时两条预算都生效，
+    /// 裁剪后的消息同时满足两个上限。小于等于 0 表示不按 token 裁剪。</para>
+    /// <para>预算只作用于可裁剪的历史：系统提示词与当前回合始终保留，
+    /// 因此请求的实际 token 数可能略高于预算（与字符预算同一语义）。</para>
+    /// </remarks>
+    public int MaxContextTokens { get; set; }
+
+    /// <summary>
+    /// 获取或设置禁止出现在用户输入中的关键词清单。
+    /// </summary>
+    /// <remarks>
+    /// <para>命中任意一个关键词即拒绝本次任务，模型不会被调用。
+    /// 该清单只做关键词匹配，不做语义理解。</para>
+    /// <para>默认为空，表示不启用输入侧拦截。</para>
+    /// </remarks>
+    public IReadOnlyList<string> BlockedInputKeywords { get; set; } = [];
+
+    /// <summary>
+    /// 获取或设置最终答案允许的最大字符数。
+    /// </summary>
+    /// <remarks>
+    /// 超出上限时任务以护栏拒绝结束，不会返回被截断的答案。
+    /// 小于等于 0 表示不限制。
+    /// </remarks>
+    public int MaxOutputChars { get; set; }
+
+    /// <summary>
     /// 获取或设置要求模型按结构化格式回复的格式类型。
     /// </summary>
     /// <remarks>

@@ -196,10 +196,27 @@ public static class ServiceCollectionExtensions
             return ReasoningStrategyFactory.Create(options.Mode, model, options, providerInfo, loggerFactory);
         });
 
+        // 护栏：默认不注册任何实现，宿主要拦截时自行注册 IInputGuardrail / IOutputGuardrail。
+        // 配置里的关键词清单与输出长度上限在装配 Agent 时转成默认实现。
         services.TryAddSingleton<IAgent>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
             var logger = provider.GetService<ILogger<ReActAgent>>();
+
+            var inputGuardrails = provider.GetServices<IInputGuardrail>().ToArray();
+            var outputGuardrails = provider.GetServices<IOutputGuardrail>().ToArray();
+
+            // 配置驱动的默认护栏：只在配置给出了约束时才生效，
+            // 避免空实现的代理对象在每次判定时都被调用。
+            if (options.BlockedInputKeywords.Count > 0)
+            {
+                inputGuardrails = [.. inputGuardrails, new KeywordInputGuardrail(options.BlockedInputKeywords)];
+            }
+
+            if (options.MaxOutputChars > 0)
+            {
+                outputGuardrails = [.. outputGuardrails, new LengthLimitOutputGuardrail(options.MaxOutputChars)];
+            }
 
             return new ReActAgent(
                 provider.GetRequiredService<IReasoningStrategy>(),
@@ -215,7 +232,9 @@ public static class ServiceCollectionExtensions
                 new AgentCollaborators(
                     provider.GetService<IAgentHooks>(),
                     provider.GetService<CostEstimator>(),
-                    provider.GetService<ISoulProvider>()));
+                    provider.GetService<ISoulProvider>(),
+                    inputGuardrails,
+                    outputGuardrails));
         });
 
         return services;

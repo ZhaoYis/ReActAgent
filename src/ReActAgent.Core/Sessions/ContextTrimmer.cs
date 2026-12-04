@@ -27,18 +27,58 @@ public static class ContextTrimmer
     /// <param name="messages">完整消息历史，按时间顺序排列。</param>
     /// <param name="maxChars">允许的最大字符数；小于等于零表示不裁剪。</param>
     /// <returns>裁剪后的消息列表；未发生裁剪时返回原列表。</returns>
-    public static IReadOnlyList<ChatMessage> Trim(IReadOnlyList<ChatMessage> messages, int maxChars)
+    public static IReadOnlyList<ChatMessage> Trim(IReadOnlyList<ChatMessage> messages, int maxChars) =>
+        TrimBySize(messages, maxChars, EstimateSize);
+
+    /// <summary>
+    /// 按 token 预算裁剪消息历史。
+    /// </summary>
+    /// <param name="messages">完整消息历史，按时间顺序排列。</param>
+    /// <param name="maxTokens">允许的最大 token 数；小于等于零表示不裁剪。</param>
+    /// <param name="estimator">token 估算器。</param>
+    /// <returns>裁剪后的消息列表；未发生裁剪时返回原列表。</returns>
+    /// <remarks>
+    /// 与按字符裁剪共用"只丢完整回合"的语义，因此两条预算可以叠加使用：
+    /// 先按字符裁剪再按 token 裁剪，结果同时满足两个上限。
+    /// </remarks>
+    public static IReadOnlyList<ChatMessage> TrimByTokens(
+        IReadOnlyList<ChatMessage> messages,
+        int maxTokens,
+        TokenEstimator estimator)
+    {
+        ArgumentNullException.ThrowIfNull(estimator);
+
+        return TrimBySize(messages, maxTokens, message => estimator.EstimateMessage(message));
+    }
+
+    /// <summary>
+    /// 按统一的裁剪流程丢弃最早的完整回合，直到占用量落入预算内。
+    /// </summary>
+    /// <param name="messages">完整消息历史。</param>
+    /// <param name="maxSize">允许的最大占用量；小于等于零表示不裁剪。</param>
+    /// <param name="sizeOf">计算单条消息占用量的委托。</param>
+    /// <returns>裁剪后的消息列表；未发生裁剪时返回原列表。</returns>
+    private static IReadOnlyList<ChatMessage> TrimBySize(
+        IReadOnlyList<ChatMessage> messages,
+        int maxSize,
+        Func<ChatMessage, int> sizeOf)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(sizeOf);
 
-        if (maxChars <= 0 || messages.Count == 0)
+        if (maxSize <= 0 || messages.Count == 0)
         {
             return messages;
         }
 
-        var total = EstimateSize(messages);
+        var total = 0;
 
-        if (total <= maxChars)
+        foreach (var message in messages)
+        {
+            total += sizeOf(message);
+        }
+
+        if (total <= maxSize)
         {
             return messages;
         }
@@ -47,7 +87,7 @@ public static class ContextTrimmer
         var removed = new HashSet<int>();
 
         // 最后一个回合永远保留：它是当前任务的输入。
-        for (var i = 0; i < segments.Count - 1 && total > maxChars; i++)
+        for (var i = 0; i < segments.Count - 1 && total > maxSize; i++)
         {
             var segment = segments[i];
 
@@ -60,7 +100,7 @@ public static class ContextTrimmer
             foreach (var index in Range(segment))
             {
                 removed.Add(index);
-                total -= EstimateSize(messages[index]);
+                total -= sizeOf(messages[index]);
             }
         }
 

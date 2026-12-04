@@ -15,7 +15,11 @@ namespace ReActAgent.Core;
 /// <param name="Hooks">生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
 /// <param name="CostEstimator">费用估算器；为 <see langword="null"/> 时不给出费用估算。</param>
 /// <param name="Souls">灵魂来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
+/// <param name="InputGuardrails">输入侧护栏；为空集合时不检查用户输入。</param>
+/// <param name="OutputGuardrails">输出侧护栏；为空集合时不检查模型输出。</param>
 public sealed record AgentCollaborators(
     IAgentHooks? Hooks = null,
     CostEstimator? CostEstimator = null,
-    ISoulProvider? Souls = null);
+    ISoulProvider? Souls = null,
+    IReadOnlyList<IInputGuardrail>? InputGuardrails = null,
+    IReadOnlyList<IOutputGuardrail>? OutputGuardrails = null);
