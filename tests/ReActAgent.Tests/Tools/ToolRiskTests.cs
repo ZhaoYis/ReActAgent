@@ -55,6 +55,28 @@ public sealed class ToolRiskTests
         tool.GetRisk(Call("http_request", "{ 不是合法 JSON")).Should().Be(ToolRisk.Mutating);
     }
 
+    [Fact]
+    public void Http工具_方法缺省时按只读处理()
+    {
+        var tool = new HttpTool(new ToolOptions());
+
+        // 执行侧把缺省的 method 解析为 GET，风险判定必须一致：
+        // 否则纯只读请求会平白多一次人工确认。
+        tool.GetRisk(Call("http_request", """{"url":"https://example.com"}""")).Should().Be(ToolRisk.ReadOnly);
+        tool.GetRisk(Call("http_request", """{"method":""}""")).Should().Be(ToolRisk.ReadOnly);
+        tool.GetRisk(Call("http_request", """{"method":null}""")).Should().Be(ToolRisk.ReadOnly);
+        tool.GetRisk(Call("http_request")).Should().Be(ToolRisk.ReadOnly);
+    }
+
+    [Fact]
+    public void Http工具_方法不是字符串时按有副作用处理()
+    {
+        var tool = new HttpTool(new ToolOptions());
+
+        // 非字符串方法在反序列化阶段就会失败，执行不可能成功。
+        tool.GetRisk(Call("http_request", """{"method":123}""")).Should().Be(ToolRisk.Mutating);
+    }
+
     private static ToolCall Call(string name, string arguments = "{}") =>
         new() { Id = "c1", FunctionName = name, ArgumentsJson = arguments };
 }

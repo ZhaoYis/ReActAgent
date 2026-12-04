@@ -472,8 +472,12 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>只读方法为 <see cref="ToolRisk.ReadOnly"/>，其余方法为 <see cref="ToolRisk.Mutating"/>。</returns>
     /// <remarks>
-    /// 风险随参数变化：同一个工具的 GET 是只读的，POST 会改变外部状态。
-    /// 参数无法解析时按 <see cref="ToolRisk.Mutating"/> 处理——宁可多问一次。
+    /// <para>风险随参数变化：同一个工具的 GET 是只读的，POST 会改变外部状态。</para>
+    /// <para>方法缺省时按只读处理：执行侧把缺省的 <c>method</c> 解析为 <c>GET</c>，
+    /// 风险判定必须与实际执行保持一致，否则纯只读请求会平白多一次人工确认。</para>
+    /// <para>参数不是合法 JSON、或 <c>method</c> 不是字符串时按
+    /// <see cref="ToolRisk.Mutating"/> 处理——此时执行本身也会失败，
+    /// 按更保守的等级处理即可。</para>
     /// </remarks>
     public ToolRisk GetRisk(ToolCall call)
     {
@@ -482,16 +486,36 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
             using var document = JsonDocument.Parse(
                 string.IsNullOrWhiteSpace(call.ArgumentsJson) ? "{}" : call.ArgumentsJson);
 
-            if (document.RootElement.TryGetProperty("method", out var method)
-                && method.ValueKind == JsonValueKind.String)
+            if (!document.RootElement.TryGetProperty("method", out var method))
             {
-                var value = method.GetString();
+                // 方法缺省：执行侧落到 GET，属于只读。
+                return ToolRisk.ReadOnly;
+            }
 
-                if (string.Equals(value, "GET", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(value, "HEAD", StringComparison.OrdinalIgnoreCase))
-                {
-                    return ToolRisk.ReadOnly;
-                }
+            if (method.ValueKind == JsonValueKind.Null)
+            {
+                // null 方法同样落到执行侧的缺省 GET。
+                return ToolRisk.ReadOnly;
+            }
+
+            if (method.ValueKind != JsonValueKind.String)
+            {
+                // 非字符串方法在反序列化时会失败，执行不可能成功。
+                return ToolRisk.Mutating;
+            }
+
+            var value = method.GetString();
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                // 空白方法落到执行侧的缺省 GET。
+                return ToolRisk.ReadOnly;
+            }
+
+            if (string.Equals(value, "GET", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, "HEAD", StringComparison.OrdinalIgnoreCase))
+            {
+                return ToolRisk.ReadOnly;
             }
         }
         catch (JsonException)
