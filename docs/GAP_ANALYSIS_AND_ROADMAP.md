@@ -162,6 +162,9 @@ A2A 协议互操作、完整 LLMOps。
 | E2 Handoff 语义 | `AgentResult` 增加转交目标；`IAgent` 增加委派入口 | 与 E1 复用同一委托机制 | 集成：两代理接力完成复合任务 |
 | E3 图编排（先行 3 种 pattern） | Core 新增 `IWorkflow` 抽象：sequential / concurrent / conditional | 对齐 MAF graph patterns；`ReActAgent` 作为图节点复用 | 三种 pattern 各有单测；可嵌套 |
 
+> **实施状态（2026-12 第 3 轮）**：E1–E3 已全部落地，详见
+> [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 第 16 节。
+
 ### Phase F —— RAG 与知识接入（P1，≈3 人日）
 
 **目标**：让 Agent 能按语义检索知识（对齐 Dify knowledge / CrewAI knowledge）。

@@ -343,6 +343,34 @@ HTTP 传输还可配置附加请求头、会话恢复与 OAuth：
 MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__create_issue`。
 某个服务器不可用时只记录告警并跳过，不影响主流程。
 
+### SubAgents 段
+
+配置可被主代理委派或转交的子代理（数组）。每项声明名称、职责说明与系统提示词；
+子代理实例在首次被委派时才创建。
+
+```json
+{
+  "SubAgents": [
+    {
+      "Name": "researcher",
+      "Description": "负责联网检索与资料整理",
+      "SystemPrompt": "你是一名资料研究员，只输出查证过的事实。"
+    },
+    {
+      "Name": "reviewer",
+      "Description": "负责审阅文本，指出问题"
+    }
+  ]
+}
+```
+
+要点：
+
+- **职责说明决定委派准确度**：它会拼进委派工具的描述，模型据此选择子代理。
+- **委派只允许一层**：子代理的工具集合不含委派与转交工具，避免互相委派导致成本无界。
+- **委派按有副作用处理**：每次调用都会触发人工确认，可用 `/grant delegate_to_agent` 对当前会话授权。
+- **转交会切换当前对话的代理**：交互模式下转交后，后续输入都发给目标代理。
+
 ### Skills 段
 
 | 键 | 默认 | 说明 |
@@ -606,6 +634,8 @@ services.AddSingleton<ISoulProvider>(new SoulProvider(
 | `run_shell` | `command` | **默认关闭**；命令黑名单；不过 shell，无管道与重定向 |
 | `load_skill` | `name`, `resource?` | 加载技能正文；仅在 `Skills:Enabled=true` 时注册；正文只在当前任务内有效 |
 | `ask_user` | `question` | 向用户提问；任务挂起等待人工回答，由宿主通过 `ResumeAsync` 续跑；可用 `Tools:EnableAskUserTool=false` 关闭 |
+| `delegate_to_agent` | `agent`, `task` | 把任务委派给子代理，返回其结论；仅在配置了 `SubAgents` 时注册；按有副作用处理（需确认） |
+| `handoff_to_agent` | `target`, `message` | 把后续对话转交给子代理；仅在配置了 `SubAgents` 时注册 |
 
 ## 8. 接入不同的服务商
 
@@ -795,7 +825,47 @@ while (result.State == AgentRunState.Suspended)
 - 回答必须经 `ResumeAsync` 传入，不能当作新一轮提问：会话里已有一条等待结果的工具调用。
 - 宿主不处理挂起状态时，任务会停在等待输入的状态，会话无法继续。
 
-### 9.5 改写最终答案
+### 9.5 多代理编排
+
+两种协作方式：**委派**（问一句答一句）与**转交**（把后续对话整体交给对方），
+两者都以"子代理是另一个 `IAgent`"为基础。
+
+```csharp
+services.AddSubAgents(sp =>
+[
+    new SubAgentRegistration(
+        "researcher",
+        "负责联网检索",
+        provider => BuildResearcherAgent(provider)),
+]);
+
+// 委派与转交工具放进独立注册表，宿主再并入主 Agent 的工具集合。
+services.AddSubAgentTools();
+```
+
+主代理调用 `delegate_to_agent` 时，子代理的结论作为观测回喂；
+调用 `handoff_to_agent` 时，本轮立即结束，`AgentResult.HandoffTarget` 给出目标代理，
+宿主把下一轮输入路由给它。
+
+此外，Core 提供三种编排模式（`ReActAgent.Core.Workflows`）：
+
+| 模式 | 行为 |
+|---|---|
+| `SequentialWorkflow` | 节点依次执行，后一个接收前一个的输出 |
+| `ConcurrentWorkflow` | 节点同时执行，接收同一份输入，输出合并 |
+| `ConditionalWorkflow` | 执行第一个满足条件的节点，可配兜底节点 |
+
+```csharp
+var workflow = new SequentialWorkflow(
+[
+    new WorkflowStep { Name = "search", Agent = searchAgent },
+    new WorkflowStep { Name = "write", Agent = writeAgent },
+]);
+
+var result = await workflow.RunAsync("写一篇调研简报");
+```
+
+### 9.6 改写最终答案
 
 `IAgentHooks.OnRewriteFinalAnswerAsync` 允许宿主在答案交付前改写它，
 返回 `null` 表示拒绝交付（任务以 `GuardrailViolationException` 结束）：

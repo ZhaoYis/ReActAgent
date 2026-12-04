@@ -551,3 +551,36 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 - 单元测试由 543 增至 602（新增 token 预算 9、护栏与脱敏 8、行为回归 7、评测骨架 9、故障转移 6、提问与挂起 9、输出策略 7、内置工具装配 2、挂起落盘往返 1）。
 - `dotnet run --project tests/ReActAgent.Eval -- selfcheck`：3 条样例用例全部通过。
 
+
+## 16. 多 Agent 编排（2026-12 第 3 轮）
+
+范围见 [NEXT_MUST_HAVE_SCOPE.md](NEXT_MUST_HAVE_SCOPE.md) 与
+[GAP_ANALYSIS_AND_ROADMAP.md](GAP_ANALYSIS_AND_ROADMAP.md) 的 Phase E。
+
+| 任务 | 处置 |
+|---|---|
+| E1 委派（Agent-as-Tool） | Abstractions 新增 `ISubAgentRegistry` 与 `SubAgentInfo`；Core 新增 `SubAgentRegistry`（延迟创建子代理）与 `SubAgentRegistration`；Tools 新增 `delegate_to_agent` 工具：子代理的最终结论作为观测回喂，主循环零改动 |
+| E2 转交 | `ToolResult.HandoffTarget` 承载转交意图；`AgentResult.HandoffTarget` 告知宿主；主循环在观测回填后结束本轮并以 `TerminationReason.Handoff` 收尾；CLI 交互模式据此切换当前代理 |
+| E3 图编排 | Core 新增 `Core/Workflows`：`IWorkflow`、`WorkflowStep`、`WorkflowResult` 与三种实现——`SequentialWorkflow`（顺序）、`ConcurrentWorkflow`（并行）、`ConditionalWorkflow`（条件 + 兜底） |
+
+### 16.1 设计取舍
+
+- **委派只允许一层**：子代理的工具集合不含委派与转交工具。两个代理互相委派会让成本无界，
+  深度限制比"允许但限制成本"更简单可靠。
+- **委派按有副作用处理**：子代理可能调用任何工具，未知副作用一律先问一句；
+  宿主可用会话授权跳过。
+- **子代理实例延迟创建**：注册项持有工厂而非实例，宿主可以在容器构建完成后再装配子代理。
+- **转交意图走结构化字段**：内容文本无法可靠表达"转交给谁"，因此单独用字段传递。
+
+### 16.2 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 委派只有一层 | 子代理不能再委派；多层委派需要独立的深度与预算机制 |
+| 转交只换代理不换会话 | 转交后仍沿用原会话标识，跨代理共享同一段历史 |
+| 工作流节点各自独立会话 | 节点之间靠输出传递信息，不共享会话记忆 |
+
+### 16.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过。
+- 单元测试由 602 增至 618（新增子代理与委派 9、工作流 7）。
