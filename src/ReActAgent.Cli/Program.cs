@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.Cli;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
@@ -13,6 +14,7 @@ using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
+using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Soul;
 using ReActAgent.Mcp;
@@ -68,6 +70,15 @@ internal static class Program
         var toolRegistry = provider.GetRequiredService<IToolRegistry>();
         var sessionStore = provider.GetRequiredService<ISessionStore>();
         var grants = provider.GetRequiredService<IToolGrantStore>();
+        var sessionOptions = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
+
+        // 内存存储的会话不跨进程：退出即丢失。默认配置下给出一次提示，
+        // 免得用户以为"会话已经存下来了"。
+        if (sessionOptions.Storage == SessionStorageMode.Memory && !cli.ListTools)
+        {
+            logger.LogInformation(
+                "会话存储为内存模式：会话不跨进程保留，退出后历史丢失。需要跨进程续接请把 Session:Storage 改为 FileSystem。");
+        }
 
         if (cli.ListTools)
         {
@@ -245,6 +256,51 @@ internal static class Program
             configuration.GetSection(ToolOptions.SectionName).Bind(options);
         });
 
+        // 故障转移：主模型不可用时按顺序切换到备用模型。
+        // 放在 AddOpenAiChatModel 之后——同类型多次注册时，最后一次生效。
+        services.AddSingleton<IChatModel>(provider =>
+        {
+            var factory = provider.GetRequiredService<IHttpClientFactory>();
+            var options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
+            var logger = provider.GetRequiredService<ILogger<OpenAiChatModel>>();
+
+            var models = new List<IChatModel>
+            {
+                new OpenAiChatModel(factory.CreateClient(OpenAiChatModel.HttpClientName), options, logger),
+            };
+
+            foreach (var fallback in options.Fallbacks)
+            {
+                var fallbackOptions = new OpenAiOptions
+                {
+                    BaseUrl = fallback.BaseUrl,
+                    ApiKey = string.IsNullOrWhiteSpace(fallback.ApiKey) ? options.ApiKey : fallback.ApiKey,
+                    Model = fallback.Model,
+                    TimeoutSeconds = options.TimeoutSeconds,
+                    Temperature = options.Temperature,
+                    MaxTokens = options.MaxTokens,
+                    IncludeUsageInStream = options.IncludeUsageInStream,
+                };
+
+                foreach (var header in options.ExtraHeaders)
+                {
+                    fallbackOptions.ExtraHeaders[header.Key] = header.Value;
+                }
+
+                models.Add(new OpenAiChatModel(
+                    factory.CreateClient(OpenAiChatModel.HttpClientName),
+                    fallbackOptions,
+                    logger));
+            }
+
+            if (models.Count == 1)
+            {
+                return models[0];
+            }
+
+            return new FallbackChatModel(models, provider.GetService<ILogger<FallbackChatModel>>());
+        });
+
         services.AddSkills(options =>
         {
             configuration.GetSection(SkillOptions.SectionName).Bind(options);
@@ -391,6 +447,9 @@ internal static class Program
         var result = string.IsNullOrWhiteSpace(cli.SessionId)
             ? await agent.RunAsync(cli.Input!, ct).ConfigureAwait(false)
             : await agent.ResumeAsync(cli.SessionId, cli.Input!, ct).ConfigureAwait(false);
+
+        // 模型可能反问用户：把问题转交给用户，拿到回答后从挂起点续跑。
+        result = await ResolveSuspensionAsync(agent, result, ct).ConfigureAwait(false);
 
         WriteTimeline(renderer, tracing);
 
@@ -549,6 +608,15 @@ internal static class Program
                 ? await agent.RunAsync(line, ct).ConfigureAwait(false)
                 : await agent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
 
+            // 模型反问时：收集回答后从挂起点续跑，并把回答归入当前会话。
+            result = await ResolveSuspensionAsync(agent, result, ct).ConfigureAwait(false);
+
+            if (result.State == AgentRunState.Suspended && result.SessionId is { } suspendedSession)
+            {
+                // 挂起需要会话才能续跑：切到该会话，下次输入即视为对问题的回答。
+                sessionId = suspendedSession;
+            }
+
             WriteTimeline(renderer, tracing);
 
             Console.WriteLine();
@@ -558,6 +626,52 @@ internal static class Program
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// 处理挂起状态：把问题转交给用户，拿到回答后从挂起点续跑。
+    /// </summary>
+    /// <param name="agent">智能体。</param>
+    /// <param name="result">上一次执行的结果。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>续跑后的结果；未发生挂起时原样返回。</returns>
+    /// <remarks>
+    /// 挂起时会话里存在一条等待人工输入的工具调用，
+    /// 用户的回答会作为该调用的工具结果回填，因此回答必须经
+    /// <c>ResumeAsync</c> 传入，不能当作新一轮提问。
+    /// </remarks>
+    private static async Task<AgentResult> ResolveSuspensionAsync(
+        IAgent agent,
+        AgentResult result,
+        CancellationToken ct)
+    {
+        var current = result;
+
+        while (current.State == AgentRunState.Suspended)
+        {
+            if (current.SessionId is not { } sessionId)
+            {
+                Console.WriteLine();
+                Console.WriteLine($"Agent 需要你的输入：{current.PendingQuestion}");
+                Console.WriteLine("（本次执行未绑定会话，无法自动续跑；请改用 --session <标识> 重试。）");
+                return current;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"Agent 需要你的输入：{current.PendingQuestion}");
+
+            var answer = Console.ReadLine();
+
+            if (answer is null)
+            {
+                Console.WriteLine("（输入已结束，任务保持挂起。）");
+                return current;
+            }
+
+            current = await agent.ResumeAsync(sessionId, answer, ct).ConfigureAwait(false);
+        }
+
+        return current;
     }
 
     /// <summary>
