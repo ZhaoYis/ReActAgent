@@ -118,7 +118,24 @@
 3. `test(core)` 用例命名修正与回归用例；
 4. `docs` 示例修正、架构图分层、DEVELOPMENT_PLAN 与 AGENTS 同步。
 
-## 12. 门禁
+## 12. 实施状态（2026-12）
+
+全部 12 项任务已完成，提交切分如下：
+
+| 提交 | 内容 |
+|---|---|
+| `b9e447a` | R1、R2、R3、R7（代码侧：注释漏字、消息只读化与追加入口、取消令牌默认值、钩子通知入基类） |
+| `1dbf5f2` | R9 的代码侧：术语统一为"最终答案" |
+| `77189eb` | R4、R12（用例命名修正 + 消息追加路径回归用例） |
+| `3e36c9f` | R6、R8、R11（DEVELOPMENT_PLAN 决策、AGENTS 变更记录与术语表、进度留痕） |
+| `736266f` | R5、R10（USAGE 示例修正、架构图按实现层画节点） |
+| `25a8179` | 评审报告与本整改计划 |
+
+门禁实测：`dotnet build` 0 警告 0 错误；`dotnet test --filter "Category!=Integration"` 523 用例全绿；
+`dotnet format --verify-no-changes` 与 `dotnet format analyzers --verify-no-changes` 通过；
+`scripts/check-coverage.sh` 全部达标（Core 87.01%）；`scripts/check-secrets.sh` 未发现疑似密钥。
+
+## 13. 门禁
 
 - `dotnet build`：0 警告 0 错误
 - `dotnet test --filter "Category!=Integration"`：全绿

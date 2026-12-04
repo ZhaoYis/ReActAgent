@@ -50,6 +50,7 @@ Standards 11 项（硬性违规 7、基线气味 4）；Spec 8 项（缺失 3、
 ## 3. 门禁
 
 - `dotnet build`：0 警告 0 错误
-- `dotnet test --filter "Category!=Integration"`：522 用例全绿（修复后用例数见整改计划）
-- `dotnet format --verify-no-changes`：通过
-- `scripts/check-coverage.sh`、`scripts/check-secrets.sh`：通过
+- `dotnet test --filter "Category!=Integration"`：523 用例全绿（原 522 + 新增 1 条消息追加路径回归用例）
+- `dotnet format --verify-no-changes` 与 `dotnet format analyzers --verify-no-changes`：通过
+- `scripts/check-coverage.sh`：全部达标（Core 87.01%、OpenAI 84.09%、Tools 85.96%）
+- `scripts/check-secrets.sh`：未发现疑似密钥
