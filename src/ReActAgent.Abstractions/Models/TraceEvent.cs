@@ -35,6 +35,10 @@ public enum TraceEventType
     /// <summary>
     /// 一次模型调用因可重试故障被重试。
     /// </summary>
+    /// <remarks>
+    /// 该事件的 <c>DurationMs</c> 表示**退避等待时长**，不是本次模型调用的耗时；
+    /// 时间轴把它画成一段等待，与“下一次重试在多久之后发生”对应。
+    /// </remarks>
     ModelRetry = 4,
 
     /// <summary>
