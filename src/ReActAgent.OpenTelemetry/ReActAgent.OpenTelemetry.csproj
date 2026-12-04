@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    可观测导出：把轨迹事件按 OTLP/HTTP + JSON 协议发往观测后端。
+    刻意不引入 OpenTelemetry SDK：协议只有本项目需要的这一小段，
+    手写可以避免为一处导出拖入整套依赖树。
+  -->
+
+  <PropertyGroup>
+    <AssemblyName>ReActAgent.OpenTelemetry</AssemblyName>
+    <RootNamespace>ReActAgent.OpenTelemetry</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+
+</Project>

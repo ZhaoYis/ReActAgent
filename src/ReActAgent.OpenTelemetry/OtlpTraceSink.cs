@@ -1,0 +1,230 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Models;
+
+namespace ReActAgent.OpenTelemetry;
+
+/// <summary>
+/// 把轨迹事件按 OTLP/HTTP + JSON 协议导出到观测后端。
+/// </summary>
+/// <remarks>
+/// <para><b>为什么批量：</b>逐条发送会把导出开销摊到主循环上；
+/// 这里攒够一批或超过时间上限再发一次。</para>
+/// <para><b>失败语义：</b>导出失败只记日志，绝不影响 Agent 主流程——
+/// 观测数据不值得让任务失败。</para>
+/// <para><b>线程安全：</b>本实现可被并发调用；发送在后台任务中进行。</para>
+/// </remarks>
+public sealed class OtlpTraceSink : ITraceSink, IDisposable
+{
+    private readonly HttpClient _client;
+    private readonly OtlpTraceOptions _options;
+    private readonly OtlpEventMapper _mapper;
+    private readonly ILogger _logger;
+    private readonly List<OtlpSpan> _buffer = [];
+    private readonly Lock _gate = new();
+    private readonly CancellationTokenSource _shutdown = new();
+
+    /// <summary>
+    /// 导出使用的 HTTP 客户端名称。
+    /// </summary>
+    /// <remarks>
+    /// 客户端由 <c>IHttpClientFactory</c> 创建：连接复用与超时策略交给工厂统一管理。
+    /// </remarks>
+    public const string HttpClientName = "otlp";
+    private readonly Task _worker;
+
+    /// <summary>
+    /// 使用给定的客户端与配置初始化导出目标。
+    /// </summary>
+    /// <param name="client">用于发送的 HTTP 客户端；由调用方负责其生命周期。</param>
+    /// <param name="options">导出配置。</param>
+    /// <param name="mapper">事件映射器；为 <see langword="null"/> 时新建一个。</param>
+    /// <param name="logger">可选的日志记录器。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="client"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public OtlpTraceSink(
+        HttpClient client,
+        OtlpTraceOptions options,
+        OtlpEventMapper? mapper = null,
+        ILogger? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _client = client;
+        _options = options;
+        _mapper = mapper ?? new OtlpEventMapper();
+        _logger = logger ?? NullLogger.Instance;
+
+        _worker = Task.Run(() => FlushLoopAsync(_shutdown.Token));
+    }
+
+    /// <inheritdoc />
+    public void OnStep(AgentStep step)
+    {
+        // 步骤视图面向人读；事件通道已覆盖同样的信息，这里不重复导出。
+    }
+
+    /// <inheritdoc />
+    public void OnContentDelta(string delta)
+    {
+        // 内容增量粒度太细，导出只会淹没观测数据。
+    }
+
+    /// <inheritdoc />
+    public void OnEvent(TraceEvent traceEvent)
+    {
+        var span = _mapper.Map(traceEvent);
+
+        lock (_gate)
+        {
+            _buffer.Add(span);
+
+            if (_buffer.Count < Math.Max(1, _options.BatchSize))
+            {
+                return;
+            }
+        }
+
+        _ = FlushAsync();
+    }
+
+    /// <summary>
+    /// 立即发送已缓冲的跨度。
+    /// </summary>
+    /// <returns>表示异步操作的任务。</returns>
+    public async Task FlushAsync()
+    {
+        List<OtlpSpan> batch;
+
+        lock (_gate)
+        {
+            if (_buffer.Count == 0)
+            {
+                return;
+            }
+
+            batch = [.. _buffer];
+            _buffer.Clear();
+        }
+
+        await SendAsync(batch).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _shutdown.Cancel();
+
+        try
+        {
+            _worker.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch (AggregateException)
+        {
+            // 后台任务被取消属于正常收尾。
+        }
+
+        _shutdown.Dispose();
+    }
+
+    /// <summary>
+    /// 后台定时刷新。
+    /// </summary>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    private async Task FlushLoopAsync(CancellationToken ct)
+    {
+        var interval = TimeSpan.FromMilliseconds(Math.Max(100, _options.FlushIntervalMs));
+
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(interval, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            await FlushAsync().ConfigureAwait(false);
+        }
+
+        // 关闭前把最后一批发出去。
+        await FlushAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 发送一批跨度。
+    /// </summary>
+    /// <param name="batch">待发送的跨度集合。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    private async Task SendAsync(IReadOnlyList<OtlpSpan> batch)
+    {
+        var request = new OtlpExportRequest(
+        [
+            new OtlpResourceSpans(
+                new OtlpResource(
+                [
+                    new OtlpAttribute(
+                        "service.name",
+                        new OtlpAttributeValue { StringValue = _options.ServiceName }),
+                ]),
+                [
+                    new OtlpScopeSpans(
+                        new OtlpScope("ReActAgent", "0.1.0"),
+                        batch),
+                ]),
+        ]);
+
+        try
+        {
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _options.Endpoint)
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(request, SerializerOptions),
+                    System.Text.Encoding.UTF8,
+                    "application/json"),
+            };
+
+            foreach (var (name, value) in _options.Headers)
+            {
+                httpRequest.Headers.TryAddWithoutValidation(name, value);
+            }
+
+            httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(1, _options.TimeoutSeconds)));
+
+            using var response = await _client
+                .SendAsync(httpRequest, cts.Token)
+                .ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("OTLP 导出失败：HTTP {StatusCode}。", (int)response.StatusCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            // 导出失败不影响主流程。
+            _logger.LogWarning(ex, "OTLP 导出失败。");
+        }
+    }
+
+    /// <summary>
+    /// 序列化选项。
+    /// </summary>
+    /// <remarks>
+    /// OTLP 的 JSON 字段名是 lowerCamelCase，因此启用 camelCase 命名策略。
+    /// </remarks>
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+}

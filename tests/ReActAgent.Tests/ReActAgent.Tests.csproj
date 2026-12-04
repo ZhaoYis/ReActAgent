@@ -28,6 +28,11 @@
     <ProjectReference Include="..\..\src\ReActAgent.Hosting\ReActAgent.Hosting.csproj" />
 
     <!--
+      OTLP 导出：验证事件映射与批量发送的请求体结构。
+    -->
+    <ProjectReference Include="..\..\src\ReActAgent.OpenTelemetry\ReActAgent.OpenTelemetry.csproj" />
+
+    <!--
       跨进程锁竞争探针：作为构建依赖引入（不参与程序集引用），
       确保它总是被构建。否则跨进程用例会因探针缺失而"空跑通过"，
       关键保证反而得不到验证。
