@@ -671,3 +671,32 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 
 - 构建零警告；`dotnet format --verify-no-changes` 通过。
 - 单元测试由 637 增至 645（新增 OTLP 映射与发送 8）。
+
+## 20. 搜索工具（2026-12 第 4 轮）
+
+计划见 [REMAINING_ITEMS_PLAN.md](REMAINING_ITEMS_PLAN.md) 的 I1。
+
+| 内容 | 说明 |
+|---|---|
+| `WebSearchTool` | 检索外部资料并返回编号的标题、链接与摘要；默认不注册 |
+| `SearchResponseParser` | 容错解析：兼容 `results` / `data` / `items` 等包裹与 `title`/`name`、`content`/`snippet` 等字段名；标题与链接都缺的条目直接跳过 |
+| `Tools:Search*` 配置 | 端点、凭据、凭据请求头与前缀、最大条数、超时 |
+
+### 20.1 安全边界
+
+- 端点域名必须命中 `Tools:AllowedHosts` 白名单，否则请求被拒绝；
+  白名单为空时工具根本不注册。
+- 协议只允许 http 与 https；响应体按 `Tools:MaxHttpResponseChars` 截断。
+- 请求超时独立于全局 HTTP 超时，不会挂住 Agent。
+
+### 20.2 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 只支持一种请求形态 | 请求固定带 `q` 与 `format=json`；不同厂商的参数名差异需自行适配 |
+| 解析只取常用字段 | 结构特殊的返回体可能被解析成空结果 |
+
+### 20.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过。
+- 单元测试由 645 增至 654（新增搜索工具与解析器 9）。

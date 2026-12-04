@@ -373,6 +373,22 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
 - **委派按有副作用处理**：每次调用都会触发人工确认，可用 `/grant delegate_to_agent` 对当前会话授权。
 - **转交会切换当前对话的代理**：交互模式下转交后，后续输入都发给目标代理。
 
+### Search 配置（搜索工具）
+
+`web_search` 默认不注册：需要同时配置端点与域名白名单。
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `SearchEndpoint` | 空 | 搜索服务地址；留空表示不启用搜索工具 |
+| `SearchApiKey` | 空 | 访问凭据；留空表示无需鉴权 |
+| `SearchApiKeyHeader` | `X-API-Key` | 携带凭据的请求头名称 |
+| `SearchApiKeyPrefix` | 空 | 凭据前缀（如 `Bearer `） |
+| `SearchMaxResults` | `5` | 单次最多返回的结果条数 |
+| `SearchTimeoutSeconds` | `15` | 搜索请求超时 |
+
+端点域名必须在 `Tools:AllowedHosts` 白名单内，否则请求被拒绝。
+请求会带上 `q` 与 `format=json` 两个查询参数；解析器兼容 `results` / `data` 等常见包裹结构。
+
 ### Skills 段
 
 | 键 | 默认 | 说明 |
