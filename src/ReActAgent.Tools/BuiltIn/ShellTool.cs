@@ -27,7 +27,8 @@ public sealed record ShellCommandParameters
 /// <remarks>
 /// <para><b>副作用：</b>有。会启动子进程执行命令，可能修改系统状态。
 /// 该工具默认关闭，必须通过 <see cref="ToolOptions.EnableShellTool"/> 显式开启。</para>
-/// <para><b>权限与路径约束：</b>命令名不得命中黑名单；
+/// <para><b>权限与路径约束：</b>命令名必须通过允许列表或黑名单校验——
+/// 允许列表非空时只允许名单内的命令，否则命令名不得命中黑名单；
 /// 命令被拆分后直接执行，不经过 shell，因此不支持管道、重定向与通配符展开。</para>
 /// <para><b>失败条件：</b>工具未启用、命令命中黑名单、命令不存在或执行超时时抛出
 /// <see cref="ToolExecutionException"/>。</para>
@@ -80,10 +81,8 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
         }
 
         var executable = Path.GetFileName(arguments[0]);
-        if (_options.ShellCommandBlacklist.Contains(executable, StringComparer.OrdinalIgnoreCase))
-        {
-            throw new ToolExecutionException($"命令 '{executable}' 命中黑名单，已被拒绝执行。");
-        }
+
+        EnsureAllowed(executable);
 
         var startInfo = new ProcessStartInfo
         {
@@ -152,6 +151,34 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
         }
 
         return output.ToString();
+    }
+
+    /// <summary>
+    /// 判定命令是否允许执行。
+    /// </summary>
+    /// <param name="executable">命令名（不含目录）。</param>
+    /// <exception cref="ToolExecutionException">命令不在允许列表内或命中黑名单时抛出。</exception>
+    /// <remarks>
+    /// 允许列表非空时启用允许列表模式：只有名单内的命令可以执行，
+    /// 黑名单让位于这份显式授权——名单本身就是使用者写下的授权范围。
+    /// 允许列表为空时沿用黑名单语义。
+    /// </remarks>
+    private void EnsureAllowed(string executable)
+    {
+        if (_options.ShellAllowedCommands.Count > 0)
+        {
+            if (!_options.ShellAllowedCommands.Contains(executable, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ToolExecutionException($"命令 '{executable}' 不在允许列表内，已被拒绝执行。");
+            }
+
+            return;
+        }
+
+        if (_options.ShellCommandBlacklist.Contains(executable, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ToolExecutionException($"命令 '{executable}' 命中黑名单，已被拒绝执行。");
+        }
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ReActAgent.Tools;
@@ -91,5 +92,27 @@ public sealed class ServiceCollectionExtensionsTests
         var act = () => ServiceCollectionExtensions.AddBuiltInTools(null!);
 
         act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void 绑定配置_命令列表为追加语义_默认黑名单不可被配置削弱()
+    {
+        // 配置绑定对只读集合是"追加"而不是"替换"：
+        // 用户配置只能往默认黑名单里加，不能把默认项删掉。
+        // 这条契约由本用例钉住——一旦改成替换语义，默认黑名单就形同虚设。
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Tools:ShellCommandBlacklist:0"] = "my-dangerous-tool",
+                ["Tools:ShellAllowedCommands:0"] = "ls",
+                ["Tools:ShellAllowedCommands:1"] = "cat",
+            })
+            .Build();
+
+        var options = new ToolOptions();
+        configuration.GetSection(ToolOptions.SectionName).Bind(options);
+
+        options.ShellCommandBlacklist.Should().Contain("rm").And.Contain("my-dangerous-tool");
+        options.ShellAllowedCommands.Should().Equal("ls", "cat");
     }
 }
