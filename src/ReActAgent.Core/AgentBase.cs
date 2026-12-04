@@ -198,23 +198,6 @@ public abstract class AgentBase : IAgent
     }
 
     /// <summary>
-    /// 合成系统提示词：人设在前，基础提示词在后。
-    /// </summary>
-    /// <returns>系统提示词文本。</returns>
-    protected string ComposeSystemPrompt()
-    {
-        var basePrompt = Options.SystemPrompt ?? PromptBuilder.BuildSystemPrompt(Tools.Definitions);
-        var soul = Souls?.Current();
-
-        if (soul is null || string.IsNullOrWhiteSpace(soul.Description))
-        {
-            return basePrompt;
-        }
-
-        return $"{soul.Description}\n\n{basePrompt}";
-    }
-
-    /// <summary>
     /// 把本次新增的消息提交到会话。
     /// </summary>
     /// <param name="scope">本次任务的消息范围。</param>
@@ -234,27 +217,6 @@ public abstract class AgentBase : IAgent
         await Sessions
             .UpdateAsync(scope.SessionId, session => MergeSession(session, scope.SystemMessage, appended), ct)
             .ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// 合并会话内容：保留既有消息与系统消息，追加本次新增部分。
-    /// </summary>
-    /// <param name="session">会话当前快照。</param>
-    /// <param name="systemMessage">本次使用的系统消息。</param>
-    /// <param name="appended">本次新增的消息。</param>
-    /// <returns>合并后的会话快照。</returns>
-    protected static AgentSession MergeSession(
-        AgentSession session,
-        ChatMessage systemMessage,
-        IReadOnlyList<ChatMessage> appended)
-    {
-        var existing = session.Messages;
-
-        var withSystem = existing.Any(m => m.Role == ChatRole.System)
-            ? existing
-            : [systemMessage, .. existing];
-
-        return session with { Messages = [.. withSystem, .. appended] };
     }
 
     /// <summary>
@@ -366,23 +328,6 @@ public abstract class AgentBase : IAgent
     }
 
     /// <summary>
-    /// 按运行参数建立任务时间预算。
-    /// </summary>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>时间预算；未设置上限时返回 <see langword="null"/>。</returns>
-    protected CancellationTokenSource? CreateTimeBudget(CancellationToken ct)
-    {
-        if (Options.TaskTimeout <= TimeSpan.Zero)
-        {
-            return null;
-        }
-
-        var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        source.CancelAfter(Options.TaskTimeout);
-        return source;
-    }
-
-    /// <summary>
     /// 本次任务的消息上下文。
     /// </summary>
     /// <param name="SessionId">会话标识；为 <see langword="null"/> 时不启用会话记忆。</param>
@@ -394,4 +339,58 @@ public abstract class AgentBase : IAgent
         List<ChatMessage> Messages,
         int AppendedFrom,
         ChatMessage SystemMessage);
+
+    /// <summary>
+    /// 合并会话内容：保留既有消息与系统消息，追加本次新增部分。
+    /// </summary>
+    /// <param name="session">会话当前快照。</param>
+    /// <param name="systemMessage">本次使用的系统消息。</param>
+    /// <param name="appended">本次新增的消息。</param>
+    /// <returns>合并后的会话快照。</returns>
+    private AgentSession MergeSession(
+        AgentSession session,
+        ChatMessage systemMessage,
+        IReadOnlyList<ChatMessage> appended)
+    {
+        var existing = session.Messages;
+
+        var withSystem = existing.Any(m => m.Role == ChatRole.System)
+            ? existing
+            : [systemMessage, .. existing];
+
+        return session with { Messages = [.. withSystem, .. appended] };
+    }
+    /// <summary>
+    /// 合成系统提示词：人设在前，基础提示词在后。
+    /// </summary>
+    /// <returns>系统提示词文本。</returns>
+    private string ComposeSystemPrompt()
+    {
+        var basePrompt = Options.SystemPrompt ?? PromptBuilder.BuildSystemPrompt(Tools.Definitions);
+        var soul = Souls?.Current();
+
+        if (soul is null || string.IsNullOrWhiteSpace(soul.Description))
+        {
+            return basePrompt;
+        }
+
+        return $"{soul.Description}\n\n{basePrompt}";
+    }
+    /// <summary>
+    /// 按运行参数建立任务时间预算。
+    /// </summary>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>时间预算；未设置上限时返回 <see langword="null"/>。</returns>
+    private CancellationTokenSource? CreateTimeBudget(CancellationToken ct)
+    {
+        if (Options.TaskTimeout <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        source.CancelAfter(Options.TaskTimeout);
+        return source;
+    }
+
 }
