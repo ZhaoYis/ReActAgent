@@ -389,6 +389,27 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
 端点域名必须在 `Tools:AllowedHosts` 白名单内，否则请求被拒绝。
 请求会带上 `q` 与 `format=json` 两个查询参数；解析器兼容 `results` / `data` 等常见包裹结构。
 
+### SQL 与长时任务
+
+`sql_query` 默认不注册：宿主必须提供只读查询执行器，仓库不绑定任何数据库驱动。
+
+```csharp
+// 用 ADO.NET 通用接口接入任意数据库；驱动由宿主提供。
+services.AddAdoNetSqlQuery(() => new SqliteConnection("Data Source=app.db"));
+```
+
+只读性由三道防线共同保证：语句校验（只允许 `SELECT` / `WITH` 开头、不含分号、
+不含写入类关键字）、只读事务，以及**数据库侧的只读账号**——最后一条是必须的，
+词法校验挡不住"SELECT 调函数写库"这类间接写入。
+
+`run_shell` 支持后台执行：加 `"background": true` 会立即返回任务号，
+之后用 `get_job_status` 查询进度与结果。
+
+| 工具 | 参数 | 说明 |
+|---|---|---|
+| `sql_query` | `sql` | 只读查询，返回制表符分隔的结果表 |
+| `get_job_status` | `jobId` | 查询后台任务的状态与输出 |
+
 ### Skills 段
 
 | 键 | 默认 | 说明 |

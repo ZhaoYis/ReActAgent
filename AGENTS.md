@@ -557,6 +557,8 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的子代理委派 | `ISubAgentRegistry` + `delegate_to_agent` / `handoff_to_agent` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Tools/` |
 | 新的多代理编排 | `IWorkflow` + `Sequential` / `Concurrent` / `Conditional` | `src/ReActAgent.Core/Workflows/` |
 | 新的服务化宿主 | `HostingAgentFactory` + 对话端点 | `src/ReActAgent.Hosting/` |
+| 新的只读数据查询 | `ISqlQueryExecutor` + `sql_query` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
+| 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
 | 新的上下文压缩方式 | `IMessageSummarizer` | `src/ReActAgent.Abstractions/IMessageSummarizer.cs` |
 | 新的向量化来源 | `IEmbeddingModel` | `src/ReActAgent.Abstractions/IEmbeddingModel.cs` |
@@ -590,6 +592,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | Abstractions 新增 `ISqlQueryExecutor` / `SqlQueryResult` / `IJobRegistry` / `JobInfo` / `JobStatus`；Core 新增 `SqlStatementGuard` / `AdoNetSqlQueryExecutor` / `InMemoryJobRegistry`；Tools 新增 `sql_query` / `get_job_status`，`run_shell` 增加 `background` 参数 | 补上"Agent 查数据"与"Agent 跑长任务"两处缺口。SQL 走 ADO.NET 通用接口（`System.Data.Common` 是 BCL 的一部分），仓库因此不绑定任何驱动；只读性由语句校验、只读事务与数据库侧只读账号三道防线共同保证——**词法校验挡不住间接写入，只读账号是必须的**。长时任务以任务号跨轮次查询，登记项进程内保存 |
 | 2026-12 | 新增实现层项目 `src/ReActAgent.OpenTelemetry`：手写 OTLP/HTTP + JSON 的 span 导出（`OtlpTraceSink` / `OtlpEventMapper` / `OtlpTraceOptions`），零第三方依赖 | 可观测导出需要把轨迹发到标准后端，但为一处导出引入整套 OpenTelemetry SDK 不划算：协议只用到 span 导出这一小段，手写即可。边界明确写进文档——只支持 OTLP/HTTP + JSON，不含 metrics、logs 与 gRPC |
 | 2026-12 | Core 的 `ReasoningContext` 新增可选的 `Instruction`；Core 新增 `PlanAndExecuteStrategy` 与 `ReflectionStrategy`（均为 `IReasoningStrategy` 装饰器）；`AgentOptions` 新增 `EnablePlanning` / `EnableReflection` | 规划与反思以**策略装饰器**落地：主循环不感知其存在，关闭开关时行为与未开启完全一致（AGENTS.md §6.3）。指令经 `Instruction` 传达并**并入系统提示词**——在 assistant 的工具调用请求与对应工具结果之间插入任何消息都会破坏配对，因此不能用新增用户消息的方式传递 | 
 | 2026-12 | Abstractions 新增 `ISubAgentRegistry` / `SubAgentInfo` / `ToolResult.HandoffTarget` / `AgentResult.HandoffTarget`；Core 新增 `Core/Workflows`（`IWorkflow` 与三种编排模式）；Tools 新增 `delegate_to_agent` 与 `handoff_to_agent` | 补上"单 Agent 只能自己扛"的短板：委派让主代理可以调用专精子代理并拿到结论，转交把后续对话整体交给对方，编排模式则把若干代理按顺序/并行/条件组织起来。委派**只允许一层**（子代理不再拥有委派工具），避免互相委派导致成本无界；转交意图走结构化字段而非内容文本 | 

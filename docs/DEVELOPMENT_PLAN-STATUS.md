@@ -700,3 +700,39 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 
 - 构建零警告；`dotnet format --verify-no-changes` 通过。
 - 单元测试由 645 增至 654（新增搜索工具与解析器 9）。
+
+## 21. 只读 SQL 与长时任务（2026-12 第 4 轮）
+
+计划见 [REMAINING_ITEMS_PLAN.md](REMAINING_ITEMS_PLAN.md) 的 I2 与 I3。
+
+| 任务 | 处置 |
+|---|---|
+| I2 只读 SQL | Abstractions 新增 `ISqlQueryExecutor` 与 `SqlQueryResult`；Core 新增 `SqlStatementGuard`（词法校验）与 `AdoNetSqlQueryExecutor`（基于 `System.Data.Common`，**零第三方包**）；Tools 新增 `sql_query` 工具 |
+| I3 长时任务 | Abstractions 新增 `IJobRegistry`、`JobInfo`、`JobStatus`；Core 新增 `InMemoryJobRegistry`；Tools 新增 `get_job_status` 工具；`run_shell` 增加 `background` 参数 |
+
+### 21.1 只读性的三道防线
+
+1. **语句校验**（词法级）：只允许 `SELECT` / `WITH` 开头、不含分号、不含写入类关键字；
+   注释先剥离，避免"注释里写 DROP"造成误判或漏判。
+2. **只读事务**：ADO.NET 没有"只读"隔离级别，这里用读已提交作为纵深防御。
+3. **数据库侧的只读账号**：**这一条是必须的**——词法校验挡不住
+   "SELECT 调函数写库"这类间接写入。
+
+### 21.2 长时任务的边界
+
+- 任务号与状态存在进程内登记表，**不跨进程**：重启后任务号失效。
+- 登记项有存活期限（默认 6 小时），过期自动清理。
+- 后台执行复用 Shell 的允许列表与黑名单：命令校验不会因为进了后台就放松。
+
+### 21.3 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 词法校验不是真正的隔离 | 间接写入仍可能发生，必须配只读账号 |
+| 不支持写库 | 这是刻意的：写入由宿主自己的业务代码完成 |
+| 任务不跨进程 | 进程重启后无法查询历史任务 |
+
+### 21.4 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过。
+- 单元测试由 654 增至 681（新增只读校验 9、SQL 工具 4、长时任务 7、OTLP 8、搜索 9）。
