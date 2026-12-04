@@ -68,4 +68,42 @@ public sealed class OpenAiOptions
     /// </summary>
     public IDictionary<string, string> ExtraHeaders { get; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 获取或设置备用模型列表，按顺序在主模型不可用时接管。
+    /// </summary>
+    /// <remarks>
+    /// <para>只有限流（429）与服务端错误（5xx）会触发切换；
+    /// 鉴权与参数错误不切换——换一家服务商也只会得到同样的错误。</para>
+    /// <para>留空表示不启用故障转移，主模型失败即失败。</para>
+    /// </remarks>
+    public IList<OpenAiFallbackOptions> Fallbacks { get; } = [];
+}
+
+/// <summary>
+/// 配置一个备用模型服务。
+/// </summary>
+/// <remarks>
+/// 备用项只覆盖连接三要素（地址、凭据、模型名）；
+/// 其余参数（超时、温度、请求头）沿用主配置。
+/// </remarks>
+public sealed class OpenAiFallbackOptions
+{
+    /// <summary>
+    /// 获取或设置备用服务的基础地址，需包含版本前缀。
+    /// </summary>
+    public string BaseUrl { get; set; } = "https://api.openai.com/v1";
+
+    /// <summary>
+    /// 获取或设置备用服务的访问凭据。
+    /// </summary>
+    /// <remarks>
+    /// 留空时沿用主配置的凭据；该值不得写入日志、轨迹文件或异常信息。
+    /// </remarks>
+    public string? ApiKey { get; set; }
+
+    /// <summary>
+    /// 获取或设置备用服务的模型标识。
+    /// </summary>
+    public string Model { get; set; } = "gpt-4o-mini";
 }
