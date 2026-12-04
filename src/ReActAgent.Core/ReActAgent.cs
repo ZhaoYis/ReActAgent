@@ -219,6 +219,29 @@ public sealed class ReActAgent : AgentBase
 
             var allFailed = AppendObservations(iteration, step.ToolCalls, results, scope, steps);
 
+            // 工具要求转交：观测照常回填（保持工具调用与结果的配对），但本轮到此结束。
+            var handoff = results.FirstOrDefault(r => r.HandoffTarget is not null);
+
+            if (handoff is not null)
+            {
+                await NotifyTerminationAsync(TerminationReason.Handoff.ToWireName(), token).ConfigureAwait(false);
+
+                var handoffUsage = usage.Build();
+
+                Logger.LogInformation("任务转交给代理 {Target}。", handoff.HandoffTarget);
+
+                return new AgentResult
+                {
+                    Content = handoff.Content,
+                    Steps = steps,
+                    Usage = handoffUsage,
+                    Iterations = iteration + 1,
+                    SessionId = scope.SessionId,
+                    EstimatedCost = CostEstimator?.Estimate(handoffUsage, modelName),
+                    HandoffTarget = handoff.HandoffTarget,
+                };
+            }
+
             consecutiveErrors = allFailed ? consecutiveErrors + 1 : 0;
 
             var decision = _termination.ShouldTerminate(new TerminationContext

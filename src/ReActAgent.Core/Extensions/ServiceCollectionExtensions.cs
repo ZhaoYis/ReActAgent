@@ -239,4 +239,29 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// 注册可被委派的子代理集合。
+    /// </summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="registrations">
+    /// 子代理注册项的工厂：它在容器构建完成后才被调用，
+    /// 因此子代理可以依赖容器里的模型客户端等资源。
+    /// </param>
+    /// <returns>同一服务集合，便于链式调用。</returns>
+    /// <remarks>
+    /// 注册子代理后，宿主还需把委派与转交工具并入主 Agent 的工具集合
+    /// （见 <c>ReActAgent.Tools</c> 的 <c>AddSubAgentTools</c>）。
+    /// </remarks>
+    public static IServiceCollection AddSubAgents(
+        this IServiceCollection services,
+        Func<IServiceProvider, IEnumerable<SubAgentRegistration>> registrations)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(registrations);
+
+        services.AddSingleton<ISubAgentRegistry>(provider => new SubAgentRegistry(provider, registrations(provider)));
+
+        return services;
+    }
 }

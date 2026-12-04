@@ -19,4 +19,7 @@ public enum TerminationReason
 
     /// <summary>收到外部取消信号。</summary>
     ExternalSignal = 4,
+
+    /// <summary>工具要求转交给另一个代理，本轮提前结束。</summary>
+    Handoff = 5,
 }
