@@ -19,7 +19,7 @@ namespace ReActAgent.Core;
 /// <para><b>派生类约定：</b></para>
 /// <list type="number">
 /// <item>RunAsync 与 ResumeAsync 必须经 <see cref="ExecuteTaskAsync"/> 进入：时间预算与超时映射由它负责。</item>
-/// <item>消息历史只经 <see cref="PrepareScopeAsync"/> 获得；本次新增的消息追加到 <c>scope.Messages</c> 尾部。</item>
+/// <item>消息历史只经 <see cref="PrepareScopeAsync"/> 获得；本次新增的消息经 <see cref="AppendMessage"/> 追加。</item>
 /// <item>会话写入必须调用 <see cref="CommitSessionAsync"/>，不要绕过它直接写存储。</item>
 /// <item>送模型的消息视图必须经 <see cref="TrimContext"/> 裁剪。</item>
 /// <item>结果用 <see cref="BuildResult"/> 组装，费用估算由它按模型名完成。</item>
@@ -145,7 +145,7 @@ public abstract class AgentBase : IAgent
         string? sessionId,
         string userInput,
         Func<AgentRunContext, CancellationToken, Task<AgentResult>> core,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userInput);
         ArgumentNullException.ThrowIfNull(core);
@@ -166,13 +166,16 @@ public abstract class AgentBase : IAgent
     }
 
     /// <summary>
-    /// 装配本次任务的息：会话历史、系统消息与用户输入。
+    /// 装配本次任务的消息：会话历史、系统消息与用户输入。
     /// </summary>
     /// <param name="sessionId">会话标识；为 <see langword="null"/> 时不启用会话记忆。</param>
     /// <param name="userInput">用户的原始输入。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>本次任务的消息范围。</returns>
-    protected async Task<AgentRunContext> PrepareScopeAsync(string? sessionId, string userInput, CancellationToken ct)
+    protected async Task<AgentRunContext> PrepareScopeAsync(
+        string? sessionId,
+        string userInput,
+        CancellationToken ct = default)
     {
         var messages = new List<ChatMessage>();
 
@@ -198,12 +201,28 @@ public abstract class AgentBase : IAgent
     }
 
     /// <summary>
+    /// 追加一条本次任务新增的消息。
+    /// </summary>
+    /// <param name="scope">本次任务的消息范围。</param>
+    /// <param name="message">要追加的消息。</param>
+    /// <remarks>
+    /// 消息历史由基类持有：派生类只经此入口追加，避免直接改动基类拥有的集合。
+    /// </remarks>
+    protected void AppendMessage(AgentRunContext scope, ChatMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(message);
+
+        scope.Append(message);
+    }
+
+    /// <summary>
     /// 把本次新增的消息提交到会话。
     /// </summary>
     /// <param name="scope">本次任务的消息范围。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步提交操作的任务。</returns>
-    protected async Task CommitSessionAsync(AgentRunContext scope, CancellationToken ct)
+    protected async Task CommitSessionAsync(AgentRunContext scope, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
@@ -222,7 +241,7 @@ public abstract class AgentBase : IAgent
     /// <summary>
     /// 组装任务结果。
     /// </summary>
-    /// <param name="content">最终内容。</param>
+    /// <param name="content">最终答案。</param>
     /// <param name="steps">本次产生的轨迹步骤。</param>
     /// <param name="usage">token 用量汇总。</param>
     /// <param name="iterations">完成的轮数。</param>
@@ -276,7 +295,10 @@ public abstract class AgentBase : IAgent
     /// <param name="description">钩子用途描述，用于日志定位。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步通知操作的任务。</returns>
-    protected async Task SafeNotifyAsync(Func<CancellationToken, Task> notification, string description, CancellationToken ct)
+    protected async Task SafeNotifyAsync(
+        Func<CancellationToken, Task> notification,
+        string description,
+        CancellationToken ct = default)
     {
         try
         {
@@ -293,6 +315,40 @@ public abstract class AgentBase : IAgent
     }
 
     /// <summary>
+    /// 通知宿主钩子本轮推理已完成。
+    /// </summary>
+    /// <param name="thought">本轮推理产出的思考文本；可能为空。</param>
+    /// <param name="toolCalls">本轮请求的工具调用集合。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>表示异步通知操作的任务。</returns>
+    protected Task NotifyReasoningCompletedAsync(
+        string? thought,
+        IReadOnlyList<ToolCall> toolCalls,
+        CancellationToken ct = default) =>
+        SafeNotifyAsync(
+            token => Hooks.OnReasoningCompletedAsync(thought ?? string.Empty, toolCalls, token),
+            "推理完成",
+            ct);
+
+    /// <summary>
+    /// 通知宿主钩子任务即将终止。
+    /// </summary>
+    /// <param name="reason">终止原因标识。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>表示异步通知操作的任务。</returns>
+    protected Task NotifyTerminationAsync(string reason, CancellationToken ct = default) =>
+        SafeNotifyAsync(token => Hooks.OnBeforeTerminationAsync(reason, token), "终止前", ct);
+
+    /// <summary>
+    /// 通知宿主钩子最终答案已产生。
+    /// </summary>
+    /// <param name="answer">最终答案文本。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>表示异步通知操作的任务。</returns>
+    protected Task NotifyFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+        SafeNotifyAsync(token => Hooks.OnFinalAnswerAsync(answer, token), "最终答案", ct);
+
+    /// <summary>
     /// 对模型调用套用重试策略，失败时记录错误事件并上抛。
     /// </summary>
     /// <typeparam name="T">调用产出的类型。</typeparam>
@@ -303,7 +359,7 @@ public abstract class AgentBase : IAgent
     protected async Task<T> ExecuteWithRetryAsync<T>(
         Func<CancellationToken, Task<T>> operation,
         Func<Exception, bool> shouldRetry,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(shouldRetry);
@@ -330,15 +386,76 @@ public abstract class AgentBase : IAgent
     /// <summary>
     /// 本次任务的消息上下文。
     /// </summary>
-    /// <param name="SessionId">会话标识；为 <see langword="null"/> 时不启用会话记忆。</param>
-    /// <param name="Messages">完整消息历史：会话历史 + 系统消息 + 本次新增。</param>
-    /// <param name="AppendedFrom">本次新增消息的起始下标。</param>
-    /// <param name="SystemMessage">本次使用的系统消息。</param>
-    protected sealed record AgentRunContext(
-        string? SessionId,
-        List<ChatMessage> Messages,
-        int AppendedFrom,
-        ChatMessage SystemMessage);
+    /// <remarks>
+    /// 消息历史由上下文内部持有，对外只读暴露；
+    /// 追加消息经 <see cref="AppendMessage"/> 进行。
+    /// </remarks>
+    protected sealed class AgentRunContext
+    {
+        private readonly List<ChatMessage> _messages;
+
+        /// <summary>
+        /// 初始化消息上下文。
+        /// </summary>
+        /// <param name="sessionId">会话标识。</param>
+        /// <param name="messages">会话历史 + 系统消息 + 本次新增。</param>
+        /// <param name="appendedFrom">本次新增消息的起始下标。</param>
+        /// <param name="systemMessage">本次使用的系统消息。</param>
+        internal AgentRunContext(
+            string? sessionId,
+            List<ChatMessage> messages,
+            int appendedFrom,
+            ChatMessage systemMessage)
+        {
+            SessionId = sessionId;
+            _messages = messages;
+            AppendedFrom = appendedFrom;
+            SystemMessage = systemMessage;
+        }
+
+        /// <summary>
+        /// 获取会话标识；为 <see langword="null"/> 时不启用会话记忆。
+        /// </summary>
+        public string? SessionId { get; }
+
+        /// <summary>
+        /// 获取完整消息历史：会话历史 + 系统消息 + 本次新增。
+        /// </summary>
+        public IReadOnlyList<ChatMessage> Messages => _messages;
+
+        /// <summary>
+        /// 获取本次新增消息的起始下标。
+        /// </summary>
+        public int AppendedFrom { get; }
+
+        /// <summary>
+        /// 获取本次使用的系统消息。
+        /// </summary>
+        public ChatMessage SystemMessage { get; }
+
+        /// <summary>
+        /// 追加一条本次新增的消息。
+        /// </summary>
+        /// <param name="message">要追加的消息。</param>
+        internal void Append(ChatMessage message) => _messages.Add(message);
+    }
+
+    /// <summary>
+    /// 合成系统提示词：人设在前，基础提示词在后。
+    /// </summary>
+    /// <returns>系统提示词文本。</returns>
+    protected string ComposeSystemPrompt()
+    {
+        var basePrompt = Options.SystemPrompt ?? PromptBuilder.BuildSystemPrompt(Tools.Definitions);
+        var soul = Souls?.Current();
+
+        if (soul is null || string.IsNullOrWhiteSpace(soul.Description))
+        {
+            return basePrompt;
+        }
+
+        return $"{soul.Description}\n\n{basePrompt}";
+    }
 
     /// <summary>
     /// 合并会话内容：保留既有消息与系统消息，追加本次新增部分。
@@ -347,7 +464,7 @@ public abstract class AgentBase : IAgent
     /// <param name="systemMessage">本次使用的系统消息。</param>
     /// <param name="appended">本次新增的消息。</param>
     /// <returns>合并后的会话快照。</returns>
-    private AgentSession MergeSession(
+    protected static AgentSession MergeSession(
         AgentSession session,
         ChatMessage systemMessage,
         IReadOnlyList<ChatMessage> appended)
@@ -360,28 +477,13 @@ public abstract class AgentBase : IAgent
 
         return session with { Messages = [.. withSystem, .. appended] };
     }
-    /// <summary>
-    /// 合成系统提示词：人设在前，基础提示词在后。
-    /// </summary>
-    /// <returns>系统提示词文本。</returns>
-    private string ComposeSystemPrompt()
-    {
-        var basePrompt = Options.SystemPrompt ?? PromptBuilder.BuildSystemPrompt(Tools.Definitions);
-        var soul = Souls?.Current();
 
-        if (soul is null || string.IsNullOrWhiteSpace(soul.Description))
-        {
-            return basePrompt;
-        }
-
-        return $"{soul.Description}\n\n{basePrompt}";
-    }
     /// <summary>
     /// 按运行参数建立任务时间预算。
     /// </summary>
     /// <param name="ct">取消令牌。</param>
     /// <returns>时间预算；未设置上限时返回 <see langword="null"/>。</returns>
-    private CancellationTokenSource? CreateTimeBudget(CancellationToken ct)
+    protected CancellationTokenSource? CreateTimeBudget(CancellationToken ct)
     {
         if (Options.TaskTimeout <= TimeSpan.Zero)
         {
@@ -392,5 +494,4 @@ public abstract class AgentBase : IAgent
         source.CancelAfter(Options.TaskTimeout);
         return source;
     }
-
 }

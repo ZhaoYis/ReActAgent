@@ -137,7 +137,7 @@ public sealed class ReActAgent : AgentBase
             usage.Add(step.Usage);
             modelName ??= string.IsNullOrWhiteSpace(step.ModelName) ? null : step.ModelName;
             RecordModelCall(iteration, step, modelStartedAt, modelCompletedAt);
-            await NotifyReasoningCompletedAsync(step, token).ConfigureAwait(false);
+            await NotifyReasoningCompletedAsync(step.Thought, step.ToolCalls, token).ConfigureAwait(false);
 
             if (step.Kind == ReasoningStepKind.FinalAnswer)
             {
@@ -174,7 +174,7 @@ public sealed class ReActAgent : AgentBase
             {
                 // 模型未给出可解析的行动时，回填一条格式纠正提示。
                 Logger.LogDebug("第 {Iteration} 轮未能解析出行动或答案，回填格式纠正提示。", iteration);
-                messages.Add(ChatMessage.User(
+                AppendMessage(scope, ChatMessage.User(
                     "[系统提示] 上一条回复未能被解析为可执行的行动或最终答案。"
                     + "请严格按约定格式回复：需要调用工具时输出 Action 与 Action Input；信息足够时直接输出 Final Answer。"));
                 continue;
@@ -182,11 +182,11 @@ public sealed class ReActAgent : AgentBase
 
             RecordReasoning(iteration, step, steps, modelStartedAt, modelCompletedAt);
 
-            messages.Add(ChatMessage.Assistant(step.Thought ?? string.Empty, step.ToolCalls));
+            AppendMessage(scope, ChatMessage.Assistant(step.Thought ?? string.Empty, step.ToolCalls));
             RecordActions(iteration, step.ToolCalls, steps);
 
             var results = await _executor.ExecuteAsync(step.ToolCalls, sessionId, token).ConfigureAwait(false);
-            var allFailed = AppendObservations(iteration, step.ToolCalls, results, messages, steps);
+            var allFailed = AppendObservations(iteration, step.ToolCalls, results, scope, steps);
 
             consecutiveErrors = allFailed ? consecutiveErrors + 1 : 0;
 
@@ -362,7 +362,7 @@ public sealed class ReActAgent : AgentBase
         int iteration,
         IReadOnlyList<ToolCall> toolCalls,
         IReadOnlyList<ToolResult> results,
-        List<ChatMessage> messages,
+        AgentRunContext scope,
         List<AgentStep> steps)
     {
         var allFailed = results.Count > 0;
@@ -373,7 +373,7 @@ public sealed class ReActAgent : AgentBase
             var toolName = i < toolCalls.Count ? toolCalls[i].FunctionName : "unknown";
             var toolCallId = i < toolCalls.Count ? toolCalls[i].Id : result.ToolCallId;
 
-            messages.Add(ChatMessage.Tool(result.ToolCallId, result.Content));
+            AppendMessage(scope, ChatMessage.Tool(result.ToolCallId, result.Content));
 
             var completedAt = DateTimeOffset.UtcNow;
 
@@ -421,6 +421,9 @@ public sealed class ReActAgent : AgentBase
         return allFailed;
     }
 
+    /// <summary>
+    /// 组装最终答案、记录收尾轨迹并提交会话。
+    /// </summary>
     private async Task<AgentResult> CompleteAsync(
         AgentRunContext scope,
         List<AgentStep> steps,
@@ -433,8 +436,7 @@ public sealed class ReActAgent : AgentBase
         string? modelName,
         CancellationToken ct)
     {
-        var messages = scope.Messages;
-        messages.Add(ChatMessage.Assistant(content));
+        AppendMessage(scope, ChatMessage.Assistant(content));
 
         var totalUsage = usage.Build();
         var estimatedCost = CostEstimator?.Estimate(totalUsage, modelName);
@@ -475,26 +477,4 @@ public sealed class ReActAgent : AgentBase
 
         return BuildResult(content, steps, totalUsage, iteration + 1, scope.SessionId, modelName);
     }
-
-    /// <summary>
-    /// 通知宿主钩子本轮推理已完成。
-    /// </summary>
-    private Task NotifyReasoningCompletedAsync(ReasoningStep step, CancellationToken ct) =>
-        SafeNotifyAsync(
-            token => Hooks.OnReasoningCompletedAsync(step.Thought ?? string.Empty, step.ToolCalls, token),
-            "推理完成",
-            ct);
-
-    /// <summary>
-    /// 通知宿主钩子任务即将终止。
-    /// </summary>
-    private Task NotifyTerminationAsync(string reason, CancellationToken ct) =>
-        SafeNotifyAsync(token => Hooks.OnBeforeTerminationAsync(reason, token), "终止前", ct);
-
-    /// <summary>
-    /// 通知宿主钩子最终答案已产生。
-    /// </summary>
-    private Task NotifyFinalAnswerAsync(string answer, CancellationToken ct) =>
-        SafeNotifyAsync(token => Hooks.OnFinalAnswerAsync(answer, token), "最终答案", ct);
-
 }
