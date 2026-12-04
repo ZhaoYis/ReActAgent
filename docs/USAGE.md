@@ -668,7 +668,7 @@ public sealed class MyAgent : AgentBase
     public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
         ExecuteTaskAsync(sessionId, userInput, ExecuteAsync, ct);
 
-    private Task<AgentResult> ExecuteAsync(AgentRunScope scope, CancellationToken ct) => Task.FromResult(new AgentResult());
+    private Task<AgentResult> ExecuteAsync(AgentRunContext context, CancellationToken ct) => Task.FromResult(new AgentResult());
 }
 ```
 

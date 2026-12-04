@@ -68,10 +68,8 @@ public sealed class ReActAgent : AgentBase
             promptBuilder,
             retryPolicy,
             sessions,
-            collaborators?.Souls,
+            collaborators,
             trace,
-            collaborators?.Hooks,
-            collaborators?.CostEstimator,
             logger)
     {
         ArgumentNullException.ThrowIfNull(strategy);
@@ -108,7 +106,7 @@ public sealed class ReActAgent : AgentBase
     public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
         ExecuteTaskAsync(sessionId, userInput, ExecuteLoopAsync, ct);
 
-    private async Task<AgentResult> ExecuteLoopAsync(AgentRunScope scope, CancellationToken token)
+    private async Task<AgentResult> ExecuteLoopAsync(AgentRunContext scope, CancellationToken token)
     {
         var sessionId = scope.SessionId;
         var messages = scope.Messages;
@@ -424,7 +422,7 @@ public sealed class ReActAgent : AgentBase
     }
 
     private async Task<AgentResult> CompleteAsync(
-        AgentRunScope scope,
+        AgentRunContext scope,
         List<AgentStep> steps,
         TokenUsageTotals usage,
         int iteration,

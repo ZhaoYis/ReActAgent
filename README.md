@@ -109,4 +109,5 @@ bash scripts/check-secrets.sh     # 密钥扫描
 | [docs/AGENT_SOUL_DESIGN.md](docs/AGENT_SOUL_DESIGN.md) | 智能体灵魂的设计方案 |
 | [docs/AGENT_SOUL_IMPLEMENTATION_PLAN.md](docs/AGENT_SOUL_IMPLEMENTATION_PLAN.md) | 智能体灵魂的实施任务计划 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层详解与数据流 |
+| [docs/ARCHITECTURE_DIAGRAM.md](docs/ARCHITECTURE_DIAGRAM.md) | 系统架构图（Mermaid） |
 | [docs/USAGE.md](docs/USAGE.md) | 配置项、CLI 用法、工具清单、服务商配置 |

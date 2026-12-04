@@ -16,6 +16,14 @@ namespace ReActAgent.Core;
 /// <para>提供与推理范式无关的执行骨架：任务预算、会话读写、消息装配、
 /// 上下文裁剪、结果组装、轨迹发射、钩子通知与重试包装。</para>
 /// <para>范式特有的部分（推理循环、终止判定、工具执行）由子类实现。</para>
+/// <para><b>派生类约定：</b></para>
+/// <list type="number">
+/// <item>RunAsync 与 ResumeAsync 必须经 <see cref="ExecuteTaskAsync"/> 进入：时间预算与超时映射由它负责。</item>
+/// <item>消息历史只经 <see cref="PrepareScopeAsync"/> 获得；本次新增的消息追加到 <c>scope.Messages</c> 尾部。</item>
+/// <item>会话写入必须调用 <see cref="CommitSessionAsync"/>，不要绕过它直接写存储。</item>
+/// <item>送模型的消息视图必须经 <see cref="TrimContext"/> 裁剪。</item>
+/// <item>结果用 <see cref="BuildResult"/> 组装，费用估算由它按模型名完成。</item>
+/// </list>
 /// <para>线程安全：基类无可变状态；同一会话的并发续接由 <see cref="ISessionStore"/> 保证。</para>
 /// </remarks>
 public abstract class AgentBase : IAgent
@@ -30,10 +38,8 @@ public abstract class AgentBase : IAgent
     /// <param name="promptBuilder">系统提示词构建器。</param>
     /// <param name="retryPolicy">模型调用重试策略。</param>
     /// <param name="sessions">会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
-    /// <param name="souls">灵魂来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
+    /// <param name="collaborators">可选协作者（人设来源、生命周期钩子、费用估算器）。</param>
     /// <param name="trace">轨迹输出目标。</param>
-    /// <param name="hooks">生命周期钩子。</param>
-    /// <param name="costEstimator">费用估算器。</param>
     /// <param name="logger">日志记录器。</param>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
     protected AgentBase(
@@ -42,10 +48,8 @@ public abstract class AgentBase : IAgent
         IPromptBuilder promptBuilder,
         IRetryPolicy retryPolicy,
         ISessionStore? sessions = null,
-        ISoulProvider? souls = null,
+        AgentCollaborators? collaborators = null,
         ITraceSink? trace = null,
-        IAgentHooks? hooks = null,
-        CostEstimator? costEstimator = null,
         ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -57,10 +61,10 @@ public abstract class AgentBase : IAgent
         Tools = tools;
         PromptBuilder = promptBuilder;
         Sessions = sessions;
-        Souls = souls;
+        Souls = collaborators?.Souls;
         Trace = trace ?? NullTraceSink.Instance;
-        Hooks = hooks ?? NoOpAgentHooks.Instance;
-        CostEstimator = costEstimator;
+        Hooks = collaborators?.Hooks ?? NoOpAgentHooks.Instance;
+        CostEstimator = collaborators?.CostEstimator;
         Logger = logger ?? NullLogger.Instance;
 
         _retryPolicy = retryPolicy;
@@ -140,7 +144,7 @@ public abstract class AgentBase : IAgent
     protected async Task<AgentResult> ExecuteTaskAsync(
         string? sessionId,
         string userInput,
-        Func<AgentRunScope, CancellationToken, Task<AgentResult>> core,
+        Func<AgentRunContext, CancellationToken, Task<AgentResult>> core,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userInput);
@@ -168,7 +172,7 @@ public abstract class AgentBase : IAgent
     /// <param name="userInput">用户的原始输入。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>本次任务的消息范围。</returns>
-    protected async Task<AgentRunScope> PrepareScopeAsync(string? sessionId, string userInput, CancellationToken ct)
+    protected async Task<AgentRunContext> PrepareScopeAsync(string? sessionId, string userInput, CancellationToken ct)
     {
         var messages = new List<ChatMessage>();
 
@@ -190,7 +194,7 @@ public abstract class AgentBase : IAgent
 
         messages.Add(ChatMessage.User(userInput));
 
-        return new AgentRunScope(sessionId, messages, appendedFrom, systemMessage);
+        return new AgentRunContext(sessionId, messages, appendedFrom, systemMessage);
     }
 
     /// <summary>
@@ -216,7 +220,7 @@ public abstract class AgentBase : IAgent
     /// <param name="scope">本次任务的消息范围。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步提交操作的任务。</returns>
-    protected async Task CommitSessionAsync(AgentRunScope scope, CancellationToken ct)
+    protected async Task CommitSessionAsync(AgentRunContext scope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
@@ -327,7 +331,7 @@ public abstract class AgentBase : IAgent
     }
 
     /// <summary>
-    /// 在可重试故障上重试一次调用，失败时记录错误事件并上抛。
+    /// 对模型调用套用重试策略，失败时记录错误事件并上抛。
     /// </summary>
     /// <typeparam name="T">调用产出的类型。</typeparam>
     /// <param name="operation">被调用的操作。</param>
@@ -379,13 +383,13 @@ public abstract class AgentBase : IAgent
     }
 
     /// <summary>
-    /// 本次任务的消息范围。
+    /// 本次任务的消息上下文。
     /// </summary>
     /// <param name="SessionId">会话标识；为 <see langword="null"/> 时不启用会话记忆。</param>
     /// <param name="Messages">完整消息历史：会话历史 + 系统消息 + 本次新增。</param>
     /// <param name="AppendedFrom">本次新增消息的起始下标。</param>
     /// <param name="SystemMessage">本次使用的系统消息。</param>
-    protected sealed record AgentRunScope(
+    protected sealed record AgentRunContext(
         string? SessionId,
         List<ChatMessage> Messages,
         int AppendedFrom,

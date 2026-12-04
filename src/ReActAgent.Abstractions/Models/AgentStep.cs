@@ -1,7 +1,7 @@
 namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
-/// 表示 ReAct 轨迹中的一个步骤，用于可观测性与问题定位。
+/// 表示 Agent 轨迹中的一个步骤，用于可观测性与问题定位。
 /// </summary>
 public sealed record AgentStep
 {

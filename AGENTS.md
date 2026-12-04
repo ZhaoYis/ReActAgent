@@ -1,4 +1,4 @@
-# AGENTS.md — ReActAgent-Demo 开发规范
+# AGENTS.md — ReActAgent 开发规范
 
 > 本文件是本仓库的**强制性开发规范**，面向所有参与本项目的人与 AI 编码助手。
 > 与 `docs/DEVELOPMENT_PLAN.md`（路线图与架构设计）配套使用：
@@ -567,6 +567,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | `docs/MCP_SDK_REFACTOR_PLAN.md` | MCP 接入官方 SDK 的实施计划 |
 | `docs/ACCEPTANCE_CHECKLIST.md` | 验收清单（可执行命令） |
 | `docs/ARCHITECTURE.md` | 分层详解与数据流 |
+| `docs/ARCHITECTURE_DIAGRAM.md` | 系统架构图（Mermaid），与 ARCHITECTURE.md 配套 |
 | `docs/USAGE.md` | 配置项、CLI 用法、工具清单、服务商配置 |
 | `docs/CURRENT_MUST_HAVE_SCOPE.md` | 当前阶段必须具备的能力与明确推后的能力 |
 | `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` | 必须能力的落地任务计划（改动文件、风险、最小安全方案） |
