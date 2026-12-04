@@ -589,6 +589,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | Core 的 `ReasoningContext` 新增可选的 `Instruction`；Core 新增 `PlanAndExecuteStrategy` 与 `ReflectionStrategy`（均为 `IReasoningStrategy` 装饰器）；`AgentOptions` 新增 `EnablePlanning` / `EnableReflection` | 规划与反思以**策略装饰器**落地：主循环不感知其存在，关闭开关时行为与未开启完全一致（AGENTS.md §6.3）。指令经 `Instruction` 传达并**并入系统提示词**——在 assistant 的工具调用请求与对应工具结果之间插入任何消息都会破坏配对，因此不能用新增用户消息的方式传递 | 
 | 2026-12 | Abstractions 新增 `ISubAgentRegistry` / `SubAgentInfo` / `ToolResult.HandoffTarget` / `AgentResult.HandoffTarget`；Core 新增 `Core/Workflows`（`IWorkflow` 与三种编排模式）；Tools 新增 `delegate_to_agent` 与 `handoff_to_agent` | 补上"单 Agent 只能自己扛"的短板：委派让主代理可以调用专精子代理并拿到结论，转交把后续对话整体交给对方，编排模式则把若干代理按顺序/并行/条件组织起来。委派**只允许一层**（子代理不再拥有委派工具），避免互相委派导致成本无界；转交意图走结构化字段而非内容文本 | 
 | 2026-12 | Core 新增 `FallbackChatModel`（`IChatModel` 装饰器，只依赖端口）；OpenAI 层新增 `OpenAiOptions.Fallbacks` 与 `OpenAiFallbackOptions` | 单 provider 是单点故障：一次 429 或 5xx 就让整轮失败。装饰器放在 Core 而不是 OpenAI，是为了让故障转移能力对任意协议可用；OpenAI 层只负责把配置翻译成客户端实例，不引入对 Core 的反向依赖 |
 | 2026-12 | Abstractions 新增 6 个端口：`IMessageSummarizer`、`IAgentHooks`（含 `NoOpAgentHooks`）、`IConfirmationProvider`、`IToolRiskMetadata`、`IEmbeddingModel`；Core 新增 `IToolGrantStore`。端口一律只放抽象，具体实现留在实现层 | 为会话持久化、上下文裁剪、结构化输出、可拦截管线、危险操作审批、成本估算与后续 RAG 铺路。端口先于实现落地，避免为了加能力回头改 `Abstractions` 的公开契约；范围与取舍见 `docs/CURRENT_MUST_HAVE_SCOPE.md` 与 `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` |

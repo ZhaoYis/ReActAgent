@@ -184,6 +184,10 @@ A2A 协议互操作、完整 LLMOps。
 | G1 `PlanAndExecuteStrategy` | Core/Reasoning 新 `IReasoningStrategy` 实现 | 先产出计划再逐条执行核对；可配开关 | 复杂任务步骤数下降；单测覆盖 |
 | G2 `ReflectionStrategy` | Core/Reasoning 新实现（Reflexion 式自我批评轮） | 可配成本阈值（默认关） | 命中反思轮时轨迹可区分 |
 
+> **实施状态（2026-12 第 3 轮）**：G1–G2 已落地（`Agent:EnablePlanning`、
+> `Agent:EnableReflection` 两个开关，默认关闭），详见
+> [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 第 17 节。
+
 ### Phase H —— 服务化与可观测导出（P2，≈4 人日）
 
 **目标**：CLI → 可集成组件 + 可接入标准观测平台。

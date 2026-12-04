@@ -136,6 +136,8 @@ dotnet run --project src/ReActAgent.Cli
 | `TaskTimeout` | `00:05:00` | 单次任务总时长上限 |
 | `MaxContextChars` | `0` | 单次请求允许携带的最大上下文字符数；`0` 表示不裁剪。超限时按"回合"丢弃最早的历史，系统提示词与当前这一轮永不裁剪 |
 | `MaxContextTokens` | `0` | 单次请求允许携带的最大上下文 token 数；`0` 表示不按 token 裁剪。token 口径比字符口径贴近服务端上限（英文约 4 字符折 1 token，中文约 1 字折 1 token），与 `MaxContextChars` 同时生效 |
+| `EnablePlanning` | `false` | 开启"先计划再执行"：模型先写编号计划，再逐步推进 |
+| `EnableReflection` | `false` | 开启最终答案自检：收敛前先复核一次，有问题则采用改进后的答案（多一次模型调用） |
 | `BlockedInputKeywords` | 空 | 禁止出现在用户输入中的关键词清单；命中任意一个即拒绝本次任务，模型不会被调用。只做关键词匹配，不做语义理解 |
 | `MaxOutputChars` | `0` | 最终答案允许的最大字符数；`0` 表示不限制。超限时任务以护栏拒绝结束，不会返回被截断的答案 |
 | `ResponseFormatType` | 空 | 结构化输出类型：`json_object` 或 `json_schema`；留空表示不施加约束 |
