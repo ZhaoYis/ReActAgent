@@ -109,7 +109,7 @@
 | ID | 任务 | 产出 | 状态 |
 |---|---|---|---|
 | T5.1 | `Program.cs` 绑定 `Soul` 配置段：`services.Configure<SoulOptions>(...)`（与 `SessionOptions`/`PricingOptions` 同款写法，不动 `AddReActAgent` 签名） | `src/ReActAgent.Cli/Program.cs` | ✅ |
-| T5.2 | `appsettings.json` 增加 `Soul` 段默认值（`Enabled: true`、`Name: "小艺"`、`Path: ""`） | `src/ReActAgent.Cli/appsettings.json` | ✅ |
+| T5.2 | `appsettings.json` 增加 `Soul` 段默认值（`Enabled: true`、`Path: ""`） | `src/ReActAgent.Cli/appsettings.json` | ✅ |
 | T5.3 | 新增示例人设文件（与内置人设同内容，便于对照与二次编辑） | `samples/soul/SOUL.md` | ✅ |
 | T5.4 | 单测（`ServiceCollectionExtensionsTests` 增补）：默认容器可解析 `ISoulProvider`；`Soul:Enabled=false` 时返回 `null`；宿主自定义实现优先；装配出的智能体系统提示词含人设 | `tests/ReActAgent.Tests/Core/ServiceCollectionExtensionsTests.cs` | ✅ |
 

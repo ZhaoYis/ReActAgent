@@ -102,21 +102,24 @@ ReActAgent/
 │   │   ├── IAgent.cs  IChatModel.cs  IModelProvider.cs
 │   │   ├── ISessionStore.cs  ISkillProvider.cs  ITool.cs  IToolRegistry.cs
 │   │   ├── IPromptBuilder.cs  ITraceSink.cs  IAgentHooks.cs
-│   │   ├── Exceptions/                # 7 个异常类型
-│   │   └── Models/                    # 17 个领域模型（含 TraceEvent）
+│   │   ├── IConfirmationProvider.cs  IEmbeddingModel.cs  IMessageSummarizer.cs
+│   │   ├── ISoulProvider.cs  IToolRiskMetadata.cs
+│   │   ├── Exceptions/                # 8 个异常类型
+│   │   └── Models/                    # 21 个领域模型（含 TraceEvent）
 │   ├── ReActAgent.Core/               # ReAct 引擎
 │   │   ├── ReActAgent.cs  AgentBase.cs  AgentOptions.cs  TokenUsageTotals.cs
-│   │   ├── Execution/                  # 工具执行器与执行参数
+│   │   ├── Execution/                  # 工具执行器、执行参数与审批判定
 │   │   ├── Extensions/                 # DI 装配入口
 │   │   ├── Observability/              # 轨迹输出（4 种实现）
 │   │   ├── Prompting/                  # 提示词构建（含技能感知装饰器）
 │   │   ├── Reasoning/                  # 双模式推理策略与文本解析器
 │   │   ├── Resilience/                 # 重试策略
-│   │   ├── Sessions/                   # 内存会话存储与配置
+│   │   ├── Sessions/                   # 内存与文件会话存储、滚动摘要、配置
+│   │   ├── Soul/                       # 人设装载与来源
 │   │   └── Termination/                # 终止策略组合
 │   ├── ReActAgent.OpenAI/             # OpenAI 协议适配
-│   │   ├── OpenAiChatModel.cs  OpenAiModelProvider.cs
-│   │   ├── OpenAiOptions.cs  OpenAiProtocolMapper.cs
+│   │   ├── OpenAiChatModel.cs  OpenAiModelProvider.cs  OpenAiEmbeddingModel.cs
+│   │   ├── OpenAiOptions.cs  OpenAiEmbeddingOptions.cs  OpenAiProtocolMapper.cs
 │   │   ├── Dtos/                       # 协议 DTO（internal）
 │   │   ├── Extensions/                 # DI 装配入口
 │   │   └── Streaming/                  # SSE 解析
@@ -124,24 +127,28 @@ ReActAgent/
 │   │   ├── ToolRegistry.cs  CompositeToolRegistry.cs  ToolBase.cs
 │   │   ├── ToolAttribute.cs  ToolDiscovery.cs  ToolSchemaFactory.cs
 │   │   ├── PathSafety.cs               # 路径安全公共逻辑
-│   │   ├── BuiltIn/                    # 6 个内置工具 + 表达式求值器
+│   │   ├── BuiltIn/                    # 7 个内置工具 + 表达式求值器
 │   │   ├── Extensions/                 # DI 装配入口
 │   │   ├── Options/                    # 工具配置
 │   │   └── Skills/                     # 技能装载与 load_skill 工具
-│   ├── ReActAgent.Mcp/                # MCP 客户端（自实现 JSON-RPC 2.0）
-│   │   ├── IMcpTransport.cs  McpClient.cs  McpTool.cs  McpToolRegistry.cs
-│   │   ├── McpToolDescriptor.cs  McpToolRegistryFactory.cs
-│   │   ├── McpOptions.cs  McpProtocol.cs  McpException.cs
-│   │   ├── Extensions/                 # DI 装配入口
-│   │   └── Transports/                 # stdio 与 http 双传输
+│   ├── ReActAgent.Mcp/                # MCP 客户端（官方 SDK 适配层）
+│   │   ├── IMcpClientFactory.cs  IMcpTransportFactory.cs
+│   │   ├── SdkMcpClientFactory.cs  SdkMcpTransportFactory.cs
+│   │   ├── McpClient.cs  McpTool.cs  McpToolDescriptor.cs
+│   │   ├── McpToolRegistry.cs  McpToolRegistryFactory.cs  McpContentExtractor.cs
+│   │   ├── McpOptions.cs  McpServerOptions.cs  McpServerEntry.cs
+│   │   ├── McpOAuthOptions.cs  McpTransportMode.cs  McpException.cs
+│   │   └── Extensions/                 # DI 装配入口
 │   └── ReActAgent.Cli/                # 演示宿主（唯一允许写控制台的项目）
 │       ├── Program.cs  CommandLineOptions.cs  ConsoleRenderer.cs
+│       ├── ConsoleTimelineRenderer.cs  ConsoleConfirmationProvider.cs
 │       └── appsettings.json
 └── tests/
     ├── ReActAgent.Tests/              # 单元测试（零网络）
     │   ├── Cli/  Core/  Domain/  Fakes/  Mcp/  OpenAI/  Tools/
-    └── ReActAgent.Tests.Integration/   # 集成测试（需环境变量，缺失时自动跳过）
-        ├── LiveEnvironment.cs  LiveModelTests.cs  McpLiveTests.cs
+    ├── ReActAgent.Tests.Integration/   # 集成测试（需环境变量，缺失时自动跳过）
+    │   ├── LiveEnvironment.cs  LiveModelTests.cs  McpLiveTests.cs
+    └── ReActAgent.SessionProbe/        # 跨进程锁竞争探针（测试辅助程序，非测试项目）
 ```
 
 ## 3. 核心契约（签名级设计，实施时以此为准）
@@ -507,7 +514,7 @@ public interface ISkillProvider
 - [x] M7 会话记忆与可观测（接线修复见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md) 批次 A）
 - [x] M8 CLI 与配置装配（接线修复见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md) 批次 A）
 - [x] M9 MCP 集成（含三项缺陷修复，见 [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md)）
-- [x] M10 测试补齐（215 个单元测试 + 8 个集成测试，覆盖率全部达标）
+- [x] M10 测试补齐（543 个单元测试 + 8 个集成测试，覆盖率全部达标）
 - [x] M11 文档与最终联调
 
 ---

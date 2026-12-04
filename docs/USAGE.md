@@ -70,8 +70,8 @@ dotnet run --project src/ReActAgent.Cli
 > 下面各表的“默认”列指**配置项缺省时的取值**（代码里的默认值）。
 > 本仓库自带的 `appsettings.json` 覆盖了其中几项：`Skills:Enabled=true`
 > （只扫描随应用分发的 `./skills` 示例技能）、`Skills:Directories=["./skills"]`、
-> `Soul:Enabled=true`（人设取自 `./soul/SOUL.md`）、`Tracing:ShowTimeline=false`。
-> 想体验完全缺省的行为，把这几项改回 `false` / `[]` / `true` 即可。
+> `Soul:Path=soul/SOUL.md`（人设取自随应用分发的示例文件）、`Tracing:ShowTimeline=false`。
+> 想体验完全缺省的行为，把这几项改回 `false` / `[]` / `true` / 空字符串即可。
 >
 > MCP 默认关闭且不预置任何服务器：接入第三方 MCP 服务等于把对方的工具
 > 引入模型的可调用范围，属于需要显式确认的决定。
@@ -222,7 +222,28 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `HttpTimeoutSeconds` | `30` | HTTP 超时 |
 | `MaxHttpResponseChars` | `20000` | HTTP 响应截断 |
 | `ShellTimeoutSeconds` | `30` | Shell 超时 |
-| `ShellCommandBlacklist` | `rm`、`rmdir`、`del`、`format`、`mkfs`、`shutdown`、`reboot`、`halt`、`dd`、`chown`、`chmod`、`kill`、`killall`、`mv`、`curl`、`wget` | 按命令名匹配的黑名单，命中即拒绝执行 |
+| `ShellCommandBlacklist` | `rm`、`rmdir`、`del`、`format`、`mkfs`、`shutdown`、`reboot`、`halt`、`dd`、`chown`、`chmod`、`kill`、`killall`、`mv`、`curl`、`wget`，以及 `sh`、`bash`、`zsh`、`dash`、`ksh`、`csh`、`tcsh`、`env`、`xargs`、`nohup`、`setsid`、`sudo`、`doas`、`timeout`、`nice`、`ionice` | 按命令名匹配的黑名单，命中即拒绝执行 |
+| `ShellAllowedCommands` | `[]` | Shell 命令允许列表；非空时启用**允许列表模式**（详见下方说明） |
+
+> **Shell 命令列表的配置语义**：这两个列表都是**追加**而不是替换——
+> 配置里的条目会追加到默认清单之后，默认项永远生效，配置无法把默认黑名单删掉。
+>
+> **黑名单的能力边界**：黑名单只看命令名（不含目录），因此：
+>
+> - 解释器与启动器已默认拦截（`sh -c "rm -rf /"`、`env FOO=1 rm x`、`xargs rm` 都会被告名单拒绝）；
+> - 但**参数层面的破坏性用法挡不住**，例如 `find -delete`、`sed -i`、`python -c "..."`；
+> - 需要这类约束时改用**允许列表模式**：把 `ShellAllowedCommands` 配成非空，
+>   此时只有名单内的命令名可以执行，黑名单让位于这份显式授权。
+>
+> ```jsonc
+> "Tools": {
+>   "EnableShellTool": true,
+>   "ShellAllowedCommands": [ "ls", "cat", "grep", "echo" ]
+> }
+> ```
+>
+> 允许列表模式更严，但也意味着**只能做名单里那几件事**。
+> Shell 工具本身默认关闭，且每次执行都需要人工确认，两道关卡都不能省。
 
 ### Pricing 段
 
@@ -504,7 +525,6 @@ warn: 人设文件装载失败（文件不存在（已尝试：/path/to/SOUL.md�
 {
   "Soul": {
     "Enabled": true,
-    "Name": "小艺",
     "Path": "./soul/SOUL.md"
   }
 }

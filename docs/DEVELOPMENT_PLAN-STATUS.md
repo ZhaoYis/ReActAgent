@@ -11,7 +11,7 @@
 | 阶段 | 状态 | 说明 |
 |---|---|---|
 | M0 脚手架 | ✅ | 额外加入 `nuget.config`（规避全局多包源导致的 NU1507）、`tests/Directory.Build.props`（测试项目豁免 XML 文档强制） |
-| M1 Abstractions | ✅ | 15 个领域模型 + 6 个端口接口 + 6 个异常类型 |
+| M1 Abstractions | ✅ | 21 个领域模型 + 15 个端口接口 + 8 个异常类型 |
 | M2 OpenAI 适配器 | ✅ | DTO、映射、HTTP、错误码映射 |
 | M3 OpenAI 流式 | ✅ | SSE 解析器 + tool_call 分片聚合 |
 | M4 Core 引擎 | ✅ | 循环、终止策略、工具执行器、重试策略、提示词 |
@@ -20,13 +20,13 @@
 | M7 会话记忆与可观测 | ✅ | `InMemorySessionStore`（原子更新）、4 种 TraceSink；接线问题已修复（见第 5 节 A1/A2） |
 | M8 CLI 与配置 | ✅ | REPL + 单次模式、DI 装配、ConsoleRenderer；接线问题已修复（见第 5 节） |
 | M9 MCP | ✅ | 原为 JSON-RPC 2.0 自实现，现已改为官方 MCP C# SDK 适配层（见第 9 节） |
-| M10 测试 | ✅ | 215 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
+| M10 测试 | ✅ | 543 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
 | M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md / 验收清单 |
 | M15 第三轮评审整改 | ✅ | 轨迹文件贯通摘要与费用、锁预算溢出钳制、装配入口参数归组、迁移指引；见 [REVIEW_ROUND3.md](REVIEW_ROUND3.md) |
 | M14 第二轮评审整改 | ✅ | 摘要字段与「观测」术语分离、审批策略独立配置、跨进程锁预算可配置、跨进程用例不再空跑、USAGE/README 与实现对齐；见 [REVIEW_ROUND2.md](REVIEW_ROUND2.md) |
 | M13 评审整改 | ✅ | 修复嵌入模型配置串味、跨进程锁竞态、上下文裁剪缺陷；补齐轨迹与审批语义；结构整理见 [REMEDIATION_PLAN_REVIEW.md](REMEDIATION_PLAN_REVIEW.md) |
 | M12 能力收敛（必须项） | ✅ | 会话文件持久化、上下文裁剪与滚动摘要、结构化输出、生命周期钩子、危险操作人工确认、会话级工具授权、成本估算、嵌入模型端口；详见 [CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md) |
-| M16 智能体灵魂 | ✅ | 人设（名字/身份/性格/语气/准则）前置注入系统提示词，支持 `SOUL.md` 系统级文件；详见第 12 节 |
+| M16 智能体灵魂 | ✅ | 人设（一段自由文本，名字写在正文里）前置注入系统提示词，支持 `SOUL.md` 系统级文件；详见第 12 节 |
 
 ## 2. 与原计划的主要差异
 
@@ -58,10 +58,9 @@
 |---|---|
 | 文本模式无法并行执行工具 | 经典 ReAct 协议本身一次一个 Action |
 | 会话记忆默认仅内存 | 已新增 `FileSystemSessionStore`，把 `Session:Storage` 改为 `FileSystem` 即可跨进程续接（默认仍为内存） |
-| HTTP 工具仅 GET/HEAD | 防止对第三方产生不可逆副作用；放开需显式改代码 |
+| HTTP 工具默认只允许 GET/HEAD | 防止对第三方产生不可逆副作用；写入类方法需显式配置 `Tools:AllowedMethods` 放开 |
 | Shell 工具不支持管道与重定向 | 刻意绕过 shell 解析以降低注入风险 |
 | 集成测试需真实密钥 | 无密钥时 early-return 跳过，不会失败 |
-| 会话存储默认仅进程内存 | 已提供文件存储实现，需显式配置 `Session:Storage=FileSystem` |
 | 滚动摘要会额外消耗一次模型调用 | 摘要默认关闭；开启后可用 `AgentResult.EstimatedCost` 观察成本变化 |
 | 生命周期钩子不支持改写消息 | v1 只提供"观察 + 拒绝"：改写消息极易破坏工具调用与结果的配对 |
 | 灵魂只支持系统级 | 不支持按会话切换人设；会话内改了配置也不换人设（会话系统消息优先沿用） |
@@ -479,3 +478,35 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 | 消息上下文只读化 | `AgentRunContext.Messages` 改为只读暴露，消息追加统一经基类 `AppendMessage`；`ReActAgent` 不再直接改动基类持有的集合 |
 | 钩子通知归入基类 | 推理完成、终止前、最终答案三个钩子通知由 `ReActAgent` 迁入 `AgentBase` |
 | 契约与文档 | 基类入口补 `CancellationToken ct = default`；`IAgent`/`AgentResult` 术语统一为"最终答案"；`USAGE.md` 扩展示例补 `required Content`；`DEVELOPMENT_PLAN.md` 补 D11/D12 决策；架构图 Core 子图只列实现类 |
+
+---
+
+## 14. 优化计划执行记录（2026-12 第 1 轮）
+
+计划与逐项验收口径见 [OPTIMIZATION_PLAN.md](OPTIMIZATION_PLAN.md)。本节只记录结论。
+
+| 任务 | 处置 |
+|---|---|
+| T1 `HttpTool` 风险判定对齐 | `GetRisk` 在 `method` 缺失/空白时按 `GET`（只读）处理，与 `ExecuteAsync` 的缺省一致；只有参数非法或 `method` 非字符串时才回落 `Mutating` |
+| T2 Shell 工具绕过加固 | 默认黑名单补充 shell 解释器与进程启动器（`sh`/`bash`/`env`/`xargs`/`sudo`/`timeout` 等）；新增 `Tools:ShellAllowedCommands` 允许列表模式（只放行名单内命令）；`USAGE.md` 写明黑名单的能力边界 |
+| T3 会话创建路径未持锁 | `FileSystemSessionStore` 与 `InMemorySessionStore` 的 `GetOrCreateAsync` 改为走会话锁并在锁内二次确认，避免覆盖并发写入的消息 |
+| T4 列举会话全量读文件 | `SessionFileCodec` 增加基于 `Utf8JsonReader` 的头部增量读取，列举只读文件头部；头部读不到时回落整文件读取 |
+| T5 重试事件时长语义 | 不构成缺陷；`TraceEventType.ModelRetry` 的注释补明 `DurationMs` 是退避等待时长 |
+| T6 历史评审记录索引 | 见下方第 15 节 |
+
+### 15. 历史评审记录索引
+
+下列文档是历轮双轴评审的**审计轨迹**，保留原位以便追溯：
+
+| 文档 | 内容 |
+|---|---|
+| [REVIEW_ROUND2.md](REVIEW_ROUND2.md) | 第二轮评审报告与逐项处置 |
+| [REVIEW_ROUND3.md](REVIEW_ROUND3.md) | 第三轮评审报告与逐项处置 |
+| [REVIEW_ROUND4.md](REVIEW_ROUND4.md) | 第四轮评审报告与逐项处置 |
+| [REMEDIATION_PLAN_REVIEW.md](REMEDIATION_PLAN_REVIEW.md) | 第一轮评审的整改计划与执行记录 |
+| [REMEDIATION_PLAN_REVIEW2.md](REMEDIATION_PLAN_REVIEW2.md) | 第二轮评审的整改计划与执行记录 |
+| [REMEDIATION_PLAN_REVIEW3.md](REMEDIATION_PLAN_REVIEW3.md) | 第三轮评审的整改计划与执行记录 |
+| [REMEDIATION_PLAN_REVIEW4.md](REMEDIATION_PLAN_REVIEW4.md) | 第四轮评审的整改计划与执行记录 |
+
+评审的执行入口是 [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md)（逐条清单）与
+[REVIEW.md](../REVIEW.md)（规则与红线）；`bash scripts/ai-review.sh <基准>` 生成评审上下文。

@@ -573,6 +573,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | `docs/CURRENT_MUST_HAVE_SCOPE.md` | 当前阶段必须具备的能力与明确推后的能力 |
 | `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` | 必须能力的落地任务计划（改动文件、风险、最小安全方案） |
 | `docs/GAP_ANALYSIS_AND_ROADMAP.md` | 与主流框架的能力差距调研与原始补齐路线 |
+| `docs/OPTIMIZATION_PLAN.md` | 优化计划（逐项任务、改法与验收口径） |
 
 ---
 

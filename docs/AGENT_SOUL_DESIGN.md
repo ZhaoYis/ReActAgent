@@ -287,7 +287,6 @@ AgentSoul? Current();
 {
   "Soul": {
     "Enabled": true,
-    "Name": "小艺",
     "Path": "./samples/soul/SOUL.md"
   }
 }

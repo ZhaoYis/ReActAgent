@@ -68,7 +68,8 @@ src/
 └── ReActAgent.Cli             演示宿主（唯一允许写控制台的项目）
 tests/
 ├── ReActAgent.Tests           单元测试（零网络）
-└── ReActAgent.Tests.Integration  集成测试（需环境变量，缺失时自动跳过）
+├── ReActAgent.Tests.Integration  集成测试（需环境变量，缺失时自动跳过）
+└── ReActAgent.SessionProbe    跨进程锁竞争探针（测试辅助程序，非测试项目）
 samples/                       示例数据的唯一来源（构建时随 CLI 分发到输出目录）
 ├── skills/demo-skill/         示例技能（SKILL.md 格式参考）
 └── soul/SOUL.md               示例灵魂（人设文件格式参考）
@@ -111,3 +112,4 @@ bash scripts/check-secrets.sh     # 密钥扫描
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层详解与数据流 |
 | [docs/ARCHITECTURE_DIAGRAM.md](docs/ARCHITECTURE_DIAGRAM.md) | 系统架构图（Mermaid） |
 | [docs/USAGE.md](docs/USAGE.md) | 配置项、CLI 用法、工具清单、服务商配置 |
+| [docs/OPTIMIZATION_PLAN.md](docs/OPTIMIZATION_PLAN.md) | 优化计划：逐项任务、改法与验收口径 |
