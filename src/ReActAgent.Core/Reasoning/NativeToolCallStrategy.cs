@@ -54,7 +54,7 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
 
         var request = new ChatRequest
         {
-            Messages = context.Messages,
+            Messages = InstructionMerger.Merge(context.Messages, context.Instruction),
             Tools = context.Tools,
             Temperature = _options.Temperature,
             MaxTokens = _options.MaxTokens,

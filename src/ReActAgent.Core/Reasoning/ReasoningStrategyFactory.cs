@@ -34,9 +34,27 @@ public static class ReasoningStrategyFactory
 
         var effectiveMode = ResolveMode(mode, provider);
 
-        return effectiveMode == ReActMode.Textual
+        IReasoningStrategy strategy = effectiveMode == ReActMode.Textual
             ? new TextualReasoningStrategy(model, options, loggerFactory?.CreateLogger<TextualReasoningStrategy>())
             : new NativeToolCallStrategy(model, options, loggerFactory?.CreateLogger<NativeToolCallStrategy>());
+
+        // 规划与自检都是策略装饰器：主循环不感知它们的存在，
+        // 关闭开关时行为与未开启完全一致。
+        if (options.EnablePlanning)
+        {
+            strategy = new PlanAndExecuteStrategy(strategy);
+        }
+
+        if (options.EnableReflection)
+        {
+            strategy = new ReflectionStrategy(
+                strategy,
+                model,
+                options,
+                loggerFactory?.CreateLogger<ReflectionStrategy>());
+        }
+
+        return strategy;
     }
 
     /// <summary>

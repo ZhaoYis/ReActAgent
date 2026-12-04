@@ -142,6 +142,26 @@ public sealed class AgentOptions
     public IReadOnlyList<string> BlockedInputKeywords { get; set; } = [];
 
     /// <summary>
+    /// 获取或设置是否启用"先计划再执行"的推理方式。
+    /// </summary>
+    /// <remarks>
+    /// <para>默认关闭。开启后模型会先写出编号计划，再逐步执行；
+    /// 计划会多花一次输出，但复杂任务的动作更收敛。</para>
+    /// <para>本开关只影响推理策略，不改变工具与终止条件。</para>
+    /// </remarks>
+    public bool EnablePlanning { get; set; }
+
+    /// <summary>
+    /// 获取或设置是否启用最终答案的自我检查。
+    /// </summary>
+    /// <remarks>
+    /// <para>默认关闭。开启后模型给出答案时会先做一次自检，
+    /// 有问题时采用改进后的答案。</para>
+    /// <para>代价是每次收敛多一次模型调用。</para>
+    /// </remarks>
+    public bool EnableReflection { get; set; }
+
+    /// <summary>
     /// 获取或设置最终答案允许的最大字符数。
     /// </summary>
     /// <remarks>
