@@ -34,4 +34,22 @@ public sealed record AgentSession
     /// </summary>
     public IReadOnlyDictionary<string, string> Metadata { get; init; } =
         new Dictionary<string, string>();
+
+    /// <summary>
+    /// 获取会话的运行状态。
+    /// </summary>
+    /// <remarks>
+    /// 挂起状态下会话里存在尚未得到结果的工具调用，
+    /// 直接发起新任务会产生非法的消息序列，必须先补上人工输入。
+    /// </remarks>
+    public AgentSessionState State { get; init; } = AgentSessionState.Active;
+
+    /// <summary>
+    /// 获取挂起时等待人工输入的工具调用。
+    /// </summary>
+    /// <remarks>
+    /// 会话处于 <see cref="AgentSessionState.Suspended"/> 时有值，
+    /// 其它状态为 <see langword="null"/>。
+    /// </remarks>
+    public ToolCall? PendingToolCall { get; init; }
 }

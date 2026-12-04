@@ -40,4 +40,22 @@ public sealed record AgentResult
     /// "未知"与"零成本"必须区分开。</para>
     /// </remarks>
     public decimal? EstimatedCost { get; init; }
+
+    /// <summary>
+    /// 获取本次执行的结果状态。
+    /// </summary>
+    /// <remarks>
+    /// 默认是 <see cref="AgentRunState.Completed"/>；
+    /// 等待人工输入时为 <see cref="AgentRunState.Suspended"/>，
+    /// 此时 <see cref="PendingQuestion"/> 给出需要回答的问题。
+    /// </remarks>
+    public AgentRunState State { get; init; } = AgentRunState.Completed;
+
+    /// <summary>
+    /// 获取等待人工回答的问题。
+    /// </summary>
+    /// <remarks>
+    /// 仅在 <see cref="State"/> 为 <see cref="AgentRunState.Suspended"/> 时有值。
+    /// </remarks>
+    public string? PendingQuestion { get; init; }
 }
