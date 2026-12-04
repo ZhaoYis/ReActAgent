@@ -18,6 +18,11 @@
     <ProjectReference Include="..\..\src\ReActAgent.Cli\ReActAgent.Cli.csproj" />
 
     <!--
+      评测骨架：作为被测对象引入，用于验证数据集读写、打分口径与报告渲染。
+    -->
+    <ProjectReference Include="..\ReActAgent.Eval\ReActAgent.Eval.csproj" />
+
+    <!--
       跨进程锁竞争探针：作为构建依赖引入（不参与程序集引用），
       确保它总是被构建。否则跨进程用例会因探针缺失而"空跑通过"，
       关键保证反而得不到验证。

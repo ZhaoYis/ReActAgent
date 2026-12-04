@@ -29,6 +29,8 @@ public static class TestAgentFactory
     /// <param name="hooks">生命周期钩子。</param>
     /// <param name="costEstimator">费用估算器。</param>
     /// <param name="souls">灵魂来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
+    /// <param name="inputGuardrails">输入侧护栏；为 <see langword="null"/> 时不检查输入。</param>
+    /// <param name="outputGuardrails">输出侧护栏；为 <see langword="null"/> 时不检查输出。</param>
     /// <returns>构造好的 Agent。</returns>
     public static ReActAgent.Core.ReActAgent Create(
         IChatModel model,
@@ -40,7 +42,9 @@ public static class TestAgentFactory
         IRetryPolicy? retryPolicy = null,
         IAgentHooks? hooks = null,
         CostEstimator? costEstimator = null,
-        ISoulProvider? souls = null)
+        ISoulProvider? souls = null,
+        IReadOnlyList<IInputGuardrail>? inputGuardrails = null,
+        IReadOnlyList<IOutputGuardrail>? outputGuardrails = null)
     {
         options ??= new AgentOptions();
         options.Mode = mode;
@@ -72,6 +76,11 @@ public static class TestAgentFactory
             trace ?? NullTraceSink.Instance,
             sessions,
             NullLogger<ReActAgent.Core.ReActAgent>.Instance,
-            new AgentCollaborators(Hooks: hooks, CostEstimator: costEstimator, Souls: souls));
+            new AgentCollaborators(
+                Hooks: hooks,
+                CostEstimator: costEstimator,
+                Souls: souls,
+                InputGuardrails: inputGuardrails,
+                OutputGuardrails: outputGuardrails));
     }
 }

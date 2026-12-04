@@ -226,6 +226,17 @@ public sealed class LoadSkillToolTests : IDisposable
         }
     }
 
+    [Fact]
+    public void 工具声明为临时观测_正文不写入会话历史()
+    {
+        var tool = CreateTool();
+
+        // 技能正文体积大且只在当前任务里有意义：
+        // 写进会话历史会在后续每一轮持续占用上下文。
+        tool.Should().BeAssignableTo<ITransientObservationTool>();
+        ((ITransientObservationTool)tool).KeepsObservationTransient.Should().BeTrue();
+    }
+
     private LoadSkillTool CreateTool(bool exposeResources = false)
     {
         var options = new SkillOptions { ExposeResources = exposeResources };

@@ -113,6 +113,28 @@ public sealed class ScriptedChatModel : IChatModel
 
             case ChatResponse response:
                 yield return new ChatResponseChunk { ContentDelta = response.Content };
+
+                // 工具调用必须同样转成增量分片：否则流式模式下的替身会静默丢掉工具调用，
+                // 行为级用例会在“工具根本没被调用”这种假象上失败。
+                for (var index = 0; index < response.ToolCalls.Count; index++)
+                {
+                    var call = response.ToolCalls[index];
+
+                    yield return new ChatResponseChunk
+                    {
+                        ToolCallDeltas =
+                        [
+                            new ToolCallDelta
+                            {
+                                Index = index,
+                                Id = call.Id,
+                                FunctionName = call.FunctionName,
+                                ArgumentsDelta = call.ArgumentsJson,
+                            },
+                        ],
+                    };
+                }
+
                 break;
 
             case Exception exception:

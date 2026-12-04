@@ -13,7 +13,7 @@ namespace ReActAgent.Tests.Tools;
 public sealed class ServiceCollectionExtensionsTests
 {
     [Fact]
-    public void AddBuiltInTools_注册六个内置工具_不含Shell工具()
+    public void AddBuiltInTools_注册内置工具_不含Shell工具()
     {
         using var provider = new ServiceCollection()
             .AddBuiltInTools()
@@ -29,7 +29,20 @@ public sealed class ServiceCollectionExtensionsTests
             "write_file",
             "list_directory",
             "http_request",
+            "ask_user",
         ]);
+    }
+
+    [Fact]
+    public void AddBuiltInTools_关闭提问工具_不注册ask_user()
+    {
+        using var provider = new ServiceCollection()
+            .AddBuiltInTools(options => options.EnableAskUserTool = false)
+            .BuildServiceProvider();
+
+        var registry = provider.GetRequiredService<ToolRegistry>();
+
+        registry.Definitions.Select(d => d.Function.Name).Should().NotContain("ask_user");
     }
 
     [Fact]

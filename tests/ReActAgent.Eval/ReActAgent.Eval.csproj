@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    离线评测骨架：JSONL 数据集 → 跑批 → 打分 → 报告。
+    与单元测试分开：单元测的是"函数返回值"，这里测的是"Agent 的行为"。
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ReActAgent.Eval</AssemblyName>
+    <RootNamespace>ReActAgent.Eval</RootNamespace>
+    <IsTestProject>false</IsTestProject>
+
+    <!-- 评测工具是独立可交付物，公开类型必须有 XML 文档。 -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="datasets\**\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
