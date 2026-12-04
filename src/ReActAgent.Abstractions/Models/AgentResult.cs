@@ -6,7 +6,7 @@ namespace ReActAgent.Abstractions.Models;
 public sealed record AgentResult
 {
     /// <summary>
-    /// 获取本次执行产出的最终内容。
+    /// 获取本次执行产出的最终答案。
     /// </summary>
     public required string Content { get; init; }
 
