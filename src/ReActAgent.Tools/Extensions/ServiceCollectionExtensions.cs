@@ -45,6 +45,17 @@ public static class ServiceCollectionExtensions
             registry.Register(new ListDirectoryTool(options));
             registry.Register(new HttpTool(options));
 
+            if (!string.IsNullOrWhiteSpace(options.SearchEndpoint))
+            {
+                // 搜索端点必须命中域名白名单：白名单为空时工具不注册。
+                if (options.AllowedHosts.Count > 0)
+                {
+                    registry.Register(new WebSearchTool(
+                        options,
+                        new HttpClient { Timeout = Timeout.InfiniteTimeSpan }));
+                }
+            }
+
             if (options.EnableAskUserTool)
             {
                 registry.Register(new AskUserTool());

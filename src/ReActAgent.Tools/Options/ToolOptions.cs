@@ -50,6 +50,46 @@ public sealed class ToolOptions
     public bool EnableShellTool { get; set; }
 
     /// <summary>
+    /// 获取或设置搜索服务的端点地址。
+    /// </summary>
+    /// <remarks>
+    /// <para>留空表示不启用搜索工具。端点域名必须在 <see cref="AllowedHosts"/> 白名单内。</para>
+    /// <para>请求会带上 <c>q</c> 与 <c>format=json</c> 两个查询参数。</para>
+    /// </remarks>
+    public string SearchEndpoint { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 获取或设置搜索服务的访问凭据。
+    /// </summary>
+    /// <remarks>
+    /// 留空表示无需鉴权。该值不得写入日志、轨迹文件或异常信息。
+    /// </remarks>
+    public string SearchApiKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 获取或设置携带凭据的请求头名称。
+    /// </summary>
+    public string SearchApiKeyHeader { get; set; } = "X-API-Key";
+
+    /// <summary>
+    /// 获取或设置凭据值的前缀。
+    /// </summary>
+    /// <remarks>
+    /// 需要 <c>Bearer</c> 之类的前缀时填 <c>"Bearer "</c>。
+    /// </remarks>
+    public string SearchApiKeyPrefix { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 获取或设置单次搜索最多返回多少条结果。
+    /// </summary>
+    public int SearchMaxResults { get; set; } = 5;
+
+    /// <summary>
+    /// 获取或设置搜索请求的超时秒数。
+    /// </summary>
+    public int SearchTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>
     /// 获取或设置是否启用向用户提问的工具。
     /// </summary>
     /// <remarks>
