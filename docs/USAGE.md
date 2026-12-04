@@ -668,11 +668,18 @@ public sealed class MyAgent : AgentBase
     public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
         ExecuteTaskAsync(sessionId, userInput, ExecuteAsync, ct);
 
-    private Task<AgentResult> ExecuteAsync(AgentRunContext context, CancellationToken ct) => Task.FromResult(new AgentResult());
+    private Task<AgentResult> ExecuteAsync(AgentRunContext scope, CancellationToken ct)
+    {
+        AppendMessage(scope, ChatMessage.Assistant("示例答案"));
+        return Task.FromResult(BuildResult("示例答案", [], null, 1, scope.SessionId, null));
+    }
 }
 ```
 
 基类成员为 `protected`：范式实现只在自己的类里使用它们。
+
+新增消息经基类的 `AppendMessage(scope, message)` 追加：
+`scope.Messages` 对外只读，直接改动会破坏会话提交的切分点。
 
 ## 10. 排查
 
