@@ -173,6 +173,20 @@ public sealed class ToolExecutor
                 $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}",
                 stopwatch.Elapsed);
         }
+        catch (UserInputRequiredException ex)
+        {
+            // 需要人工输入不是失败：结果带上稳定身份，Agent 据此进入挂起状态。
+            _logger.LogInformation("工具 {ToolName} 需要人工输入：{Question}", call.FunctionName, ex.Question);
+
+            return new ToolResult
+            {
+                ToolCallId = call.Id,
+                Content = ex.Question,
+                IsError = false,
+                ErrorName = ToolErrorNames.UserInputRequired,
+                Duration = stopwatch.Elapsed,
+            };
+        }
         catch (Exception ex)
         {
             // 这里刻意兜住所有异常：工具内部的不预期错误同样不应终止整个 Agent 流程。

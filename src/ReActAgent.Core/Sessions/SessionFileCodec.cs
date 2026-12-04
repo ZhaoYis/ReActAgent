@@ -49,6 +49,8 @@ internal sealed class SessionFileCodec
                 ? null
                 : new Dictionary<string, string>(session.Metadata, StringComparer.Ordinal),
             Messages = session.Messages.Select(MessageDocument.From).ToList(),
+            State = session.State,
+            PendingToolCall = session.PendingToolCall is null ? null : ToolCallDocument.From(session.PendingToolCall),
         };
 
         return JsonSerializer.Serialize(document, SerializerOptions);
@@ -106,6 +108,8 @@ internal sealed class SessionFileCodec
                 ? new Dictionary<string, string>(StringComparer.Ordinal)
                 : new Dictionary<string, string>(document.Metadata, StringComparer.Ordinal),
             Messages = messages,
+            State = document.State,
+            PendingToolCall = document.PendingToolCall?.ToToolCall(),
         };
     }
 
@@ -227,6 +231,10 @@ internal sealed class SessionFileCodec
         public Dictionary<string, string>? Metadata { get; init; }
 
         public List<MessageDocument>? Messages { get; init; }
+
+        public AgentSessionState State { get; init; } = AgentSessionState.Active;
+
+        public ToolCallDocument? PendingToolCall { get; init; }
     }
 
     /// <summary>
@@ -294,6 +302,17 @@ internal sealed class SessionFileCodec
             Id = call.Id,
             FunctionName = call.FunctionName,
             ArgumentsJson = call.ArgumentsJson,
+        };
+
+        /// <summary>
+        /// 还原成领域模型。
+        /// </summary>
+        /// <returns>还原后的工具调用。</returns>
+        public ToolCall ToToolCall() => new()
+        {
+            Id = Id,
+            FunctionName = FunctionName,
+            ArgumentsJson = ArgumentsJson,
         };
     }
 }

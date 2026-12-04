@@ -40,4 +40,12 @@ public static class ToolErrorNames
     /// 调用未获人工确认。
     /// </summary>
     public const string DeniedByApproval = "tool_denied_by_approval";
+
+    /// <summary>
+    /// 工具需要人工输入才能继续。
+    /// </summary>
+    /// <remarks>
+    /// 这不是失败：Agent 据此进入挂起状态，等待宿主补上人工输入后继续。
+    /// </remarks>
+    public const string UserInputRequired = "user_input_required";
 }

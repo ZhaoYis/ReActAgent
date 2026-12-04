@@ -23,6 +23,7 @@ namespace ReActAgent.Core;
 /// <item>会话写入必须调用 <see cref="CommitSessionAsync"/>，不要绕过它直接写存储。</item>
 /// <item>送模型的消息视图必须经 <see cref="TrimContext"/> 裁剪。</item>
 /// <item>结果用 <see cref="BuildResult"/> 组装，费用估算由它按模型名完成。</item>
+/// <item>最终答案必须经 <see cref="ApplyOutputPoliciesAsync"/> 处理后再写入会话与轨迹。</item>
 /// </list>
 /// <para>线程安全：基类无可变状态；同一会话的并发续接由 <see cref="ISessionStore"/> 保证。</para>
 /// </remarks>
@@ -62,6 +63,8 @@ public abstract class AgentBase : IAgent
         PromptBuilder = promptBuilder;
         Sessions = sessions;
         Souls = collaborators?.Souls;
+        InputGuardrails = collaborators?.InputGuardrails ?? [];
+        OutputGuardrails = collaborators?.OutputGuardrails ?? [];
         Trace = trace ?? NullTraceSink.Instance;
         Hooks = collaborators?.Hooks ?? NoOpAgentHooks.Instance;
         CostEstimator = collaborators?.CostEstimator;
@@ -94,6 +97,16 @@ public abstract class AgentBase : IAgent
     /// 获取灵魂来源；为 <see langword="null"/> 时系统提示词不含人设。
     /// </summary>
     protected ISoulProvider? Souls { get; }
+
+    /// <summary>
+    /// 获取输入侧护栏集合；为空集合时不检查用户输入。
+    /// </summary>
+    protected IReadOnlyList<IInputGuardrail> InputGuardrails { get; }
+
+    /// <summary>
+    /// 获取输出侧护栏集合；为空集合时不检查模型输出。
+    /// </summary>
+    protected IReadOnlyList<IOutputGuardrail> OutputGuardrails { get; }
 
     /// <summary>
     /// 获取轨迹输出目标。
@@ -141,6 +154,7 @@ public abstract class AgentBase : IAgent
     /// <param name="ct">取消令牌。</param>
     /// <returns>任务结果。</returns>
     /// <exception cref="AgentTimeoutException">任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算时抛出。</exception>
+    /// <exception cref="GuardrailViolationException">输入被护栏拒绝时抛出，模型不会被调用。</exception>
     protected async Task<AgentResult> ExecuteTaskAsync(
         string? sessionId,
         string userInput,
@@ -149,6 +163,9 @@ public abstract class AgentBase : IAgent
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userInput);
         ArgumentNullException.ThrowIfNull(core);
+
+        // 输入护栏先于任何模型调用执行：被拒绝的输入不应产生 token 消耗。
+        EvaluateInputGuardrails(userInput);
 
         using var budget = CreateTimeBudget(ct);
         var token = budget?.Token ?? ct;
@@ -178,10 +195,11 @@ public abstract class AgentBase : IAgent
         CancellationToken ct = default)
     {
         var messages = new List<ChatMessage>();
+        AgentSession? session = null;
 
         if (Sessions is not null && sessionId is not null && Options.EnableSessionMemory)
         {
-            var session = await Sessions.GetOrCreateAsync(sessionId, ct).ConfigureAwait(false);
+            session = await Sessions.GetOrCreateAsync(sessionId, ct).ConfigureAwait(false);
             messages.AddRange(session.Messages);
         }
 
@@ -195,9 +213,22 @@ public abstract class AgentBase : IAgent
 
         var appendedFrom = messages.Count;
 
-        messages.Add(ChatMessage.User(userInput));
+        var context = new AgentRunContext(sessionId, messages, appendedFrom, systemMessage);
 
-        return new AgentRunContext(sessionId, messages, appendedFrom, systemMessage);
+        if (session is { State: AgentSessionState.Suspended, PendingToolCall: { } pending })
+        {
+            // 挂起恢复：本次输入是人工回答，它回填给等待中的那次工具调用。
+            // 不能作为新的 user 消息进入历史——会话里已有一条未得到结果的工具调用，
+            // 再插入用户消息会让消息序列失去配对关系。
+            context.ResumedPendingCall = pending;
+            context.Append(ChatMessage.Tool(pending.Id, userInput));
+        }
+        else
+        {
+            context.Append(ChatMessage.User(userInput));
+        }
+
+        return context;
     }
 
     /// <summary>
@@ -231,11 +262,32 @@ public abstract class AgentBase : IAgent
             return;
         }
 
-        var appended = scope.Messages.Skip(scope.AppendedFrom).ToList();
+        var appended = scope.PersistedMessages();
 
         await Sessions
-            .UpdateAsync(scope.SessionId, session => MergeSession(session, scope.SystemMessage, appended), ct)
+            .UpdateAsync(
+                scope.SessionId,
+                session => MergeSession(session, scope.SystemMessage, appended, scope.SessionState, scope.PendingToolCall),
+                ct)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 执行输入侧护栏判定。
+    /// </summary>
+    /// <param name="input">用户的原始输入。</param>
+    /// <exception cref="GuardrailViolationException">任一护栏判定为拒绝时抛出。</exception>
+    protected void EvaluateInputGuardrails(string input)
+    {
+        foreach (var guardrail in InputGuardrails)
+        {
+            var verdict = guardrail.Evaluate(input);
+
+            if (!verdict.IsAllowed)
+            {
+                throw new GuardrailViolationException("输入", verdict.Reason ?? "护栏未给出原因。");
+            }
+        }
     }
 
     /// <summary>
@@ -254,23 +306,144 @@ public abstract class AgentBase : IAgent
         TokenUsage? usage,
         int iterations,
         string? sessionId,
-        string? modelName) => new()
+        string? modelName)
+    {
+        // 对外交付的文本先脱敏：护栏判定的应当是用户真正看到的内容。
+        var safeContent = RedactOutput(content);
+
+        return new AgentResult
         {
-            Content = content,
-            Steps = steps,
+            Content = safeContent,
+            Steps = RedactSteps(steps),
             Usage = usage,
             Iterations = iterations,
             SessionId = sessionId,
             EstimatedCost = CostEstimator?.Estimate(usage, modelName),
         };
+    }
 
     /// <summary>
-    /// 按字符预算裁剪送往模型的消息视图。
+    /// 对模型输出做密钥脱敏。
+    /// </summary>
+    /// <param name="content">原始输出文本。</param>
+    /// <returns>脱敏后的文本。</returns>
+    /// <remarks>
+    /// 轨迹侧一直有脱敏，但最终答案没有——模型把凭据原样吐给用户是真实存在的风险。
+    /// 会话历史保持原文：模型后续轮次需要看到自己说过的话，脱敏只作用于对外交付的视图。
+    /// 流式增量不做脱敏：内容在到达用户之前已逐字输出，无法回溯。
+    /// </remarks>
+    protected virtual string RedactOutput(string content) => SecretRedactor.Redact(content);
+
+    /// <summary>
+    /// 对最终答案执行输出侧策略：先脱敏，再允许宿主改写，最后校验护栏。
+    /// </summary>
+    /// <param name="content">原始输出文本。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>可以对外交付的文本。</returns>
+    /// <exception cref="GuardrailViolationException">宿主拒绝交付或任一护栏判定为拒绝时抛出。</exception>
+    /// <remarks>
+    /// <para>派生类必须在写入会话与发射轨迹之前调用本方法：
+    /// 被拒绝的答案不应落进会话历史，也不应出现在轨迹里。</para>
+    /// <para>改写后的文本会重新脱敏：宿主在改写时同样可能引入敏感内容。</para>
+    /// </remarks>
+    protected async Task<string> ApplyOutputPoliciesAsync(string content, CancellationToken ct = default)
+    {
+        var safeContent = RedactOutput(content);
+
+        string? rewritten;
+
+        try
+        {
+            rewritten = await Hooks.OnRewriteFinalAnswerAsync(safeContent, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // 钩子失效不应让 Agent 完全不可用：保留原答案并继续校验护栏。
+            Logger.LogWarning(ex, "改写最终答案的钩子抛出异常，保留原答案。");
+            rewritten = safeContent;
+        }
+
+        if (rewritten is null)
+        {
+            throw new GuardrailViolationException("输出", "宿主钩子拒绝交付该答案。");
+        }
+
+        safeContent = RedactOutput(rewritten);
+
+        EvaluateOutputGuardrails(safeContent);
+
+        return safeContent;
+    }
+
+    /// <summary>
+    /// 执行输出侧护栏判定。
+    /// </summary>
+    /// <param name="content">脱敏后的输出文本。</param>
+    /// <exception cref="GuardrailViolationException">任一护栏判定为拒绝时抛出。</exception>
+    protected void EvaluateOutputGuardrails(string content)
+    {
+        foreach (var guardrail in OutputGuardrails)
+        {
+            var verdict = guardrail.Evaluate(content);
+
+            if (!verdict.IsAllowed)
+            {
+                throw new GuardrailViolationException("输出", verdict.Reason ?? "护栏未给出原因。");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 对轨迹步骤中的最终答案做脱敏。
+    /// </summary>
+    /// <param name="steps">原始步骤集合。</param>
+    /// <returns>脱敏后的步骤集合。</returns>
+    private static IReadOnlyList<AgentStep> RedactSteps(IReadOnlyList<AgentStep> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+
+        List<AgentStep>? redacted = null;
+
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+
+            if (step.Phase != AgentStepPhase.FinalAnswer || step.FinalAnswer is not { } answer)
+            {
+                continue;
+            }
+
+            redacted ??= [.. steps];
+            redacted[i] = step with { FinalAnswer = SecretRedactor.Redact(answer) };
+        }
+
+        return redacted ?? steps;
+    }
+
+    /// <summary>
+    /// 按预算裁剪送往模型的消息视图。
     /// </summary>
     /// <param name="messages">完整消息历史。</param>
     /// <returns>裁剪后的消息视图。</returns>
-    protected IReadOnlyList<ChatMessage> TrimContext(IReadOnlyList<ChatMessage> messages) =>
-        ContextTrimmer.Trim(messages, Options.MaxContextChars);
+    /// <remarks>
+    /// 字符预算与 token 预算同时生效：两条预算都只丢弃完整回合，
+    /// 因此叠加执行后消息序列仍满足协议要求。
+    /// </remarks>
+    protected IReadOnlyList<ChatMessage> TrimContext(IReadOnlyList<ChatMessage> messages)
+    {
+        var trimmed = ContextTrimmer.Trim(messages, Options.MaxContextChars);
+
+        if (Options.MaxContextTokens > 0)
+        {
+            trimmed = ContextTrimmer.TrimByTokens(trimmed, Options.MaxContextTokens, TokenEstimator.Default);
+        }
+
+        return trimmed;
+    }
 
     /// <summary>
     /// 发送一条轨迹事件。
@@ -393,6 +566,7 @@ public abstract class AgentBase : IAgent
     protected sealed class AgentRunContext
     {
         private readonly List<ChatMessage> _messages;
+        private readonly List<ChatMessage> _persisted = [];
 
         /// <summary>
         /// 初始化消息上下文。
@@ -416,7 +590,7 @@ public abstract class AgentBase : IAgent
         /// <summary>
         /// 获取会话标识；为 <see langword="null"/> 时不启用会话记忆。
         /// </summary>
-        public string? SessionId { get; }
+        public string? SessionId { get; internal set; }
 
         /// <summary>
         /// 获取完整消息历史：会话历史 + 系统消息 + 本次新增。
@@ -434,10 +608,54 @@ public abstract class AgentBase : IAgent
         public ChatMessage SystemMessage { get; }
 
         /// <summary>
+        /// 获取本次执行补上的挂起工具调用。
+        /// </summary>
+        /// <remarks>
+        /// 非空表示本次运行是从挂起点恢复的：<c>userInput</c> 是人工回答，
+        /// 已作为该调用的工具结果写入历史。
+        /// </remarks>
+        internal ToolCall? ResumedPendingCall { get; set; }
+
+        /// <summary>
+        /// 获取或设置本次执行结束后的会话状态。
+        /// </summary>
+        internal AgentSessionState SessionState { get; set; } = AgentSessionState.Active;
+
+        /// <summary>
+        /// 获取或设置挂起时等待人工输入的工具调用。
+        /// </summary>
+        internal ToolCall? PendingToolCall { get; set; }
+
+        /// <summary>
         /// 追加一条本次新增的消息。
         /// </summary>
         /// <param name="message">要追加的消息。</param>
-        internal void Append(ChatMessage message) => _messages.Add(message);
+        internal void Append(ChatMessage message)
+        {
+            _messages.Add(message);
+            _persisted.Add(message);
+        }
+
+        /// <summary>
+        /// 追加一条只在本次任务内有效的消息。
+        /// </summary>
+        /// <param name="message">本次任务内使用的消息。</param>
+        /// <param name="persistedMessage">写入会话历史的消息（通常是占位说明）。</param>
+        /// <remarks>
+        /// 两者内容不同但角色与工具调用标识必须一致：
+        /// 会话历史里"工具调用与结果"的配对关系不能被破坏。
+        /// </remarks>
+        internal void AppendTransient(ChatMessage message, ChatMessage persistedMessage)
+        {
+            _messages.Add(message);
+            _persisted.Add(persistedMessage);
+        }
+
+        /// <summary>
+        /// 获取本次新增消息中应写入会话历史的部分。
+        /// </summary>
+        /// <returns>应持久化的消息集合，顺序与本次执行一致。</returns>
+        internal IReadOnlyList<ChatMessage> PersistedMessages() => _persisted;
     }
 
     /// <summary>
@@ -463,11 +681,15 @@ public abstract class AgentBase : IAgent
     /// <param name="session">会话当前快照。</param>
     /// <param name="systemMessage">本次使用的系统消息。</param>
     /// <param name="appended">本次新增的消息。</param>
+    /// <param name="state">本次执行结束后的会话状态。</param>
+    /// <param name="pendingToolCall">挂起时等待人工输入的工具调用；其它状态为 <see langword="null"/>。</param>
     /// <returns>合并后的会话快照。</returns>
     protected static AgentSession MergeSession(
         AgentSession session,
         ChatMessage systemMessage,
-        IReadOnlyList<ChatMessage> appended)
+        IReadOnlyList<ChatMessage> appended,
+        AgentSessionState state = AgentSessionState.Active,
+        ToolCall? pendingToolCall = null)
     {
         var existing = session.Messages;
 
@@ -475,7 +697,12 @@ public abstract class AgentBase : IAgent
             ? existing
             : [systemMessage, .. existing];
 
-        return session with { Messages = [.. withSystem, .. appended] };
+        return session with
+        {
+            Messages = [.. withSystem, .. appended],
+            State = state,
+            PendingToolCall = pendingToolCall,
+        };
     }
 
     /// <summary>

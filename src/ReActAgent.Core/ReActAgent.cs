@@ -186,6 +186,37 @@ public sealed class ReActAgent : AgentBase
             RecordActions(iteration, step.ToolCalls, steps);
 
             var results = await _executor.ExecuteAsync(step.ToolCalls, sessionId, token).ConfigureAwait(false);
+
+            // 工具需要人工输入时挂起：等待中的那次调用没有结果，不能继续推理。
+            if (TryFindPendingInput(step.ToolCalls, results, out var pendingCall, out var question))
+            {
+                // 挂起必须可恢复：没有会话就没有地方存放挂起状态。
+                // 因此在挂起时补建一个会话，把本轮历史与挂起信息一起落盘。
+                await EnsureResumableSessionAsync(scope, token).ConfigureAwait(false);
+
+                scope.SessionState = AgentSessionState.Suspended;
+                scope.PendingToolCall = pendingCall;
+
+                AppendObservations(iteration, step.ToolCalls, results, scope, steps, pendingCall.Id);
+                await CommitSessionAsync(scope, token).ConfigureAwait(false);
+
+                Logger.LogInformation("任务因等待人工输入而挂起：{Question}", question);
+
+                var suspendedUsage = usage.Build();
+
+                return new AgentResult
+                {
+                    Content = question,
+                    Steps = steps,
+                    Usage = suspendedUsage,
+                    Iterations = iteration + 1,
+                    SessionId = scope.SessionId,
+                    EstimatedCost = CostEstimator?.Estimate(suspendedUsage, modelName),
+                    State = AgentRunState.Suspended,
+                    PendingQuestion = question,
+                };
+            }
+
             var allFailed = AppendObservations(iteration, step.ToolCalls, results, scope, steps);
 
             consecutiveErrors = allFailed ? consecutiveErrors + 1 : 0;
@@ -263,6 +294,94 @@ public sealed class ReActAgent : AgentBase
             },
             ShouldRetry,
             ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 确保挂起时有会话可落盘。
+    /// </summary>
+    /// <param name="scope">本次任务的消息范围。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    /// <remarks>
+    /// 挂起状态只存在于会话里：没有会话时挂起信息无处存放，任务将无法恢复。
+    /// 因此这里在必要时补建一个会话，并把标识回写到上下文，
+    /// 宿主可据此用 <c>ResumeAsync</c> 续跑。
+    /// </remarks>
+    private async Task EnsureResumableSessionAsync(AgentRunContext scope, CancellationToken ct)
+    {
+        if (scope.SessionId is not null || Sessions is null || !Options.EnableSessionMemory)
+        {
+            return;
+        }
+
+        var generated = $"suspended-{Guid.NewGuid():N}";
+
+        await Sessions.GetOrCreateAsync(generated, ct).ConfigureAwait(false);
+
+        scope.SessionId = generated;
+    }
+
+    /// <summary>
+    /// 判断某次工具调用的观测是否只在本次任务内有效。
+    /// </summary>
+    /// <param name="toolName">工具名。</param>
+    /// <returns>是临时观测返回 <see langword="true"/>。</returns>
+    private bool KeepsObservationTransient(string toolName)
+    {
+        try
+        {
+            return Tools.Resolve(toolName) is ITransientObservationTool { KeepsObservationTransient: true };
+        }
+        catch (ToolNotFoundException)
+        {
+            // 工具已被移除：按普通观测处理。
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 生成临时观测在会话历史中的占位说明。
+    /// </summary>
+    /// <param name="content">完整观测内容。</param>
+    /// <returns>占位说明文本。</returns>
+    private static string DescribeTransient(string content) =>
+        $"（临时观测未写入会话历史，共 {content.Length} 字符；如需再次查看请重新调用该工具。）";
+
+    /// <summary>
+    /// 找出本轮中等待人工输入的那次工具调用。
+    /// </summary>
+    /// <param name="toolCalls">本轮的工具调用集合。</param>
+    /// <param name="results">本轮的工具执行结果。</param>
+    /// <param name="pendingCall">找到时输出等待中的工具调用。</param>
+    /// <param name="question">找到时输出需要用户回答的问题。</param>
+    /// <returns>存在等待人工输入的调用时返回 <see langword="true"/>。</returns>
+    private static bool TryFindPendingInput(
+        IReadOnlyList<ToolCall> toolCalls,
+        IReadOnlyList<ToolResult> results,
+        out ToolCall pendingCall,
+        out string question)
+    {
+        for (var i = 0; i < results.Count; i++)
+        {
+            if (!string.Equals(results[i].ErrorName, ToolErrorNames.UserInputRequired, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var call = i < toolCalls.Count
+                ? toolCalls[i]
+                : new ToolCall { Id = results[i].ToolCallId, FunctionName = "unknown", ArgumentsJson = "{}" };
+
+            pendingCall = call;
+            question = results[i].Content;
+
+            return true;
+        }
+
+        pendingCall = new ToolCall { Id = string.Empty, FunctionName = string.Empty, ArgumentsJson = "{}" };
+        question = string.Empty;
+
+        return false;
     }
 
     private void RecordReasoning(
@@ -363,7 +482,8 @@ public sealed class ReActAgent : AgentBase
         IReadOnlyList<ToolCall> toolCalls,
         IReadOnlyList<ToolResult> results,
         AgentRunContext scope,
-        List<AgentStep> steps)
+        List<AgentStep> steps,
+        string? skipToolCallId = null)
     {
         var allFailed = results.Count > 0;
 
@@ -373,7 +493,25 @@ public sealed class ReActAgent : AgentBase
             var toolName = i < toolCalls.Count ? toolCalls[i].FunctionName : "unknown";
             var toolCallId = i < toolCalls.Count ? toolCalls[i].Id : result.ToolCallId;
 
-            AppendMessage(scope, ChatMessage.Tool(result.ToolCallId, result.Content));
+            // 等待人工输入的那次调用不写入观测：它的结果要等人工回答后才产生。
+            // 提前写入会让会话里出现两条同 id 的工具消息。
+            if (skipToolCallId is not null && string.Equals(toolCallId, skipToolCallId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (KeepsObservationTransient(toolName))
+            {
+                // 临时观测：本次任务内保留完整内容，写入会话历史时只留占位说明。
+                // 占位说明仍属于同一条工具结果消息，工具调用与结果的配对不受影响。
+                scope.AppendTransient(
+                    ChatMessage.Tool(result.ToolCallId, result.Content),
+                    ChatMessage.Tool(result.ToolCallId, DescribeTransient(result.Content)));
+            }
+            else
+            {
+                AppendMessage(scope, ChatMessage.Tool(result.ToolCallId, result.Content));
+            }
 
             var completedAt = DateTimeOffset.UtcNow;
 
@@ -436,7 +574,11 @@ public sealed class ReActAgent : AgentBase
         string? modelName,
         CancellationToken ct)
     {
-        AppendMessage(scope, ChatMessage.Assistant(content));
+        // 输出策略在写入会话与轨迹之前生效：
+        // 被拒绝的答案既不落盘也不出现在轨迹里。
+        var safeContent = await ApplyOutputPoliciesAsync(content, ct).ConfigureAwait(false);
+
+        AppendMessage(scope, ChatMessage.Assistant(safeContent));
 
         var totalUsage = usage.Build();
         var estimatedCost = CostEstimator?.Estimate(totalUsage, modelName);
@@ -445,7 +587,7 @@ public sealed class ReActAgent : AgentBase
         {
             Iteration = iteration,
             Phase = AgentStepPhase.FinalAnswer,
-            FinalAnswer = content,
+            FinalAnswer = safeContent,
             StartedAt = startedAt,
             CompletedAt = completedAt,
             Duration = completedAt - startedAt,
@@ -465,7 +607,7 @@ public sealed class ReActAgent : AgentBase
             Iteration = iteration,
             Name = terminationReason,
             TerminationReason = terminationReason,
-            FinalAnswer = content,
+            FinalAnswer = safeContent,
             Usage = totalUsage,
             EstimatedCost = estimatedCost,
             DurationMs = (completedAt - startedAt).TotalMilliseconds,
@@ -473,8 +615,8 @@ public sealed class ReActAgent : AgentBase
 
         await CommitSessionAsync(scope, ct).ConfigureAwait(false);
 
-        await NotifyFinalAnswerAsync(content, ct).ConfigureAwait(false);
+        await NotifyFinalAnswerAsync(safeContent, ct).ConfigureAwait(false);
 
-        return BuildResult(content, steps, totalUsage, iteration + 1, scope.SessionId, modelName);
+        return BuildResult(safeContent, steps, totalUsage, iteration + 1, scope.SessionId, modelName);
     }
 }
