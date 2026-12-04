@@ -43,7 +43,7 @@ public sealed record LoadSkillParameters
 /// <see cref="ToolExecutionException"/>，由执行器转换为错误观测回喂模型。</para>
 /// </remarks>
 [Tool]
-public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>
+public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObservationTool
 {
     private const int MaxResourceBytes = 1024 * 1024;
 
@@ -69,6 +69,17 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>
     /// 获取工具名称。
     /// </summary>
     public override string Name => "load_skill";
+
+    /// <summary>
+    /// 获取该工具的观测是否只在本次任务内有效。
+    /// </summary>
+    /// <remarks>
+    /// 技能正文体积大且只在当前任务里有意义：写进会话历史后，
+    /// 它会在后续每一轮持续占用上下文，与滚动摘要的成本互相放大。
+    /// 因此正文只在本次任务内可见，会话历史里只留占位说明，
+    /// 模型需要时可再次调用本工具重新加载。
+    /// </remarks>
+    public bool KeepsObservationTransient => true;
 
     /// <summary>
     /// 获取工具用途说明。

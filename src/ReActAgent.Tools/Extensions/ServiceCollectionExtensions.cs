@@ -45,6 +45,11 @@ public static class ServiceCollectionExtensions
             registry.Register(new ListDirectoryTool(options));
             registry.Register(new HttpTool(options));
 
+            if (options.EnableAskUserTool)
+            {
+                registry.Register(new AskUserTool());
+            }
+
             if (options.EnableShellTool)
             {
                 registry.Register(new ShellTool(options));

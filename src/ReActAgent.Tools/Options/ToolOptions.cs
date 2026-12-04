@@ -50,6 +50,17 @@ public sealed class ToolOptions
     public bool EnableShellTool { get; set; }
 
     /// <summary>
+    /// 获取或设置是否启用向用户提问的工具。
+    /// </summary>
+    /// <remarks>
+    /// <para>默认启用。启用后模型在信息不足时可以主动提问，
+    /// Agent 会进入挂起状态等待人工输入。</para>
+    /// <para>宿主必须能处理 <see cref="Abstractions.Models.AgentRunState.Suspended"/>：
+    /// 不处理挂起状态的宿主会让会话停在等待输入的状态。</para>
+    /// </remarks>
+    public bool EnableAskUserTool { get; set; } = true;
+
+    /// <summary>
     /// 获取或设置文件工具允许读取的最大文件字节数。
     /// </summary>
     public int MaxFileSizeBytes { get; set; } = 1_048_576;
