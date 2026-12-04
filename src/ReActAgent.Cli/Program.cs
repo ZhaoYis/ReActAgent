@@ -17,6 +17,7 @@ using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Soul;
+using ReActAgent.Core.Termination;
 using ReActAgent.Mcp;
 using ReActAgent.OpenAI;
 using ReActAgent.OpenAI.Extensions;
@@ -68,6 +69,7 @@ internal static class Program
         var tracingOptions = provider.GetRequiredService<IOptions<TracingOptions>>().Value;
 
         var toolRegistry = provider.GetRequiredService<IToolRegistry>();
+        var subAgents = provider.GetService<ISubAgentRegistry>();
         var sessionStore = provider.GetRequiredService<ISessionStore>();
         var grants = provider.GetRequiredService<IToolGrantStore>();
         var sessionOptions = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
@@ -99,7 +101,7 @@ internal static class Program
         try
         {
             return cli.Input is null
-                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, grants, tracingOptions, cli.SessionId, cts.Token).ConfigureAwait(false)
+                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, grants, tracingOptions, subAgents, cli.SessionId, cts.Token).ConfigureAwait(false)
                 : await RunSingleTurnAsync(agent, cli, renderer, tracingOptions, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -130,6 +132,87 @@ internal static class Program
             Console.Error.WriteLine($"执行失败：{ex.Message}");
             return 1;
         }
+    }
+
+    /// <summary>
+    /// 创建一个子代理实例。
+    /// </summary>
+    /// <param name="provider">服务提供者，用于取模型与工具来源。</param>
+    /// <param name="config">子代理配置。</param>
+    /// <param name="mcpRegistry">MCP 工具注册表；为 <see langword="null"/> 时不并入。</param>
+    /// <returns>构造好的子代理。</returns>
+    /// <remarks>
+    /// 子代理的工具集合**不含委派与转交工具**：
+    /// 两个代理互相委派会让成本无界，因此委派只允许一层。
+    /// </remarks>
+    private static IAgent CreateSubAgent(
+        IServiceProvider provider,
+        SubAgentConfig config,
+        McpToolRegistry? mcpRegistry)
+    {
+        var model = provider.GetRequiredService<IChatModel>();
+        var agentOptions = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
+
+        var toolRegistries = new List<IToolRegistry>
+        {
+            provider.GetRequiredService<ToolRegistry>(),
+            provider.GetRequiredService<SkillToolRegistry>(),
+        };
+
+        if (mcpRegistry is not null)
+        {
+            toolRegistries.Add(mcpRegistry);
+        }
+
+        var tools = new CompositeToolRegistry(toolRegistries);
+
+        var options = new AgentOptions
+        {
+            Mode = agentOptions.Mode,
+            MaxIterations = agentOptions.MaxIterations,
+            MaxModelRetries = agentOptions.MaxModelRetries,
+            RetryBaseDelay = agentOptions.RetryBaseDelay,
+            Temperature = agentOptions.Temperature,
+            MaxTokens = agentOptions.MaxTokens,
+            Stream = agentOptions.Stream,
+            ParallelToolCalls = agentOptions.ParallelToolCalls,
+            MaxConsecutiveErrors = agentOptions.MaxConsecutiveErrors,
+            ToolTimeout = agentOptions.ToolTimeout,
+            MaxToolOutputChars = agentOptions.MaxToolOutputChars,
+            MaxContextChars = agentOptions.MaxContextChars,
+            MaxContextTokens = agentOptions.MaxContextTokens,
+            TaskTimeout = agentOptions.TaskTimeout,
+            SystemPrompt = string.IsNullOrWhiteSpace(config.SystemPrompt)
+                ? agentOptions.SystemPrompt
+                : config.SystemPrompt,
+        };
+
+        var termination = new CompositeTerminationStrategy(
+        [
+            new FinalAnswerTerminationStrategy(),
+            new MaxIterationsTerminationStrategy(options.MaxIterations),
+            new ConsecutiveErrorTerminationStrategy(options.MaxConsecutiveErrors),
+        ]);
+
+        var executor = new ToolExecutor(
+            tools,
+            new ToolExecutionOptions
+            {
+                Timeout = options.ToolTimeout,
+                AllowParallel = options.ParallelToolCalls,
+                MaxOutputChars = options.MaxToolOutputChars,
+            },
+            collaborators: new ToolExecutionCollaborators(
+                Confirmation: provider.GetService<IConfirmationProvider>()));
+
+        return new ReActAgent.Core.ReActAgent(
+            ReasoningStrategyFactory.Create(options.Mode, model, options),
+            tools,
+            termination,
+            executor,
+            new ReActPromptBuilder(options.Mode),
+            new ExponentialBackoffRetryPolicy(options.MaxModelRetries, options.RetryBaseDelay),
+            options);
     }
 
     /// <summary>
@@ -306,7 +389,25 @@ internal static class Program
             configuration.GetSection(SkillOptions.SectionName).Bind(options);
         });
 
-        // 工具来源合并：内置工具 → 技能工具 → MCP 工具。
+        // 子代理：配置里声明名称、职责与系统提示词；实例在首次被委派时才创建。
+        var subAgentConfigs = configuration
+            .GetSection(SubAgentOptions.SectionName)
+            .Get<List<SubAgentConfig>>() ?? [];
+
+        if (subAgentConfigs.Count > 0)
+        {
+            services.AddSubAgents(sp => subAgentConfigs
+                .Where(c => !string.IsNullOrWhiteSpace(c.Name))
+                .Select(c => new SubAgentRegistration(
+                    c.Name,
+                    c.Description ?? string.Empty,
+                    provider => CreateSubAgent(provider, c, mcpRegistry)))
+                .ToArray());
+
+            services.AddSubAgentTools();
+        }
+
+        // 工具来源合并：内置工具 → 技能工具 → MCP 工具 → 子代理委派工具。
         // 前者优先，因此内置工具不会被同名工具覆盖。
         services.AddSingleton<IToolRegistry>(sp =>
         {
@@ -319,6 +420,15 @@ internal static class Program
             if (mcpRegistry is not null)
             {
                 registries.Add(mcpRegistry);
+            }
+
+            // 委派工具单独放在最后：它只在配置了子代理时存在，
+            // 且不应出现在子代理自己的工具集合里。
+            var subAgentTools = sp.GetService<SubAgentToolRegistry>();
+
+            if (subAgentTools is not null)
+            {
+                registries.Add(subAgentTools);
             }
 
             return new CompositeToolRegistry(registries);
@@ -496,6 +606,7 @@ internal static class Program
     /// <param name="sessionStore">会话存储，用于列举与删除会话。</param>
     /// <param name="grants">会话级工具授权记录。</param>
     /// <param name="tracing">轨迹配置。</param>
+    /// <param name="subAgents">子代理注册表；用于解析转交目标。</param>
     /// <param name="initialSessionId">初始会话标识。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>进程退出码。</returns>
@@ -506,6 +617,7 @@ internal static class Program
         ISessionStore sessionStore,
         IToolGrantStore grants,
         TracingOptions tracing,
+        ISubAgentRegistry? subAgents,
         string? initialSessionId,
         CancellationToken ct)
     {
@@ -521,6 +633,9 @@ internal static class Program
         Console.WriteLine();
 
         var sessionId = initialSessionId;
+
+        // 转交会切换当前对话的代理：子代理接手后，后续输入都发给它。
+        var currentAgent = agent;
 
         while (!ct.IsCancellationRequested)
         {
@@ -605,11 +720,22 @@ internal static class Program
             renderer.Reset();
 
             var result = sessionId is null
-                ? await agent.RunAsync(line, ct).ConfigureAwait(false)
-                : await agent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
+                ? await currentAgent.RunAsync(line, ct).ConfigureAwait(false)
+                : await currentAgent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
 
             // 模型反问时：收集回答后从挂起点续跑，并把回答归入当前会话。
-            result = await ResolveSuspensionAsync(agent, result, ct).ConfigureAwait(false);
+            result = await ResolveSuspensionAsync(currentAgent, result, ct).ConfigureAwait(false);
+
+            if (result.HandoffTarget is { } handoffTarget)
+            {
+                var next = ResolveHandoffTarget(subAgents, handoffTarget);
+
+                if (next is not null)
+                {
+                    currentAgent = next;
+                    Console.WriteLine($"已转交给子代理：{handoffTarget}");
+                }
+            }
 
             if (result.State == AgentRunState.Suspended && result.SessionId is { } suspendedSession)
             {
@@ -626,6 +752,31 @@ internal static class Program
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// 解析转交目标对应的代理。
+    /// </summary>
+    /// <param name="subAgents">子代理注册表；未配置子代理时为 <see langword="null"/>。</param>
+    /// <param name="target">目标代理名称。</param>
+    /// <returns>目标代理；无法解析时返回 <see langword="null"/> 并给出提示。</returns>
+    private static IAgent? ResolveHandoffTarget(ISubAgentRegistry? subAgents, string target)
+    {
+        if (subAgents is null)
+        {
+            Console.WriteLine($"无法转交：当前未配置子代理（目标 '{target}'）。");
+            return null;
+        }
+
+        try
+        {
+            return subAgents.Resolve(target);
+        }
+        catch (ToolNotFoundException)
+        {
+            Console.WriteLine($"无法转交：未找到子代理 '{target}'。");
+            return null;
+        }
     }
 
     /// <summary>
