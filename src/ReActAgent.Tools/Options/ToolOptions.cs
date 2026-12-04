@@ -73,11 +73,34 @@ public sealed class ToolOptions
     /// 获取 Shell 工具的命令黑名单。
     /// </summary>
     /// <remarks>
-    /// 黑名单按命令名匹配，命中即拒绝执行。默认已包含删除与关机类危险命令。
+    /// <para>黑名单按命令名匹配，命中即拒绝执行。默认已包含删除与关机类危险命令，
+    /// 以及 shell 解释器与进程启动器——后者是绕过命令名黑名单的通用入口
+    /// （例如 <c>sh -c "rm -rf /"</c>）。</para>
+    /// <para>黑名单按**命令名**匹配，因此挡不住参数层面的破坏性用法
+    /// （<c>find -delete</c>、<c>sed -i</c>、<c>python -c</c>）。
+    /// 需要这类约束时改用 <see cref="ShellAllowedCommands"/> 允许列表。</para>
     /// </remarks>
     public IList<string> ShellCommandBlacklist { get; } =
     [
         "rm", "rmdir", "del", "format", "mkfs", "shutdown", "reboot", "halt",
         "dd", "chown", "chmod", "kill", "killall", "mv", "curl", "wget",
+
+        // 解释器与进程启动器：它们能把任意命令包在参数里执行，
+        // 是命令名黑名单最常见的绕过入口。
+        "sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh",
+        "env", "xargs", "nohup", "setsid",
+        "sudo", "doas", "timeout", "nice", "ionice",
     ];
+
+    /// <summary>
+    /// 获取 Shell 工具的命令允许列表。
+    /// </summary>
+    /// <remarks>
+    /// <para>列表为空时（默认）沿用 <see cref="ShellCommandBlacklist"/> 的黑名单语义。</para>
+    /// <para>列表非空时启用**允许列表模式**：只有名单内的命令名可以执行，
+    /// 黑名单让位于这份显式授权。此时命令是否危险完全由名单决定，
+    /// 因此需要多严有多严——参数层面的破坏性用法也挡得住。</para>
+    /// <para>命令名按不含目录的文件名匹配，忽略大小写。</para>
+    /// </remarks>
+    public IList<string> ShellAllowedCommands { get; } = [];
 }
