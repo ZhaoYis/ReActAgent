@@ -58,4 +58,14 @@ public sealed record AgentResult
     /// 仅在 <see cref="State"/> 为 <see cref="AgentRunState.Suspended"/> 时有值。
     /// </remarks>
     public string? PendingQuestion { get; init; }
+
+    /// <summary>
+    /// 获取本轮转交的目标代理名称。
+    /// </summary>
+    /// <remarks>
+    /// <para>非空表示本轮不是"给出最终答案"，而是把控制权交给另一个代理：
+    /// <see cref="Content"/> 此时是转交说明，而不是最终答案。</para>
+    /// <para>宿主据此把下一轮输入路由给目标代理。</para>
+    /// </remarks>
+    public string? HandoffTarget { get; init; }
 }

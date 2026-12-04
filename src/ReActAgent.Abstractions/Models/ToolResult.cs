@@ -49,6 +49,17 @@ public sealed record ToolResult
     public int? OutputLength { get; init; }
 
     /// <summary>
+    /// 获取本次结果要求转交的目标代理名称。
+    /// </summary>
+    /// <remarks>
+    /// <para>非空表示该工具要求把控制权交给另一个代理，
+    /// 执行器会终止本轮推理并把该字段透传给调用方。</para>
+    /// <para>这是工具与 Agent 之间传递"转交意图"的唯一通道：
+    /// 内容文本无法可靠地表达结构化意图。</para>
+    /// </remarks>
+    public string? HandoffTarget { get; init; }
+
+    /// <summary>
     /// 创建一条表示成功的工具结果。
     /// </summary>
     /// <param name="toolCallId">被回应的工具调用标识。</param>
