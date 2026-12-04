@@ -639,3 +639,35 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 
 - 构建零警告；`dotnet format --verify-no-changes` 通过。
 - 单元测试由 627 增至 637（新增宿主端点与 SSE 帧 10）。
+
+## 19. 可观测导出（OTLP）（2026-12 第 4 轮）
+
+计划见 [REMAINING_ITEMS_PLAN.md](REMAINING_ITEMS_PLAN.md) 的 H2。
+
+| 内容 | 说明 |
+|---|---|
+| 新项目 `src/ReActAgent.OpenTelemetry` | 手写 OTLP/HTTP + JSON 的 span 导出，**零第三方依赖** |
+| `OtlpEventMapper` | `TraceEvent` → 跨度：以 `TurnStart` 划分轨迹，轮次跨度为父，其余事件挂在它下面 |
+| `OtlpTraceSink` | 批量攒批（`BatchSize` / `FlushIntervalMs`）+ 后台发送；失败只记日志 |
+| `OtlpTraceOptions` | 端点、请求头、超时、批量大小、服务名；默认关闭 |
+
+### 19.1 设计取舍
+
+- **不引入 OpenTelemetry SDK**：协议只用到 span 导出这一小段，
+  手写避免为一处导出拖入整套依赖树；代价是不支持 metrics、logs 与 gRPC 传输。
+- **导出失败不影响主流程**：观测数据不值得让任务失败，因此只记日志。
+- **标识与时间戳按协议要求**：轨迹标识 16 字节、跨度标识 8 字节的十六进制；
+  时间戳用字符串承载纳秒，避免 JSON 数字精度损失。
+
+### 19.2 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 只支持 OTLP/HTTP + JSON | 不含 gRPC、metrics、logs |
+| 轨迹划分依赖 `TurnStart` | 并发执行时事件会交错，建议按执行隔离输出目标 |
+| 崩溃会丢最后一批 | 攒批发送的固有代价，可把 `BatchSize` 调小 |
+
+### 19.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过。
+- 单元测试由 637 增至 645（新增 OTLP 映射与发送 8）。

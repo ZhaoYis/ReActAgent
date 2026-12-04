@@ -915,6 +915,37 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
 - **挂起状态会透出**：模型反问时 `state` 为 `suspended` 且带 `pendingQuestion`，
   宿主收集到回答后带 `sessionId` 再次调用即可续跑。
 
+## 9.7 可观测导出（OTLP）
+
+`src/ReActAgent.OpenTelemetry` 把轨迹事件按 **OTLP/HTTP + JSON** 协议发往观测后端。
+刻意不引入 OpenTelemetry SDK：协议只用到本项目需要的一小段，手写可以避免为一处导出
+拖入整套依赖树。
+
+```csharp
+services.AddOtlpTraceExport(options =>
+{
+    options.Enabled = true;
+    options.Endpoint = "http://127.0.0.1:4318/v1/traces";
+    options.Headers["Authorization"] = "Bearer ...";
+});
+```
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `Enabled` | `false` | 是否启用导出 |
+| `Endpoint` | `http://127.0.0.1:4318/v1/traces` | OTLP 接收端 |
+| `Headers` | 空 | 附加请求头（如鉴权） |
+| `TimeoutSeconds` | `10` | 单次请求超时 |
+| `BatchSize` | `64` | 攒够多少个跨度发送一次 |
+| `FlushIntervalMs` | `5000` | 最长攒批时长 |
+| `ServiceName` | `react-agent` | 写入资源的 `service.name` |
+
+要点：
+
+- **只覆盖 span 导出**：不含 metrics、logs 与 gRPC 传输。
+- **导出失败不影响主流程**：失败只记日志。
+- **以 `TurnStart` 划分轨迹**：并发执行时建议为每次执行使用独立的输出目标。
+
 ## 10. 排查
 
 | 现象 | 排查方向 |
