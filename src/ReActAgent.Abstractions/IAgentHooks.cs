@@ -61,4 +61,19 @@ public interface IAgentHooks
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步通知操作的任务。</returns>
     Task OnFinalAnswerAsync(string answer, CancellationToken ct = default);
+
+    /// <summary>
+    /// 在最终答案交付前被调用，允许宿主改写答案或拒绝交付。
+    /// </summary>
+    /// <param name="answer">模型给出的最终答案（已脱敏）。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>改写后的答案；返回 <see langword="null"/> 表示拒绝交付该答案。</returns>
+    /// <remarks>
+    /// <para><b>改写范围受限：</b>只允许改写最终答案这一条消息。
+    /// 带工具调用的 assistant 消息与工具结果消息不在可改写范围内——
+    /// 改写它们会破坏"每个工具调用都有对应结果"的配对关系，
+    /// 造成协议层面的非法序列。</para>
+    /// <para>拒绝交付时任务以护栏拒绝结束，不会把被拒绝的答案返回给调用方。</para>
+    /// </remarks>
+    Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default);
 }

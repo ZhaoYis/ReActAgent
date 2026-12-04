@@ -65,4 +65,13 @@ public sealed class NoOpAgentHooks : IAgentHooks
     /// <returns>已完成的任务。</returns>
     public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default) =>
         Task.CompletedTask;
+
+    /// <summary>
+    /// 在最终答案交付前被调用；默认原样返回，不做任何改写。
+    /// </summary>
+    /// <param name="answer">模型给出的最终答案。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>原样返回 <paramref name="answer"/>。</returns>
+    public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+        Task.FromResult<string?>(answer);
 }
