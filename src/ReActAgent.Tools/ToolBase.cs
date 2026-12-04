@@ -49,6 +49,26 @@ public abstract class ToolBase<TParameters> : ITool
         ArgumentNullException.ThrowIfNull(call);
 
         var parameters = ParseParameters(call.ArgumentsJson);
+
+        return await ExecuteCoreAsync(call, parameters, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 执行工具的具体逻辑并构造结果。
+    /// </summary>
+    /// <param name="call">工具调用。</param>
+    /// <param name="parameters">已解析的参数对象。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>工具执行结果。</returns>
+    /// <remarks>
+    /// 默认实现把 <see cref="ExecuteAsync(TParameters, CancellationToken)"/> 的文本
+    /// 包成成功结果。需要携带额外结构化信息（例如转交目标）的工具应覆盖本方法。
+    /// </remarks>
+    protected virtual async Task<ToolResult> ExecuteCoreAsync(
+        ToolCall call,
+        TParameters parameters,
+        CancellationToken ct)
+    {
         var content = await ExecuteAsync(parameters, ct).ConfigureAwait(false);
 
         return ToolResult.Success(call.Id, content);
