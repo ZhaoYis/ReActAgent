@@ -251,6 +251,36 @@ public sealed class FileSystemSessionStoreTests
     }
 
     [Fact]
+    public async Task 挂起状态_落盘后重新读取仍然保留()
+    {
+        using var sandbox = new TempSandbox();
+        var store = new FileSystemSessionStore(sandbox.Root);
+
+        await store.SaveAsync(new AgentSession
+        {
+            SessionId = "suspended",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            Messages = [ChatMessage.User("开始")],
+            State = AgentSessionState.Suspended,
+            PendingToolCall = new ToolCall
+            {
+                Id = "call_1",
+                FunctionName = "ask_user",
+                ArgumentsJson = """{"question":"哪个？"}""",
+            },
+        });
+
+        // 跨进程续跑的前提：挂起信息必须真的落在磁盘上。
+        var loaded = await store.GetOrCreateAsync("suspended");
+
+        loaded.State.Should().Be(AgentSessionState.Suspended);
+        loaded.PendingToolCall.Should().NotBeNull();
+        loaded.PendingToolCall!.Id.Should().Be("call_1");
+        loaded.PendingToolCall.FunctionName.Should().Be("ask_user");
+    }
+
+    [Fact]
     public async Task 元数据_往返后保持不变()
     {
         using var sandbox = new TempSandbox();
