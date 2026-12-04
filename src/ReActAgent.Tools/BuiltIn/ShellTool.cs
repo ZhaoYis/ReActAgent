@@ -19,6 +19,12 @@ public sealed record ShellCommandParameters
     [Required]
     [Description("要执行的命令及其参数，例如 ls -la；不支持管道与重定向")]
     public string Command { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 获取是否在后台执行。
+    /// </summary>
+    [Description("是否在后台执行：true 表示立即返回任务号，稍后用 get_job_status 查询结果")]
+    public bool Background { get; init; }
 }
 
 /// <summary>
@@ -37,16 +43,21 @@ public sealed record ShellCommandParameters
 public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetadata
 {
     private readonly ToolOptions _options;
+    private readonly IJobRegistry? _jobs;
 
     /// <summary>
     /// 使用给定的工具配置初始化工具。
     /// </summary>
     /// <param name="options">工具配置，提供开关、黑名单与超时设置。</param>
-    public ShellTool(ToolOptions options)
+    /// <param name="jobs">
+    /// 任务登记表；为 <see langword="null"/> 时不支持后台执行。
+    /// </param>
+    public ShellTool(ToolOptions options, IJobRegistry? jobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         _options = options;
+        _jobs = jobs;
     }
 
     /// <summary>
@@ -96,6 +107,11 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
         foreach (var argument in arguments.Skip(1))
         {
             startInfo.ArgumentList.Add(argument);
+        }
+
+        if (parameters.Background)
+        {
+            return await StartBackgroundAsync(startInfo, parameters.Command).ConfigureAwait(false);
         }
 
         using var process = new Process { StartInfo = startInfo };
@@ -151,6 +167,98 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
         }
 
         return output.ToString();
+    }
+
+    /// <summary>
+    /// 在后台启动命令并登记任务。
+    /// </summary>
+    /// <param name="startInfo">进程启动参数。</param>
+    /// <param name="command">命令文本，用于任务描述。</param>
+    /// <returns>带任务号的提示文本。</returns>
+    /// <exception cref="ToolExecutionException">未配置任务登记表或进程启动失败时抛出。</exception>
+    private async Task<string> StartBackgroundAsync(ProcessStartInfo startInfo, string command)
+    {
+        if (_jobs is null)
+        {
+            throw new ToolExecutionException("后台执行需要任务登记表：宿主未注册 IJobRegistry。", null)
+            {
+                ToolName = Name,
+            };
+        }
+
+        var process = new Process { StartInfo = startInfo };
+
+        try
+        {
+            process.Start();
+        }
+        catch (Exception ex)
+        {
+            process.Dispose();
+            throw new ToolExecutionException($"无法启动命令 '{startInfo.FileName}'：{ex.Message}", ex) { ToolName = Name };
+        }
+
+        var job = await _jobs.RegisterAsync(new JobInfo
+        {
+            ToolName = Name,
+            Description = command,
+            Status = JobStatus.Running,
+            StartedAt = DateTimeOffset.UtcNow,
+        }).ConfigureAwait(false);
+
+        // 进程与登记表都是进程级资源：后台任务负责收尾并更新状态。
+        _ = Task.Run(() => CompleteBackgroundJobAsync(process, job.Id));
+
+        return $"任务已启动，任务号 {job.Id}。用 get_job_status 查询进度与结果。";
+    }
+
+    /// <summary>
+    /// 等待后台命令结束并更新任务状态。
+    /// </summary>
+    /// <param name="process">目标进程。</param>
+    /// <param name="jobId">任务标识。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    private async Task CompleteBackgroundJobAsync(Process process, string jobId)
+    {
+        try
+        {
+            await process.WaitForExitAsync().ConfigureAwait(false);
+
+            var stdout = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+            var stderr = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
+
+            var output = new StringBuilder();
+            output.Append("退出码：").Append(process.ExitCode).Append(Environment.NewLine);
+
+            if (!string.IsNullOrWhiteSpace(stdout))
+            {
+                output.Append("标准输出：").Append(Environment.NewLine).Append(stdout).Append(Environment.NewLine);
+            }
+
+            if (!string.IsNullOrWhiteSpace(stderr))
+            {
+                output.Append("错误输出：").Append(Environment.NewLine).Append(stderr);
+            }
+
+            if (_jobs is not null)
+            {
+                await _jobs.UpdateAsync(
+                    jobId,
+                    process.ExitCode == 0 ? JobStatus.Succeeded : JobStatus.Failed,
+                    output.ToString()).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_jobs is not null)
+            {
+                await _jobs.UpdateAsync(jobId, JobStatus.Failed, ex.Message).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            process.Dispose();
+        }
     }
 
     /// <summary>

@@ -1,0 +1,94 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Exceptions;
+using ReActAgent.Abstractions.Models;
+
+namespace ReActAgent.Tools.BuiltIn;
+
+/// <summary>
+/// 查询任务状态的工具参数。
+/// </summary>
+public sealed record JobStatusParameters
+{
+    /// <summary>
+    /// 获取任务标识。
+    /// </summary>
+    [Required]
+    [Description("任务标识，由启动任务的工具返回")]
+    public string JobId { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// 查询长时任务状态的工具。
+/// </summary>
+/// <remarks>
+/// <para><b>作用：</b>让模型在后续轮次里查询后台任务的进度与结果。</para>
+/// <para><b>副作用：</b>无。只读登记表。</para>
+/// <para><b>失败条件：</b>任务号为空或查不到时抛出 <see cref="ToolExecutionException"/>。</para>
+/// </remarks>
+[Tool]
+public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
+{
+    private readonly IJobRegistry _jobs;
+
+    /// <summary>
+    /// 使用给定的任务登记表初始化工具。
+    /// </summary>
+    /// <param name="jobs">任务登记表。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="jobs"/> 为 <see langword="null"/> 时抛出。</exception>
+    public GetJobStatusTool(IJobRegistry jobs)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+
+        _jobs = jobs;
+    }
+
+    /// <inheritdoc />
+    public override string Name => "get_job_status";
+
+    /// <inheritdoc />
+    public override string Description =>
+        "查询一个后台任务的状态与结果。任务号由启动任务的工具返回。";
+
+    /// <summary>
+    /// 查询任务状态。
+    /// </summary>
+    /// <param name="parameters">工具参数，包含任务标识。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>任务状态文本。</returns>
+    /// <exception cref="ToolExecutionException">任务号为空或查不到任务时抛出。</exception>
+    protected override async Task<string> ExecuteAsync(JobStatusParameters parameters, CancellationToken ct)
+    {
+        var jobId = parameters.JobId?.Trim();
+
+        if (string.IsNullOrEmpty(jobId))
+        {
+            throw new ToolExecutionException("任务号不能为空。", null) { ToolName = Name };
+        }
+
+        var job = await _jobs.GetAsync(jobId, ct).ConfigureAwait(false);
+
+        if (job is null)
+        {
+            throw new ToolExecutionException($"未找到任务 '{jobId}'。", null) { ToolName = Name };
+        }
+
+        var status = job.Status switch
+        {
+            JobStatus.Running => "运行中",
+            JobStatus.Succeeded => "已完成",
+            JobStatus.Failed => "失败",
+            _ => job.Status.ToString(),
+        };
+
+        var text = $"任务 {job.Id}：{status}（耗时 {job.Duration?.TotalSeconds.ToString("0.#") ?? "-"} 秒）";
+
+        if (!string.IsNullOrWhiteSpace(job.Output))
+        {
+            text += Environment.NewLine + job.Output;
+        }
+
+        return text;
+    }
+}
