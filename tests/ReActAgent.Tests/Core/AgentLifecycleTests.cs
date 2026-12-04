@@ -40,7 +40,7 @@ public sealed class AgentLifecycleTests
     }
 
     [Fact]
-    public async Task RunAsync_正常收敛_结果携带用量轮次会话与费用()
+    public async Task ResumeAsync_正常收敛_结果携带用量轮次会话与费用()
     {
         var store = new InMemorySessionStore();
         var model = new ScriptedChatModel().EnqueueText("答案");
@@ -84,5 +84,28 @@ public sealed class AgentLifecycleTests
         types.First().Should().Be(TraceEventType.TurnStart);
         types.Last().Should().Be(TraceEventType.TurnEnd);
         types.Should().Contain(TraceEventType.ModelCall);
+    }
+
+    [Fact]
+    public async Task ResumeAsync_含工具调用_助手与观测消息一并提交进会话()
+    {
+        var store = new InMemorySessionStore();
+        var model = new ScriptedChatModel()
+            .EnqueueToolCall("echo", "{}")
+            .EnqueueText("完成");
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false },
+            sessions: store);
+
+        await agent.ResumeAsync("s", "问题");
+
+        var session = await store.GetOrCreateAsync("s");
+
+        // 追加的消息经基类入口落进同一份历史，顺序为助手消息、工具观测、最终答案。
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.ToolCalls.Count > 0);
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Tool);
+        session.Messages.Last().Role.Should().Be(ChatRole.Assistant);
     }
 }
