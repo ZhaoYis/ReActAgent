@@ -885,6 +885,36 @@ public sealed class RedactHooks : IAgentHooks
 改写范围**只限最终答案这一条消息**：带工具调用的 assistant 消息与工具结果消息不可改写，
 否则会破坏"每个工具调用都有对应结果"的配对关系。
 
+## 9.6 服务化宿主（HTTP + SSE）
+
+`src/ReActAgent.Hosting` 把 Agent 暴露成 HTTP 接口，只依赖 ASP.NET Core 共享框架，
+不引入任何第三方 NuGet 包。
+
+```bash
+OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
+  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+```
+
+| 端点 | 说明 |
+|---|---|
+| `POST /chat` | 同步返回最终答案、迭代轮数、token 用量与估算费用 |
+| `POST /chat/stream` | SSE 推送：`delta`（内容增量）、`event`（轨迹事件）、`done`（最终结果） |
+| `GET /health` | 存活检查 |
+
+请求体：
+
+```json
+{ "input": "你好", "sessionId": "可选的会话标识" }
+```
+
+要点：
+
+- **每个请求一个 Agent 实例**：流式响应需要按请求隔离的轨迹输出目标，
+  否则并发请求的事件会互相串台。
+- **失败不返回空成功**：输入为空返回 400，模型调用失败返回 502 并附原因。
+- **挂起状态会透出**：模型反问时 `state` 为 `suspended` 且带 `pendingQuestion`，
+  宿主收集到回答后带 `sessionId` 再次调用即可续跑。
+
 ## 10. 排查
 
 | 现象 | 排查方向 |

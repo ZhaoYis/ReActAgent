@@ -613,3 +613,29 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 
 - 构建零警告；`dotnet format --verify-no-changes` 通过。
 - 单元测试由 618 增至 627（新增规划与自检 9）。
+
+## 18. 服务化宿主（2026-12 第 4 轮）
+
+计划见 [REMAINING_ITEMS_PLAN.md](REMAINING_ITEMS_PLAN.md) 的 H1。
+
+| 内容 | 说明 |
+|---|---|
+| 新项目 `src/ReActAgent.Hosting` | 只依赖 ASP.NET Core 共享框架（`FrameworkReference`），零第三方 NuGet 包 |
+| `POST /chat` | 同步返回最终答案、迭代轮数、token 用量、估算费用与执行状态 |
+| `POST /chat/stream` | SSE 推送三类事件：`delta`（内容增量）、`event`（轨迹事件）、`done`（最终结果） |
+| `GET /health` | 存活检查 |
+| `HostingAgentFactory` | 按请求创建 Agent：流式响应需要按请求隔离的轨迹输出目标，共用单例会让并发请求串台 |
+| `SseTraceSink` | 轨迹回调是同步的、HTTP 写出是异步的，因此先入队再由后台任务统一写出 |
+
+### 18.1 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 只覆盖对话端点 | 不含鉴权、限流、多租户；生产化需要宿主自行补齐 |
+| 无鉴权 | 端点默认匿名开放，接入外部前必须由宿主加一层鉴权 |
+| 挂起未闭环 | 接口会透出 `suspended` 状态与问题，但续跑流程由宿主负责 |
+
+### 18.2 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过。
+- 单元测试由 627 增至 637（新增宿主端点与 SSE 帧 10）。
