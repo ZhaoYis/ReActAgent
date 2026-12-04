@@ -31,6 +31,7 @@ public static class TestAgentFactory
     /// <param name="souls">灵魂来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
     /// <param name="inputGuardrails">输入侧护栏；为 <see langword="null"/> 时不检查输入。</param>
     /// <param name="outputGuardrails">输出侧护栏；为 <see langword="null"/> 时不检查输出。</param>
+    /// <param name="approvalOptions">工具审批策略；为 <see langword="null"/> 时采用默认策略。</param>
     /// <returns>构造好的 Agent。</returns>
     public static ReActAgent.Core.ReActAgent Create(
         IChatModel model,
@@ -44,7 +45,8 @@ public static class TestAgentFactory
         CostEstimator? costEstimator = null,
         ISoulProvider? souls = null,
         IReadOnlyList<IInputGuardrail>? inputGuardrails = null,
-        IReadOnlyList<IOutputGuardrail>? outputGuardrails = null)
+        IReadOnlyList<IOutputGuardrail>? outputGuardrails = null,
+        ToolApprovalOptions? approvalOptions = null)
     {
         options ??= new AgentOptions();
         options.Mode = mode;
@@ -63,7 +65,7 @@ public static class TestAgentFactory
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
             MaxOutputChars = options.MaxToolOutputChars,
-        }, collaborators: new ToolExecutionCollaborators(Hooks: hooks));
+        }, collaborators: new ToolExecutionCollaborators(Hooks: hooks), approvalOptions: approvalOptions);
 
         return new ReActAgent.Core.ReActAgent(
             strategy,
