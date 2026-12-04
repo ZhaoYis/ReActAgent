@@ -50,7 +50,12 @@ public sealed class InMemoryJobRegistry : IJobRegistry
         _idFactory = idFactory;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 登记一个任务。
+    /// </summary>
+    /// <param name="job">任务信息；任务标识为空时由本实现生成。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>登记后的任务信息，含最终的任务标识。</returns>
     public Task<JobInfo> RegisterAsync(JobInfo job, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(job);
@@ -68,7 +73,14 @@ public sealed class InMemoryJobRegistry : IJobRegistry
         return Task.FromResult(registered);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 更新任务状态与输出。
+    /// </summary>
+    /// <param name="jobId">任务标识。</param>
+    /// <param name="status">新的状态；非运行中即视为已结束并记录完成时刻。</param>
+    /// <param name="output">输出摘要。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>更新后的任务信息；任务不存在时返回 <see langword="null"/>。</returns>
     public Task<JobInfo?> UpdateAsync(
         string jobId,
         JobStatus status,
@@ -97,7 +109,12 @@ public sealed class InMemoryJobRegistry : IJobRegistry
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 查询任务。
+    /// </summary>
+    /// <param name="jobId">任务标识。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>任务信息；不存在或已过期时返回 <see langword="null"/>。</returns>
     public Task<JobInfo?> GetAsync(string jobId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(jobId);

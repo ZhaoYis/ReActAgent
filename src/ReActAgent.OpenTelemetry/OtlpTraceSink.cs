@@ -62,19 +62,34 @@ public sealed class OtlpTraceSink : ITraceSink, IDisposable
         _worker = Task.Run(() => FlushLoopAsync(_shutdown.Token));
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 记录一个轨迹步骤。
+    /// </summary>
+    /// <param name="step">轨迹步骤。</param>
+    /// <remarks>
+    /// 步骤视图面向人读；事件通道已覆盖同样的信息，这里不重复导出。
+    /// </remarks>
     public void OnStep(AgentStep step)
     {
         // 步骤视图面向人读；事件通道已覆盖同样的信息，这里不重复导出。
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 记录一段内容增量。
+    /// </summary>
+    /// <param name="delta">内容增量片段。</param>
+    /// <remarks>
+    /// 内容增量粒度太细，导出只会淹没观测数据，因此不导出。
+    /// </remarks>
     public void OnContentDelta(string delta)
     {
         // 内容增量粒度太细，导出只会淹没观测数据。
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 映射轨迹事件为跨度并入队。
+    /// </summary>
+    /// <param name="traceEvent">轨迹事件。</param>
     public void OnEvent(TraceEvent traceEvent)
     {
         var span = _mapper.Map(traceEvent);
@@ -114,7 +129,12 @@ public sealed class OtlpTraceSink : ITraceSink, IDisposable
         await SendAsync(batch).ConfigureAwait(false);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 停止后台刷新并把最后一批跨度发出去。
+    /// </summary>
+    /// <remarks>
+    /// 该方法是幂等的：重复调用不会重复发送已发出的批次。
+    /// </remarks>
     public void Dispose()
     {
         _shutdown.Cancel();

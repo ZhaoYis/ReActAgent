@@ -24,14 +24,30 @@ public sealed class MultiTurnModel : IChatModel
     /// </summary>
     public List<ChatRequest> Requests { get; } = [];
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 把请求转交给下一个模型。
+    /// </summary>
+    /// <param name="request">模型请求；同时被记录下来供断言。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>下一个模型的响应。</returns>
+    /// <exception cref="InvalidOperationException">
+    /// 没有可用的后续模型时抛出。
+    /// </exception>
     public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken ct = default)
     {
         Requests.Add(request);
         return Next().CompleteAsync(request, ct);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 把请求转交给下一个模型的流式接口。
+    /// </summary>
+    /// <param name="request">模型请求；同时被记录下来供断言。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>下一个模型的增量片段序列。</returns>
+    /// <exception cref="InvalidOperationException">
+    /// 没有可用的后续模型时抛出。
+    /// </exception>
     public IAsyncEnumerable<ChatResponseChunk> StreamAsync(ChatRequest request, CancellationToken ct = default)
     {
         Requests.Add(request);

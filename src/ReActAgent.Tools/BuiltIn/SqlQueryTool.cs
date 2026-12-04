@@ -49,15 +49,27 @@ public sealed class SqlQueryTool : ToolBase<SqlQueryParameters>, IToolRiskMetada
         _executor = executor;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具名称。
+    /// </summary>
     public override string Name => "sql_query";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具用途说明。
+    /// </summary>
     public override string Description =>
         "执行一条只读 SQL 查询并返回结果表格。语句必须以 SELECT 或 WITH 开头、"
         + "不允许分号，也不能包含写入类关键字。请自己写好列名，不要使用 SELECT *。";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>只读查询不改变数据，恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
+    /// <remarks>
+    /// 声明为只读是必要的：未声明风险等级的工具一律按有副作用处理，
+    /// 会被拦在人工确认环节，而只读查询正是最常用的操作。
+    /// </remarks>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
 
     /// <summary>

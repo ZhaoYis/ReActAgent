@@ -35,10 +35,20 @@ public sealed class ConditionalWorkflow : IWorkflow
         Fallback = fallback;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工作流名称。
+    /// </summary>
+    /// <remarks>
+    /// 名称用于日志与结果标识，创建后不再变化。
+    /// </remarks>
     public string Name { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工作流的节点。
+    /// </summary>
+    /// <remarks>
+    /// 节点按条件检查顺序排列；创建后不再变化。
+    /// </remarks>
     public IReadOnlyList<WorkflowStep> Steps { get; }
 
     /// <summary>
@@ -46,7 +56,15 @@ public sealed class ConditionalWorkflow : IWorkflow
     /// </summary>
     public WorkflowStep? Fallback { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 执行第一个满足条件的节点。
+    /// </summary>
+    /// <param name="input">工作流的原始输入；节点条件按它判定。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>执行结果；没有任何节点命中且无兜底时返回空输出。</returns>
+    /// <exception cref="Abstractions.Exceptions.MaxIterationsExceededException">
+    /// 被选中的节点达到迭代上限仍未产出最终答案时抛出。
+    /// </exception>
     public async Task<WorkflowResult> RunAsync(string input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);

@@ -55,15 +55,27 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
         _client = client;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具名称。
+    /// </summary>
     public override string Name => "web_search";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具用途说明。
+    /// </summary>
     public override string Description =>
         "检索外部资料并返回若干条标题、链接与摘要。适合查询事实、文档与最新信息；"
         + "返回内容来自外部来源，使用前请自行核实。";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>检索只读取外部内容，恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
+    /// <remarks>
+    /// 声明为只读是必要的：未声明风险等级的工具一律按有副作用处理，
+    /// 会被拦在人工确认环节，而检索正是最常用的操作。
+    /// </remarks>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
 
     /// <summary>

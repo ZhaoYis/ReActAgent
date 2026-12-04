@@ -27,13 +27,31 @@ public sealed class SequentialWorkflow : IWorkflow
         Name = name;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工作流名称。
+    /// </summary>
+    /// <remarks>
+    /// 名称用于日志与结果标识，创建后不再变化。
+    /// </remarks>
     public string Name { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工作流的节点。
+    /// </summary>
+    /// <remarks>
+    /// 节点按声明顺序排列，也就是执行顺序；创建后不再变化。
+    /// </remarks>
     public IReadOnlyList<WorkflowStep> Steps { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 按声明顺序依次执行节点。
+    /// </summary>
+    /// <param name="input">工作流的原始输入。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>执行结果；最终输出取自最后一个节点。</returns>
+    /// <exception cref="Abstractions.Exceptions.MaxIterationsExceededException">
+    /// 某个节点达到迭代上限仍未产出最终答案时抛出。
+    /// </exception>
     public async Task<WorkflowResult> RunAsync(string input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);

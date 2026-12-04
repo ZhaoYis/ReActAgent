@@ -58,7 +58,17 @@ public sealed class ReflectionStrategy : IReasoningStrategy
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ReflectionStrategy>.Instance;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 在内部策略产出最终答案后追加一次自检。
+    /// </summary>
+    /// <param name="context">推理上下文；自检请求从中取原始任务。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>
+    /// 推理结果；自检给出改进建议时，最终答案替换为改进后的版本。
+    /// </returns>
+    /// <exception cref="Abstractions.Exceptions.ModelInvocationException">
+    /// 模型调用失败且重试耗尽时抛出；自检自身的失败不会上抛。
+    /// </exception>
     public async Task<ReasoningStep> NextStepAsync(ReasoningContext context, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -29,13 +29,31 @@ public sealed class ConcurrentWorkflow : IWorkflow
         Name = name;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工作流名称。
+    /// </summary>
+    /// <remarks>
+    /// 名称用于日志与结果标识，创建后不再变化。
+    /// </remarks>
     public string Name { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工作流的节点。
+    /// </summary>
+    /// <remarks>
+    /// 所有节点会同时执行，因此这里的顺序只影响结果的排列，不影响执行先后。
+    /// </remarks>
     public IReadOnlyList<WorkflowStep> Steps { get; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 同时执行全部节点。
+    /// </summary>
+    /// <param name="input">工作流的原始输入；每个节点收到同一份输入。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>执行结果；最终输出为各节点输出的合并文本。</returns>
+    /// <exception cref="Abstractions.Exceptions.MaxIterationsExceededException">
+    /// 某个节点达到迭代上限仍未产出最终答案时抛出。
+    /// </exception>
     public async Task<WorkflowResult> RunAsync(string input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);

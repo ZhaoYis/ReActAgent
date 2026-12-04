@@ -44,10 +44,14 @@ public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
         _jobs = jobs;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具名称。
+    /// </summary>
     public override string Name => "get_job_status";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具用途说明。
+    /// </summary>
     public override string Description =>
         "查询一个后台任务的状态与结果。任务号由启动任务的工具返回。";
 

@@ -219,6 +219,8 @@ public List<ToolCall> ToolCalls { get; set; } = new();
 **禁止事项**
 
 - ❌ XML Doc 里使用 HTML 标签（`<b>`、`<br>`）→ 用普通 Markdown 风格文本。
+- ❌ 使用 `/// <inheritdoc />` 代替具体说明：实现类的文档应写清**本实现**的职责与契约，
+  而不是把接口注释原样搬运；读者看的是实现，不是接口
 - ❌ `<summary>` 写成三段式长文 → 长内容放 `<remarks>`。
 - ❌ 为 `internal` / `private` 成员强制写 XML Doc（用 `//` 即可）。
 - ❌ XML Doc 中出现密钥、内网地址、真实用户数据。

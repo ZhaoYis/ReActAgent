@@ -42,7 +42,15 @@ public sealed class PlanAndExecuteStrategy : IReasoningStrategy
         _inner = inner;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 在内部策略之上追加"先计划再执行"的指令。
+    /// </summary>
+    /// <param name="context">推理上下文；本实现从中读取已有计划与进度。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>内部策略产出的推理结果。</returns>
+    /// <exception cref="Abstractions.Exceptions.ModelInvocationException">
+    /// 模型调用失败时抛出。
+    /// </exception>
     public async Task<ReasoningStep> NextStepAsync(ReasoningContext context, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(context);

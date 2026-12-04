@@ -30,13 +30,22 @@ public sealed class SseTraceSink : ITraceSink
         _channel = channel;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 记录一个轨迹步骤。
+    /// </summary>
+    /// <param name="step">轨迹步骤。</param>
+    /// <remarks>
+    /// 步骤视图面向人读，事件通道已经覆盖同样的信息，这里不重复输出。
+    /// </remarks>
     public void OnStep(AgentStep step)
     {
         // 步骤视图面向人读，事件通道已经覆盖同样的信息，这里不重复输出。
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 把内容增量写成 SSE 帧。
+    /// </summary>
+    /// <param name="delta">内容增量片段。</param>
     public void OnContentDelta(string delta)
     {
         if (string.IsNullOrEmpty(delta))
@@ -51,7 +60,10 @@ public sealed class SseTraceSink : ITraceSink
         TryWrite(frame);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 把轨迹事件写成 SSE 帧。
+    /// </summary>
+    /// <param name="traceEvent">轨迹事件。</param>
     public void OnEvent(TraceEvent traceEvent)
     {
         var frame = SseEventFormatter.Format(

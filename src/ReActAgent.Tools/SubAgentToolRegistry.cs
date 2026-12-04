@@ -22,12 +22,28 @@ public sealed class SubAgentToolRegistry : IToolRegistry
     /// <param name="tool">待登记的工具。</param>
     public void Register(ITool tool) => _inner.Register(tool);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取已注册工具的定义集合。
+    /// </summary>
+    /// <remarks>
+    /// 定义在登记时固定，之后不再变化，因此可以安全地重复读取。
+    /// </remarks>
     public IReadOnlyList<ToolDefinition> Definitions => _inner.Definitions;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 按名字解析工具。
+    /// </summary>
+    /// <param name="name">工具名。</param>
+    /// <returns>对应的工具实例。</returns>
+    /// <exception cref="Abstractions.Exceptions.ToolNotFoundException">
+    /// 名字未登记时抛出。
+    /// </exception>
     public ITool Resolve(string name) => _inner.Resolve(name);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 判断是否登记了指定名字的工具。
+    /// </summary>
+    /// <param name="name">工具名。</param>
+    /// <returns>已登记返回 <see langword="true"/>。</returns>
     public bool Contains(string name) => _inner.Contains(name);
 }

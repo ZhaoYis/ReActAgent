@@ -50,7 +50,15 @@ public sealed class AdoNetSqlQueryExecutor : ISqlQueryExecutor
         _logger = logger ?? NullLogger.Instance;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 执行一条只读查询。
+    /// </summary>
+    /// <param name="sql">查询语句；必须是只读语句，否则在执行前被拒绝。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>查询结果；超过行数上限时结果被截断。</returns>
+    /// <exception cref="Abstractions.Exceptions.ToolExecutionException">
+    /// 语句非只读、连接失败或查询出错时抛出。
+    /// </exception>
     public async Task<SqlQueryResult> ExecuteAsync(string sql, CancellationToken ct = default)
     {
         SqlStatementGuard.EnsureReadOnly(sql);

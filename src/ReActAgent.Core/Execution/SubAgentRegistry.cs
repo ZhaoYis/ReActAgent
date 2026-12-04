@@ -59,10 +59,23 @@ public sealed class SubAgentRegistry : ISubAgentRegistry
         _infos = infos;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取可用子代理的名称与说明。
+    /// </summary>
+    /// <remarks>
+    /// 说明会被拼进委派工具的描述，模型据此选择子代理；
+    /// 注册表在构造后不可变，因此可以安全地重复读取。
+    /// </remarks>
     public IReadOnlyList<SubAgentInfo> Agents => _infos;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 按名字解析子代理。
+    /// </summary>
+    /// <param name="name">子代理名称；忽略大小写。</param>
+    /// <returns>子代理实例；首次解析时才创建。</returns>
+    /// <exception cref="Abstractions.Exceptions.ToolNotFoundException">
+    /// 名字未登记时抛出。
+    /// </exception>
     public IAgent Resolve(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

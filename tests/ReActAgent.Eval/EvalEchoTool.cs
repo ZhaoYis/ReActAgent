@@ -14,21 +14,36 @@ namespace ReActAgent.Eval;
 /// </remarks>
 public sealed class EvalEchoTool : ITool, IToolRiskMetadata
 {
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具名称。
+    /// </summary>
     public string Name => "echo";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取工具用途说明。
+    /// </summary>
     public string Description => "回显传入的 text 参数，用于离线评测自检。";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取描述工具参数结构的 JSON Schema。
+    /// </summary>
     public JsonElement ParametersSchema => JsonDocument.Parse(
         """{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}""")
         .RootElement.Clone();
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 获取本次调用的风险等级。
+    /// </summary>
+    /// <param name="call">待评估的工具调用。</param>
+    /// <returns>回显不改变任何状态，恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 回显调用参数。
+    /// </summary>
+    /// <param name="call">工具调用。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>以参数 JSON 作为内容的结果。</returns>
     public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(call);

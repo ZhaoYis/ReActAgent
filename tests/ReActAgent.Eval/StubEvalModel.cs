@@ -38,7 +38,12 @@ public sealed class StubEvalModel : IChatModel
     /// </summary>
     public int RequestCount { get; private set; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 按剧本返回一次响应。
+    /// </summary>
+    /// <param name="request">模型请求；从中取最后一条用户输入以匹配剧本。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>剧本对应的响应；输入未登记时返回说明文本。</returns>
     public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -72,7 +77,12 @@ public sealed class StubEvalModel : IChatModel
         return Task.FromResult(new ChatResponse { Content = answer });
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 以增量分片的形式返回剧本对应的响应。
+    /// </summary>
+    /// <param name="request">模型请求；从中取最后一条用户输入以匹配剧本。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>增量片段的异步序列；工具调用同样转成分片下发。</returns>
     public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
         ChatRequest request,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)

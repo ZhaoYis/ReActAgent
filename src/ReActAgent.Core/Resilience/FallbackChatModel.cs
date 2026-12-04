@@ -56,7 +56,15 @@ public sealed class FallbackChatModel : IChatModel
     /// </summary>
     public int ModelCount => _models.Count;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 依次尝试各模型，直到有一个成功返回。
+    /// </summary>
+    /// <param name="request">补全请求；各模型收到的是同一份请求。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>第一个成功模型的响应。</returns>
+    /// <exception cref="Abstractions.Exceptions.ModelInvocationException">
+    /// 全部模型都失败时抛出，内层异常为最后一次失败。
+    /// </exception>
     public async Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -86,7 +94,19 @@ public sealed class FallbackChatModel : IChatModel
             lastError);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// 依次尝试各模型，直到有一个成功产出分片。
+    /// </summary>
+    /// <param name="request">补全请求；各模型收到的是同一份请求。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>增量片段的异步序列。</returns>
+    /// <exception cref="Abstractions.Exceptions.ModelInvocationException">
+    /// 全部模型都失败时抛出。
+    /// </exception>
+    /// <remarks>
+    /// 只有在尚未产出任何分片时才会切换模型：
+    /// 已经吐给调用方的内容无法撤回，换模型会把两段回答拼在一起。
+    /// </remarks>
     public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
         ChatRequest request,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
