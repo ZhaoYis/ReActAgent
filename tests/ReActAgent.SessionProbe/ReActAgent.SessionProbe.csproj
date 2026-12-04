@@ -12,6 +12,14 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!--
+      本工程是测试辅助程序，不是测试项目。
+      tests/Directory.Build.props 把 IsTestProject 统一设为 true，
+      若不覆盖，VSTest 会把本工程当成测试项目去跑，
+      因缺少 testhost 依赖而报"testhost.dll not found"并中断整个 dotnet test。
+    -->
+    <IsTestProject>false</IsTestProject>
   </PropertyGroup>
 
 </Project>
