@@ -228,6 +228,11 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// </summary>
     /// <param name="ct">取消令牌，用于中止正在进行的存储访问。</param>
     /// <returns>会话标识集合；无法解析的文件会被跳过。</returns>
+    /// <remarks>
+    /// 列举只读取每个会话文件的头部：会话标识紧跟在版本号之后，
+    /// 没必要把整个会话（可达几 MB）读进内存。
+    /// 头部读不到标识时回落到整文件读取，保证结果与全量读取一致。
+    /// </remarks>
     public async Task<IReadOnlyList<string>> ListSessionIdsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -238,19 +243,7 @@ public sealed class FileSystemSessionStore : ISessionStore
         {
             ct.ThrowIfCancellationRequested();
 
-            string content;
-
-            try
-            {
-                content = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false);
-            }
-            catch (IOException)
-            {
-                // 单个文件读不出来不应让列举整体失败。
-                continue;
-            }
-
-            var id = _codec.TryReadSessionId(content);
+            var id = await ReadSessionIdAsync(file, ct).ConfigureAwait(false);
 
             if (!string.IsNullOrWhiteSpace(id))
             {
@@ -259,6 +252,47 @@ public sealed class FileSystemSessionStore : ISessionStore
         }
 
         return ids;
+    }
+
+    /// <summary>
+    /// 从会话文件中读取会话标识。
+    /// </summary>
+    /// <param name="file">会话文件路径。</param>
+    /// <param name="ct">取消令牌，用于中止正在进行的读取。</param>
+    /// <returns>会话标识；读不出时返回 <see langword="null"/>。</returns>
+    private async Task<string?> ReadSessionIdAsync(string file, CancellationToken ct)
+    {
+        try
+        {
+            await using var stream = new FileStream(
+                file,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            var id = SessionFileCodec.TryReadSessionId(stream);
+
+            if (id is not null)
+            {
+                return id;
+            }
+        }
+        catch (IOException)
+        {
+            // 单个文件读不出来不应让列举整体失败。
+            return null;
+        }
+
+        // 头部没读到标识：回落到整文件读取。
+        try
+        {
+            var content = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false);
+            return SessionFileCodec.TryReadSessionId(content);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

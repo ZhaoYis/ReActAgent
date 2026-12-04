@@ -110,11 +110,15 @@ internal sealed class SessionFileCodec
     }
 
     /// <summary>
-    /// 只读取会话文件中的会话标识，避免为列举会话加载完整历史。
+    /// 从完整的会话文件文本中读取会话标识。
     /// </summary>
-    /// <param name="json">JSON 文本。</param>
+    /// <param name="json">会话文件全文。</param>
     /// <returns>会话标识；文件不可解析时返回 <see langword="null"/>。</returns>
-    public string? TryReadSessionId(string json)
+    /// <remarks>
+    /// 这是 <see cref="TryReadSessionId(Stream, int)"/> 的回落路径：
+    /// 头部读不到标识时用它保证列举结果与全量读取一致。
+    /// </remarks>
+    public static string? TryReadSessionId(string json)
     {
         try
         {
@@ -128,6 +132,83 @@ internal sealed class SessionFileCodec
             // 列举场景下遇到损坏文件不应中断整体流程：跳过即可。
             return null;
         }
+    }
+
+    /// <summary>
+    /// 从会话文件流中读取会话标识，只解析文件头部。
+    /// </summary>
+    /// <param name="stream">会话文件流。</param>
+    /// <param name="bufferSize">读取缓冲区大小（字节）。</param>
+    /// <returns>会话标识；前缀内没有该字段时返回 <see langword="null"/>。</returns>
+    /// <remarks>
+    /// <para>会话标识是文档的第二个字段，总在文件头部。
+    /// 这里用增量解析器读到它就停：列举会话时不需要把每个会话文件
+    /// （上限可到几 MB）整个读进内存。</para>
+    /// <para>返回 <see langword="null"/> 表示"头部没找到"，
+    /// 调用方应回落到整文件读取，保证列举结果与全量读取完全一致。</para>
+    /// </remarks>
+    public static string? TryReadSessionId(Stream stream, int bufferSize = 4096)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentException.ThrowIfNullOrWhiteSpace(nameof(bufferSize));
+
+        var buffer = new byte[bufferSize];
+        var bytesInBuffer = 0;
+        var state = new JsonReaderState();
+        var readMore = true;
+
+        while (readMore)
+        {
+            if (bytesInBuffer == buffer.Length)
+            {
+                // 缓冲区已满仍未读到标识：交回调用方回落处理。
+                return null;
+            }
+
+            var read = stream.Read(buffer, bytesInBuffer, buffer.Length - bytesInBuffer);
+
+            if (read == 0)
+            {
+                readMore = false;
+            }
+
+            bytesInBuffer += read;
+
+            var consumed = 0;
+
+            try
+            {
+                var reader = new Utf8JsonReader(buffer.AsSpan(0, bytesInBuffer), isFinalBlock: !readMore, state);
+
+                while (reader.Read())
+                {
+                    if (reader.TokenType == JsonTokenType.PropertyName
+                        && reader.ValueTextEquals("sessionId")
+                        && reader.Read()
+                        && reader.TokenType == JsonTokenType.String)
+                    {
+                        return reader.GetString();
+                    }
+                }
+
+                state = reader.CurrentState;
+                consumed = (int)reader.BytesConsumed;
+            }
+            catch (JsonException)
+            {
+                // 损坏或截断的文件：列举场景下跳过即可。
+                return null;
+            }
+
+            // 把尚未消费的部分挪到缓冲区头部，为下一轮读取腾出空间。
+            if (consumed > 0)
+            {
+                Buffer.BlockCopy(buffer, consumed, buffer, 0, bytesInBuffer - consumed);
+                bytesInBuffer -= consumed;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

@@ -195,6 +195,30 @@ public sealed class FileSystemSessionStoreTests
     }
 
     [Fact]
+    public async Task ListSessionIdsAsync_会话文件很大_仍能正确列出标识()
+    {
+        using var sandbox = new TempSandbox();
+        var store = new FileSystemSessionStore(sandbox.Root);
+
+        // 会话体积远大于读取缓冲：列举只读文件头部也能拿到标识。
+        var messages = Enumerable.Range(0, 5000)
+            .Select(i => ChatMessage.User($"消息-{i}-填充填充填充填充填充填充填充"))
+            .ToArray();
+
+        await store.SaveAsync(new AgentSession
+        {
+            SessionId = "big",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            Messages = messages,
+        });
+
+        var ids = await store.ListSessionIdsAsync();
+
+        ids.Should().BeEquivalentTo(["big"]);
+    }
+
+    [Fact]
     public async Task RemoveAsync_删除已存在会话_返回true且不再列出()
     {
         using var sandbox = new TempSandbox();
