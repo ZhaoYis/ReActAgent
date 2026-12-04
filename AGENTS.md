@@ -371,6 +371,7 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 | 终止策略（termination strategy） | 结束条件 | 对应 `ITerminationStrategy` |
 | 工具注册表（tool registry） | 工具管理器 | 对应 `IToolRegistry` |
 | 轨迹（trace） | 日志 | Agent 步进记录用"轨迹"，进程日志用"日志" |
+| 最终答案（final answer） | 最终内容 / 结果 | 对应 `AgentResult.Content` 与 `ReasoningStepKind.FinalAnswer` |
 
 ### 5.13 注释评审检查项
 
@@ -584,5 +585,5 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 2026-12 | Abstractions 新增 6 个端口：`IMessageSummarizer`、`IAgentHooks`（含 `NoOpAgentHooks`）、`IConfirmationProvider`、`IToolRiskMetadata`、`IEmbeddingModel`；Core 新增 `IToolGrantStore`。端口一律只放抽象，具体实现留在实现层 | 为会话持久化、上下文裁剪、结构化输出、可拦截管线、危险操作审批、成本估算与后续 RAG 铺路。端口先于实现落地，避免为了加能力回头改 `Abstractions` 的公开契约；范围与取舍见 `docs/CURRENT_MUST_HAVE_SCOPE.md` 与 `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` |
 | 2026-12 | 第 3 章允许 `ReActAgent.Mcp` 引入官方 `ModelContextProtocol.Core`（Apache-2.0），并禁止引入官方之外的任何 MCP 实现；第 7.4 节改为"在 `McpTransportFactory` 中映射 SDK 传输" | 自实现 JSON-RPC 2.0 无法持续跟进协议演进（版本协商、会话管理、分页、重连），且已产生"MCP HTTP 传输只取首个 SSE 事件"等已知限制。改为官方 SDK 后，`ReActAgent.Mcp` 退化为适配层，工具层与装配层的对外形状保持不变；相关实施计划见 `docs/MCP_SDK_REFACTOR_PLAN.md` |
 | 2026-12 | 端口下沉：`IPromptBuilder`、`ITraceSink`、`TraceEvent`/`TraceEventType` 由 Core 移入 Abstractions，实现类留在 Core 与 Cli | "端口只放抽象层"的约定要求端口与其它端口（`IChatModel`、`ISessionStore`、`IToolRegistry`）同层；此前它们落在实现层，既不符约定，也让范式无关的执行骨架无法在契约层复用 |
-| 2026-12 | Core 新增 `AgentBase`（public abstract，成员 protected），`ReActAgent` 改为继承；新增 §5.1 的 P7"注释只描述职责与约束，不写解释性内容" | 为后续扩展其它 Agent 范式提供可复用的执行骨架（任务预算、会话读写、消息装配、结果组装、轨迹发射、钩子通知、重试包装），ReActAgent 只保留范式特有的循环编排；同时收敛注释写法：设计取舍与背景叙述归入设计文档，代码注释只留当前职责与边界 |
+| 2026-12 | Core 新增 `AgentBase`（public abstract，成员 protected），`ReActAgent` 改为继承；§5.1 的 P1 改为"注释描述当前职责与约束，不写解释性内容"并新增 P7"解释性内容不进代码注释"，§5.2/§5.4/§5.5/§5.10/§5.13 与 §11 的示例表随之同步 | 为后续扩展其它 Agent 范式提供可复用的执行骨架（任务预算、会话读写、消息装配、结果组装、轨迹发射、钩子通知、重试包装），ReActAgent 只保留范式特有的循环编排；同时收敛注释写法：设计取舍与背景叙述归入设计文档，代码注释只留当前职责与边界。P1 与 P7 是同一件事的两种表述（写法 + 禁令），因此一并改写而非只加 P7 |
 | 2026-12 | Abstractions 新增端口 `ISoulProvider` 与领域模型 `AgentSoul`（智能体灵魂：名字 + 一段自由文本）；Core 新增 `Soul` 配置段与人设文件装载；人设由 **Agent 层前置注入**系统提示词，`IPromptBuilder` 签名不变 | 为智能体注入稳定人设，并让"你是谁"与"怎么做事"正交：自定义 `Agent:SystemPrompt` 时人设仍生效。注入点选在 Agent 层而非提示词装饰器，因为人设必须前置（身份先于规则）。人设刻意只保留"名字 + 一段自由文本"、人设文件逐字使用不做解析：固定字段与解析机制既冗余又限制表达力，简单的取舍更符合本项目的定位。设计与取舍见 `docs/AGENT_SOUL_DESIGN.md` |

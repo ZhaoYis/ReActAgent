@@ -49,6 +49,7 @@
 |---|---|
 | `ExecuteTaskAsync` | 任务模板：建立时间预算、装配消息、调用范式实现、把预算到期映射为 `AgentTimeoutException` |
 | `PrepareScopeAsync` / `CommitSessionAsync` | 会话装载、消息装配与追加提交 |
+| `AppendMessage` | 消息追加入口：派生类不直接改动基类持有的集合 |
 | `ComposeSystemPrompt` | 人设前置到基础提示词之前 |
 | `TrimContext` | 按字符预算裁剪送往模型的视图 |
 | `BuildResult` | 组装结果与费用估算 |

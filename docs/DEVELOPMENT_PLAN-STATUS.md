@@ -461,9 +461,21 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 | 端口下沉 | `IPromptBuilder`、`ITraceSink`、`TraceEvent`/`TraceEventType` 由 Core 移入 Abstractions；实现类留在 Core 与 Cli |
 | Agent 基类 | `Core/AgentBase.cs`（public abstract，成员 protected）：任务预算与会话读写、消息装配、人设拼接、上下文裁剪、结果组装、轨迹发射、钩子通知、重试包装 |
 | ReActAgent | 改为继承 `AgentBase`，只保留范式特有部分（推理循环、终止判定、工具执行、步骤记录） |
+| 架构图 | `docs/ARCHITECTURE_DIAGRAM.md`：Mermaid 形式的全景分层图、端口—适配器映射、装配图、主循环时序图、工具门禁流程、MCP 接入、会话与人设、轨迹双通道与扩展点挂载图 |
 
 ### 13.2 不变量
 
 - `ReActAgent` 的构造函数与 `RunAsync`/`ResumeAsync` 签名未变；
 - 522 个既有用例未改一行断言，全部通过；
 - 注释写法同步收敛为"描述职责与约束"，解释性内容归入设计文档（AGENTS.md §5.1 P7）。
+
+### 13.3 第四轮评审整改（2026-12）
+
+评审对象为 `6915601...HEAD`，双轴结论见 [REVIEW_ROUND4.md](REVIEW_ROUND4.md)，
+逐项任务见 [REMEDIATION_PLAN_REVIEW4.md](REMEDIATION_PLAN_REVIEW4.md)。
+
+| 项 | 处置 |
+|---|---|
+| 消息上下文只读化 | `AgentRunContext.Messages` 改为只读暴露，消息追加统一经基类 `AppendMessage`；`ReActAgent` 不再直接改动基类持有的集合 |
+| 钩子通知归入基类 | 推理完成、终止前、最终答案三个钩子通知由 `ReActAgent` 迁入 `AgentBase` |
+| 契约与文档 | 基类入口补 `CancellationToken ct = default`；`IAgent`/`AgentResult` 术语统一为"最终答案"；`USAGE.md` 扩展示例补 `required Content`；`DEVELOPMENT_PLAN.md` 补 D11/D12 决策；架构图 Core 子图只列实现类 |

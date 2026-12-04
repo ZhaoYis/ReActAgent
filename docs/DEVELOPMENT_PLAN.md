@@ -1,6 +1,6 @@
 # ReAct Agent (.NET 10) 开发计划
 
-> 项目：`ReActAgent-Demo`
+> 项目：`ReActAgent`
 > 目标语言/框架：C# / .NET 10 (`net10.0`, C# 14)
 > 模型协议：OpenAI 标准协议（`/v1/chat/completions`，含 `tools` 与 SSE 流式）
 > 文档状态：**待评审 → 评审通过后作为执行基线**
@@ -21,6 +21,8 @@
 | D8 | 测试框架 | xUnit + FluentAssertions + Microsoft.NET.Test.Sdk |
 | D9 | 命名 | 命名空间与项目名统一为 `ReActAgent.*` |
 | D10 | 本地环境 | 不提供 docker-compose；由使用者提供测试 API Key 与地址 |
+| D11 | 端口下沉 | `IPromptBuilder`、`ITraceSink`、`TraceEvent`/`TraceEventType` 由 Core 移入 Abstractions，实现类留在 Core 与 Cli——端口只放抽象层，范式无关的执行骨架才能在契约层复用 |
+| D12 | Agent 基类 | Core 提供 `AgentBase`（public abstract，成员 protected），承载范式无关的执行骨架（任务预算、会话读写、消息装配、结果组装、轨迹发射、钩子通知、重试包装）；`ReActAgent` 只保留推理循环、终止判定与工具执行 |
 
 ### 0.1 环境变量约定（不入库、不落盘）
 
@@ -45,7 +47,7 @@
 ├────────────────────────────────────────────────────────────┤
 │  ReActAgent.Tools          工具集 + 注册表 + Schema 生成      │
 ├────────────────────────────────────────────────────────────┤
-│  ReActAgent.Core           ReAct 引擎 / 推理策略 / 终止 / 记忆 │
+│  ReActAgent.Core           Agent 基类 / ReAct 引擎 / 终止 / 记忆 │
 ├────────────────────────────────────────────────────────────┤
 │  ReActAgent.OpenAI         OpenAI 协议适配器（含 SSE 流式）    │
 ├────────────────────────────────────────────────────────────┤
@@ -71,7 +73,7 @@
 > [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 第 2 节。
 
 ```
-ReActAgent-Demo/
+ReActAgent/
 ├── ReActAgent.slnx                    # 解决方案（.slnx 格式）
 ├── Directory.Build.props              # 全仓库编译期约束
 ├── Directory.Packages.props           # 中央包版本管理
@@ -99,10 +101,11 @@ ReActAgent-Demo/
 │   ├── ReActAgent.Abstractions/       # 领域模型 + 端口 + 异常（零第三方依赖）
 │   │   ├── IAgent.cs  IChatModel.cs  IModelProvider.cs
 │   │   ├── ISessionStore.cs  ISkillProvider.cs  ITool.cs  IToolRegistry.cs
+│   │   ├── IPromptBuilder.cs  ITraceSink.cs  IAgentHooks.cs
 │   │   ├── Exceptions/                # 7 个异常类型
-│   │   └── Models/                    # 17 个领域模型
+│   │   └── Models/                    # 17 个领域模型（含 TraceEvent）
 │   ├── ReActAgent.Core/               # ReAct 引擎
-│   │   ├── ReActAgent.cs  AgentOptions.cs  TokenUsageTotals.cs
+│   │   ├── ReActAgent.cs  AgentBase.cs  AgentOptions.cs  TokenUsageTotals.cs
 │   │   ├── Execution/                  # 工具执行器与执行参数
 │   │   ├── Extensions/                 # DI 装配入口
 │   │   ├── Observability/              # 轨迹输出（4 种实现）
