@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -93,6 +94,9 @@ public static class ServiceCollectionExtensions
 
             return new CostEstimator(prices);
         });
+
+        // 长时任务登记表：进程内实现，任务号不跨进程存活。
+        services.TryAddSingleton<IJobRegistry, InMemoryJobRegistry>();
 
         // 会话级授权记录：复用会话元数据，不额外引入持久化机制。
         services.TryAddSingleton<IToolGrantStore>(provider =>
@@ -236,6 +240,36 @@ public static class ServiceCollectionExtensions
                     inputGuardrails,
                     outputGuardrails));
         });
+
+        return services;
+    }
+
+    /// <summary>
+    /// 注册基于 ADO.NET 通用接口的只读查询执行器。
+    /// </summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="connectionFactory">创建数据库连接的工厂。</param>
+    /// <param name="maxRows">单次查询最多返回多少行。</param>
+    /// <param name="timeout">查询超时时长。</param>
+    /// <returns>同一服务集合，便于链式调用。</returns>
+    /// <remarks>
+    /// 仓库不绑定任何数据库驱动：宿主提供连接工厂即可接入任意数据库。
+    /// 只读性由语句校验、只读事务与数据库侧的只读账号共同保证。
+    /// </remarks>
+    public static IServiceCollection AddAdoNetSqlQuery(
+        this IServiceCollection services,
+        Func<DbConnection> connectionFactory,
+        int maxRows = 200,
+        TimeSpan? timeout = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(connectionFactory);
+
+        services.AddSingleton<ISqlQueryExecutor>(provider => new AdoNetSqlQueryExecutor(
+            connectionFactory,
+            maxRows,
+            timeout,
+            provider.GetService<ILogger<AdoNetSqlQueryExecutor>>()));
 
         return services;
     }

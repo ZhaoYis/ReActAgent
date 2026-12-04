@@ -45,6 +45,15 @@ public static class ServiceCollectionExtensions
             registry.Register(new ListDirectoryTool(options));
             registry.Register(new HttpTool(options));
 
+            // SQL 工具只在宿主提供了只读执行器时注册：
+            // 没有执行器就没有"能连哪个库"的答案。
+            var sqlExecutor = provider.GetService<ISqlQueryExecutor>();
+
+            if (sqlExecutor is not null)
+            {
+                registry.Register(new SqlQueryTool(sqlExecutor));
+            }
+
             if (!string.IsNullOrWhiteSpace(options.SearchEndpoint))
             {
                 // 搜索端点必须命中域名白名单：白名单为空时工具不注册。
@@ -61,9 +70,17 @@ public static class ServiceCollectionExtensions
                 registry.Register(new AskUserTool());
             }
 
+            var jobs = provider.GetService<IJobRegistry>();
+
+            if (jobs is not null)
+            {
+                registry.Register(new GetJobStatusTool(jobs));
+            }
+
             if (options.EnableShellTool)
             {
-                registry.Register(new ShellTool(options));
+                // 任务登记表用于 Shell 工具的后台执行；没有它时后台模式不可用。
+                registry.Register(new ShellTool(options, provider.GetService<IJobRegistry>()));
             }
 
             return registry;
