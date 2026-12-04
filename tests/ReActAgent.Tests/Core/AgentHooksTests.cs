@@ -171,6 +171,12 @@ public sealed class AgentHooksTests
             Events.Add("final_answer");
             return Task.CompletedTask;
         }
+
+        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
+            Events.Add("rewrite_final_answer");
+            return Task.FromResult<string?>(answer);
+        }
     }
 
     private sealed class ThrowingHooks : IAgentHooks
@@ -191,6 +197,9 @@ public sealed class AgentHooksTests
             throw new InvalidOperationException("钩子实现有缺陷");
 
         public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+            throw new InvalidOperationException("钩子实现有缺陷");
+
+        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
             throw new InvalidOperationException("钩子实现有缺陷");
     }
 }
