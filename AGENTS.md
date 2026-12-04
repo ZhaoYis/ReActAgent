@@ -550,6 +550,10 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的智能体灵魂（人设） | `ISoulProvider` | `src/ReActAgent.Core/Soul/` |
 | 新的生命周期拦截点 | `IAgentHooks` | `src/ReActAgent.Abstractions/IAgentHooks.cs` |
 | 新的危险操作审批 | `IConfirmationProvider` + `IToolRiskMetadata` | `src/ReActAgent.Abstractions/` |
+| 新的输入/输出护栏 | `IInputGuardrail` / `IOutputGuardrail` | `src/ReActAgent.Abstractions/` |
+| 新的上下文裁剪口径 | `TokenEstimator` + `ContextTrimmer` | `src/ReActAgent.Core/Sessions/` |
+| 新的临时观测（不进会话历史） | `ITransientObservationTool` | `src/ReActAgent.Abstractions/` |
+| 新的挂起/恢复语义 | `AgentSessionState` / `AgentRunState` / `AgentSession.PendingToolCall` | `src/ReActAgent.Abstractions/Models/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
 | 新的上下文压缩方式 | `IMessageSummarizer` | `src/ReActAgent.Abstractions/IMessageSummarizer.cs` |
 | 新的向量化来源 | `IEmbeddingModel` | `src/ReActAgent.Abstractions/IEmbeddingModel.cs` |
@@ -583,7 +587,10 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | Core 新增 `FallbackChatModel`（`IChatModel` 装饰器，只依赖端口）；OpenAI 层新增 `OpenAiOptions.Fallbacks` 与 `OpenAiFallbackOptions` | 单 provider 是单点故障：一次 429 或 5xx 就让整轮失败。装饰器放在 Core 而不是 OpenAI，是为了让故障转移能力对任意协议可用；OpenAI 层只负责把配置翻译成客户端实例，不引入对 Core 的反向依赖 |
 | 2026-12 | Abstractions 新增 6 个端口：`IMessageSummarizer`、`IAgentHooks`（含 `NoOpAgentHooks`）、`IConfirmationProvider`、`IToolRiskMetadata`、`IEmbeddingModel`；Core 新增 `IToolGrantStore`。端口一律只放抽象，具体实现留在实现层 | 为会话持久化、上下文裁剪、结构化输出、可拦截管线、危险操作审批、成本估算与后续 RAG 铺路。端口先于实现落地，避免为了加能力回头改 `Abstractions` 的公开契约；范围与取舍见 `docs/CURRENT_MUST_HAVE_SCOPE.md` 与 `docs/IMPLEMENTATION_PLAN_CURRENT_SCOPE.md` |
+| 2026-12 | Abstractions 新增 `ITransientObservationTool`（临时观测）、`AgentSessionState` / `AgentRunState` / `AgentSession.PendingToolCall` / `AgentResult.State` / `AgentResult.PendingQuestion`、异常 `UserInputRequiredException`；`IAgentHooks` 新增 `OnRewriteFinalAnswerAsync`（**接口签名变更**） | 补上三处真实缺口：技能正文长期占用上下文（改为临时观测）、模型无法主动向用户提问（新增挂起/恢复）、护栏只能拒绝不能修正（允许改写最终答案）。挂起状态属会话数据，因此 `AgentSession` 需要能记录“等待人工输入的调用”；改写范围严格限定在最终答案这一条消息——带工具调用的消息一旦被改写，配对关系即被破坏 |
+| 2026-12 | Abstractions 新增端口 `IInputGuardrail` / `IOutputGuardrail` 与判定结果 `GuardrailVerdict`；Abstractions 新增异常 `GuardrailViolationException`；Core 新增 `TokenEstimator` 与 `ContextTrimmer.TrimByTokens`；Core 新增 `AgentOptions.MaxContextTokens` / `BlockedInputKeywords` / `MaxOutputChars`；最终答案统一经密钥脱敏 | 补上两项真实缺口：**最终答案未脱敏**（轨迹有脱敏，交付给用户的答案没有）与**上下文只按字符裁剪**（中文场景高估安全边际 2–3 倍）。护栏挂在 `AgentBase` 的统一入口（输入在模型调用前、输出在会话提交与轨迹发射前），命中即以明确原因终止；新增端口仍遵守“只放抽象、实现在 Core” |
 | 2026-12 | 第 3 章允许 `ReActAgent.Mcp` 引入官方 `ModelContextProtocol.Core`（Apache-2.0），并禁止引入官方之外的任何 MCP 实现；第 7.4 节改为"在 `McpTransportFactory` 中映射 SDK 传输" | 自实现 JSON-RPC 2.0 无法持续跟进协议演进（版本协商、会话管理、分页、重连），且已产生"MCP HTTP 传输只取首个 SSE 事件"等已知限制。改为官方 SDK 后，`ReActAgent.Mcp` 退化为适配层，工具层与装配层的对外形状保持不变；相关实施计划见 `docs/MCP_SDK_REFACTOR_PLAN.md` |
 | 2026-12 | 端口下沉：`IPromptBuilder`、`ITraceSink`、`TraceEvent`/`TraceEventType` 由 Core 移入 Abstractions，实现类留在 Core 与 Cli | "端口只放抽象层"的约定要求端口与其它端口（`IChatModel`、`ISessionStore`、`IToolRegistry`）同层；此前它们落在实现层，既不符约定，也让范式无关的执行骨架无法在契约层复用 |
 | 2026-12 | Core 新增 `AgentBase`（public abstract，成员 protected），`ReActAgent` 改为继承；§5.1 的 P1 改为"注释描述当前职责与约束，不写解释性内容"并新增 P7"解释性内容不进代码注释"，§5.2/§5.4/§5.5/§5.10/§5.13 与 §11 的示例表随之同步 | 为后续扩展其它 Agent 范式提供可复用的执行骨架（任务预算、会话读写、消息装配、结果组装、轨迹发射、钩子通知、重试包装），ReActAgent 只保留范式特有的循环编排；同时收敛注释写法：设计取舍与背景叙述归入设计文档，代码注释只留当前职责与边界。P1 与 P7 是同一件事的两种表述（写法 + 禁令），因此一并改写而非只加 P7 |

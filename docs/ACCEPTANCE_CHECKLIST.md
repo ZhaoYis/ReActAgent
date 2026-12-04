@@ -164,6 +164,22 @@ git grep -nE "sk-[A-Za-z0-9_-]{20,}" -- .   # 应无输出
 
 - [ ] 通过
 
+## 10. 离线评测骨架可用
+
+```bash
+dotnet run --project tests/ReActAgent.Eval -- selfcheck
+```
+
+期望：输出 "MiniEval 离线自检" 报告，样例数据集全部 PASS，进程退出码为 0。
+
+```bash
+# 用真实模型跑自己的数据集（需要 OPENAI_API_KEY 与 OPENAI_MODEL）
+OPENAI_API_KEY=... OPENAI_MODEL=... \
+  dotnet run --project tests/ReActAgent.Eval -- run --dataset datasets/sample.jsonl
+```
+
+- [ ] 通过
+
 ---
 
 ## 附：提交前自检
@@ -174,4 +190,5 @@ dotnet test                             # 全绿
 dotnet format --verify-no-changes       # 格式合规
 bash scripts/check-coverage.sh          # 覆盖率达标
 bash scripts/check-secrets.sh           # 无密钥
+dotnet run --project tests/ReActAgent.Eval -- selfcheck   # 评测骨架可用
 ```

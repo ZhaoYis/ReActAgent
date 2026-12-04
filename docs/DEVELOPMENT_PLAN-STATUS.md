@@ -62,7 +62,7 @@
 | Shell 工具不支持管道与重定向 | 刻意绕过 shell 解析以降低注入风险 |
 | 集成测试需真实密钥 | 无密钥时 early-return 跳过，不会失败 |
 | 滚动摘要会额外消耗一次模型调用 | 摘要默认关闭；开启后可用 `AgentResult.EstimatedCost` 观察成本变化 |
-| 生命周期钩子不支持改写消息 | v1 只提供"观察 + 拒绝"：改写消息极易破坏工具调用与结果的配对 |
+| 钩子只允许改写最终答案 | 带工具调用的 assistant 消息与工具结果消息不可改写：改写它们会破坏工具调用与结果的配对 |
 | 灵魂只支持系统级 | 不支持按会话切换人设；会话内改了配置也不换人设（会话系统消息优先沿用） |
 
 ## 5. 遗留问题修复记录
@@ -132,7 +132,7 @@ Agent 支持装载外部技能包（skill）：一个技能是一个含 `SKILL.m
 | 技能只是说明，无独立执行入口 | 模型读到说明后仍需借助其它工具完成实际操作 |
 | 扫描结果进程内固定 | 启动后新增的技能需重启进程生效 |
 | 资源不自动执行 | 资源文件只被读取，不会被执行 |
-| 正文进入会话历史 | 技能正文作为工具观测写入上下文，多轮对话中持续占用 |
+| 正文只在当前任务内有效 | 技能正文作为临时观测，不写入会话历史；跨轮次需要重新调用 `load_skill` |
 | 环境变量绑定列表需索引语法 | `Skills__Directories__0=路径`；直接写 JSON 数组不生效 |
 
 ### 6.3 验证结果
@@ -494,7 +494,7 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 | T5 重试事件时长语义 | 不构成缺陷；`TraceEventType.ModelRetry` 的注释补明 `DurationMs` 是退避等待时长 |
 | T6 历史评审记录索引 | 见下方第 15 节 |
 
-### 15. 历史评审记录索引
+### 14.1 历史评审记录索引
 
 下列文档是历轮双轴评审的**审计轨迹**，保留原位以便追溯：
 
@@ -510,3 +510,44 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 
 评审的执行入口是 [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md)（逐条清单）与
 [REVIEW.md](../REVIEW.md)（规则与红线）；`bash scripts/ai-review.sh <基准>` 生成评审上下文。
+
+## 15. 下一阶段必须能力 N1–N3（2026-12 第 2 轮）
+
+范围与取舍见 [NEXT_MUST_HAVE_SCOPE.md](NEXT_MUST_HAVE_SCOPE.md)。本节只记录结论。
+
+| 任务 | 处置 |
+|---|---|
+| N1 行为级回归网 | 新增 `tests/ReActAgent.Tests/Behavior/BehaviorRegressionTests.cs`（原生/文本模式工具序列、并行工具、格式纠正、连续错误终止、裁剪后配对、轨迹事件）；新增 `tests/ReActAgent.Eval` 离线评测骨架（JSONL 数据集 → 跑批 → 打分 → 报告），提供 `selfcheck` 子命令与样例数据集 |
+| N2 token 级上下文预算 | Core 新增 `TokenEstimator`（CJK 感知启发式）与 `ContextTrimmer.TrimByTokens`；`AgentOptions.MaxContextTokens` 与字符预算叠加生效，只丢完整回合 |
+| N3 护栏与最终答案脱敏 | Abstractions 新增 `IInputGuardrail` / `IOutputGuardrail` / `GuardrailVerdict` / `GuardrailViolationException`；Core 新增 `KeywordInputGuardrail` 与 `LengthLimitOutputGuardrail`；最终答案与收尾步骤统一经 `SecretRedactor` 脱敏，输出护栏在会话提交与轨迹发射之前生效 |
+| N5 跨厂商 failover | Core 新增 `FallbackChatModel`（只依赖 `IChatModel` 端口的装饰器）；OpenAI 层新增 `OpenAiOptions.Fallbacks` 与 `OpenAiFallbackOptions`；CLI 按配置装配主备链。只对限流与服务端错误切换，鉴权与参数错误不切换 |
+| N6-a 会话持久化提示 | CLI 启动时检测 `Session:Storage` 为内存模式，给出"会话不跨进程保留"的提示，避免用户误以为历史已落盘 |
+| N4 提问与挂起恢复 | Abstractions 新增 `AgentSessionState` / `AgentRunState` / `UserInputRequiredException`，`AgentSession` 记录挂起状态与待回答调用，`AgentResult` 记录挂起状态与问题；Tools 新增 `ask_user` 工具（只读风险等级）；`ToolExecutor` 把"需要人工输入"转成 `user_input_required` 身份的结果；`AgentBase` 在恢复时把人工回答作为该调用的工具结果回填；未绑定会话时自动补建会话并回传 `SessionId`；CLI 在单轮与交互模式下都能提问并续跑 |
+| N6-b 临时观测 | Abstractions 新增 `ITransientObservationTool`；`LoadSkillTool` 声明技能正文为临时观测：本次任务内可见，写入会话历史时只留占位说明，工具调用与结果的配对不受影响 |
+| N6-c 钩子改写答案 | `IAgentHooks` 新增 `OnRewriteFinalAnswerAsync`：可改写最终答案，返回 `null` 表示拒绝交付；带工具调用的消息仍不可改写 |
+
+### 15.1 顺带修复的测试基础设施缺陷
+
+`ScriptedChatModel` 在流式模式下只回放内容增量、**丢弃工具调用**，
+使原生模式的行为级用例表现为“工具根本没被调用”。已改为把响应里的工具调用
+转成增量分片下发，与真实 SSE 协议的形态一致。
+
+### 15.2 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 流式增量不做脱敏 | 内容逐字到达用户，无法回溯替换；只有最终答案与收尾步骤被脱敏 |
+| token 估算为启发式 | 不做真实分词（不绑定厂商词表），估算值只用于判断是否接近上限，不用于计费 |
+| 预算不裁剪系统提示词 | 与字符预算同一语义：系统提示词与当前回合始终保留，请求实际 token 可能略超预算 |
+| 护栏为同步判定 | 判定必须无副作用且同步；需要外部模型做语义审核的护栏暂不支持 |
+| 评测骨架不含 LLM-judge | 打分只支持精确匹配、包含匹配与工具序列匹配 |
+| failover 不覆盖流式中途失败 | 流式调用只有在尚未产出任何分片时才能切换；已输出的内容无法撤回 |
+| 挂起只支持单挂起点 | 同一时刻只允许一次等待人工输入的调用；并行工具里出现多个提问时只挂起第一个 |
+| 临时观测不回填历史 | 临时观测在会话历史里只剩占位说明，跨轮次需要重新调用工具获取 |
+
+### 15.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过。
+- 单元测试由 543 增至 601（新增 token 预算 9、护栏与脱敏 8、行为回归 7、评测骨架 9、故障转移 6、提问与挂起 9、输出策略 7、内置工具装配 2）。
+- `dotnet run --project tests/ReActAgent.Eval -- selfcheck`：3 条样例用例全部通过。
+

@@ -6,6 +6,14 @@
 > 用途：确定 ReActAgent 与市面通用标准 agent 的能力差距，并给出可执行的补齐路线。
 > 前置阅读：[DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)、[AGENTS.md](../AGENTS.md)。
 
+> **当前生效范围（2026-12，第四轮整改后）**：本文第 2 节的能力对账表与第 4 节的
+> Phase A–I 排期是**调研快照**，不是当前的执行清单。当前实际执行的两份清单是：
+> - [CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md)：M1–M3，**已全部落地**；
+> - [NEXT_MUST_HAVE_SCOPE.md](NEXT_MUST_HAVE_SCOPE.md)：N1–N6，**当前批次**。
+>
+> 本文第 4 节各 Phase 的状态标记（哪些已收敛、哪些推后）见第 4 节开头的说明；
+> 未被收敛进去的 Phase 继续按本文原优先级推后。
+
 ---
 
 ## 1. 调研方法与来源（在线核实）

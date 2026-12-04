@@ -99,6 +99,24 @@ dotnet run --project src/ReActAgent.Cli
 | `Temperature` | `0.2` | 采样温度 |
 | `MaxTokens` | 空 | 单次回复上限 |
 | `IncludeUsageInStream` | `true` | 流式末尾附带 token 用量 |
+| `Fallbacks` | 空 | 备用模型列表（数组），按顺序在主模型不可用时接管；每项含 `BaseUrl`、`ApiKey`、`Model`。只有限流（429）与服务端错误（5xx）触发切换，鉴权与参数错误不切换 |
+
+`Fallbacks` 的配置形态：
+
+```json
+{
+  "OpenAI": {
+    "BaseUrl": "https://api.openai.com/v1",
+    "Model": "gpt-4o-mini",
+    "Fallbacks": [
+      { "BaseUrl": "https://api.deepseek.com/v1", "ApiKey": "", "Model": "deepseek-chat" }
+    ]
+  }
+}
+```
+
+`ApiKey` 留空时沿用主配置的凭据。流式调用只有在**尚未产出任何分片**时才会切换——
+已经输出的内容无法撤回。
 
 ### Agent 段
 
@@ -117,6 +135,9 @@ dotnet run --project src/ReActAgent.Cli
 | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
 | `TaskTimeout` | `00:05:00` | 单次任务总时长上限 |
 | `MaxContextChars` | `0` | 单次请求允许携带的最大上下文字符数；`0` 表示不裁剪。超限时按"回合"丢弃最早的历史，系统提示词与当前这一轮永不裁剪 |
+| `MaxContextTokens` | `0` | 单次请求允许携带的最大上下文 token 数；`0` 表示不按 token 裁剪。token 口径比字符口径贴近服务端上限（英文约 4 字符折 1 token，中文约 1 字折 1 token），与 `MaxContextChars` 同时生效 |
+| `BlockedInputKeywords` | 空 | 禁止出现在用户输入中的关键词清单；命中任意一个即拒绝本次任务，模型不会被调用。只做关键词匹配，不做语义理解 |
+| `MaxOutputChars` | `0` | 最终答案允许的最大字符数；`0` 表示不限制。超限时任务以护栏拒绝结束，不会返回被截断的答案 |
 | `ResponseFormatType` | 空 | 结构化输出类型：`json_object` 或 `json_schema`；留空表示不施加约束 |
 | `ResponseFormatSchema` | 空 | `json_schema` 模式下的 JSON Schema 文本；解析失败时放弃该约束而不中断请求 |
 
@@ -218,6 +239,7 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `AllowedHosts` | `[]` | HTTP 域名白名单（空 = 禁用 HTTP）；支持 `*.example.com` 子域通配 |
 | `AllowedMethods` | `["GET","HEAD"]` | HTTP 允许的请求方法；写入类方法需显式放开，例如加上 `POST` |
 | `EnableShellTool` | `false` | Shell 工具开关 |
+| `EnableAskUserTool` | `true` | 提问工具开关；关闭后模型不能主动向用户提问（不会挂起任务） |
 | `MaxFileSizeBytes` | `1048576` | 单文件大小上限 |
 | `HttpTimeoutSeconds` | `30` | HTTP 超时 |
 | `MaxHttpResponseChars` | `20000` | HTTP 响应截断 |
@@ -582,7 +604,8 @@ services.AddSingleton<ISoulProvider>(new SoulProvider(
 | `list_directory` | `path` | 列出沙箱内目录 |
 | `http_request` | `url`, `method?`, `body?`, `headersJson?` | 仅白名单域名、仅 GET/HEAD |
 | `run_shell` | `command` | **默认关闭**；命令黑名单；不过 shell，无管道与重定向 |
-| `load_skill` | `name`, `resource?` | 加载技能正文；仅在 `Skills:Enabled=true` 时注册 |
+| `load_skill` | `name`, `resource?` | 加载技能正文；仅在 `Skills:Enabled=true` 时注册；正文只在当前任务内有效 |
+| `ask_user` | `question` | 向用户提问；任务挂起等待人工回答，由宿主通过 `ResumeAsync` 续跑；可用 `Tools:EnableAskUserTool=false` 关闭 |
 
 ## 8. 接入不同的服务商
 
@@ -700,6 +723,95 @@ public sealed class MyAgent : AgentBase
 
 新增消息经基类的 `AppendMessage(scope, message)` 追加：
 `scope.Messages` 对外只读，直接改动会破坏会话提交的切分点。
+
+### 9.2 注册护栏
+
+护栏分两侧：输入侧在模型调用之前判定，输出侧在最终答案交付之前判定。
+命中任一侧，任务以 `GuardrailViolationException` 终止。
+
+```csharp
+services.AddSingleton<IInputGuardrail>(new KeywordInputGuardrail(["违禁词"]));
+services.AddSingleton<IOutputGuardrail>(new LengthLimitOutputGuardrail(2000));
+```
+
+内置两种最小实现：`KeywordInputGuardrail`（关键词准入）与
+`LengthLimitOutputGuardrail`（输出长度上限）。同一语义也可以直接用配置表达：
+
+```json
+{
+  "Agent": {
+    "BlockedInputKeywords": ["违禁词"],
+    "MaxOutputChars": 2000
+  }
+}
+```
+
+输出侧护栏判定的是**脱敏后**的文本：最终答案里的疑似密钥会先被替换成
+`***REDACTED***`，再交给护栏判定。
+
+### 9.3 离线评测（MiniEval）
+
+`tests/ReActAgent.Eval` 提供离线评测骨架：JSONL 数据集 → 跑批 → 打分 → 报告。
+打分支持“最终答案包含指定文本”“最终答案精确相等”“工具调用序列一致”三类期望。
+
+```bash
+# 离线自检：用桩模型跑内置数据集，验证评测工具自身可用
+dotnet run --project tests/ReActAgent.Eval -- selfcheck
+
+# 用真实模型跑自己的数据集
+OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
+  dotnet run --project tests/ReActAgent.Eval -- run --dataset datasets/sample.jsonl
+```
+
+数据集每行一个 JSON 对象：
+
+```json
+{"id":"greet","input":"你好","expectContains":"你好"}
+{"id":"echo","input":"回显测试","expectTools":["echo"],"expectContains":"回显测试"}
+```
+
+进程退出码：全部通过为 `0`，存在失败为 `1`，可直接接入 CI。
+
+### 9.4 处理模型的反问（挂起与恢复）
+
+模型在信息不足时可以调用 `ask_user` 提问。此时任务会**挂起**，
+`AgentResult.State` 为 `AgentRunState.Suspended`，`AgentResult.PendingQuestion` 给出问题：
+
+```csharp
+var result = await agent.RunAsync("生成一份报告");
+
+while (result.State == AgentRunState.Suspended)
+{
+    var answer = AskUser(result.PendingQuestion!);
+
+    // 回答会作为那次工具调用的结果回填，推理从挂起点继续。
+    result = await agent.ResumeAsync(result.SessionId!, answer);
+}
+```
+
+要点：
+
+- 挂起状态存在会话里，因此**必须带会话标识**；未绑定会话时 Agent 会自动补建一个会话并回传 `SessionId`。
+- 回答必须经 `ResumeAsync` 传入，不能当作新一轮提问：会话里已有一条等待结果的工具调用。
+- 宿主不处理挂起状态时，任务会停在等待输入的状态，会话无法继续。
+
+### 9.5 改写最终答案
+
+`IAgentHooks.OnRewriteFinalAnswerAsync` 允许宿主在答案交付前改写它，
+返回 `null` 表示拒绝交付（任务以 `GuardrailViolationException` 结束）：
+
+```csharp
+public sealed class RedactHooks : IAgentHooks
+{
+    // 其余钩子方法省略。
+
+    public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+        Task.FromResult<string?>(answer.Replace("内部代号", "对外名称"));
+}
+```
+
+改写范围**只限最终答案这一条消息**：带工具调用的 assistant 消息与工具结果消息不可改写，
+否则会破坏"每个工具调用都有对应结果"的配对关系。
 
 ## 10. 排查
 
