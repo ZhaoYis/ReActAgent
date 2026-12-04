@@ -66,24 +66,31 @@ public sealed class InMemorySessionStore : ISessionStore
 
         ct.ThrowIfCancellationRequested();
 
-        var existing = _sessions.GetValueOrDefault(sessionId);
-        if (existing is not null && !IsExpired(existing))
+        // 创建路径必须持锁：不持锁时本线程写入的空会话可能落在另一线程的更新写入之后，
+        // 把刚写入的消息覆盖掉，并发续接就会拿到一份空快照。
+        var gate = GetGate(sessionId);
+
+        lock (gate)
         {
-            return Task.FromResult(existing);
+            var existing = _sessions.GetValueOrDefault(sessionId);
+            if (existing is not null && !IsExpired(existing))
+            {
+                return Task.FromResult(existing);
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var created = new AgentSession
+            {
+                SessionId = sessionId,
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+
+            _sessions[sessionId] = created;
+            EnforceCapacity();
+
+            return Task.FromResult(created);
         }
-
-        var now = DateTimeOffset.UtcNow;
-        var created = new AgentSession
-        {
-            SessionId = sessionId,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
-
-        _sessions[sessionId] = created;
-        EnforceCapacity();
-
-        return Task.FromResult(created);
     }
 
     /// <summary>

@@ -54,6 +54,45 @@ public sealed class FileSystemSessionStoreCrossProcessTests
     }
 
     [Fact]
+    public async Task GetOrCreateAsync_另一个进程持有锁_等待其释放后再创建会话()
+    {
+        var probePath = LocateProbeAssembly();
+
+        using var sandbox = new TempSandbox();
+        var store = new FileSystemSessionStore(sandbox.Root);
+
+        // 先建一次会话让锁文件落地，随后删掉会话文件：
+        // 制造"会话不存在、但锁已被别的进程持有"的局面。
+        await store.SaveAsync(new AgentSession
+        {
+            SessionId = "create-race",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        });
+
+        var sessionFile = Directory.GetFiles(sandbox.Root, "*.json").Single();
+        var lockPath = Directory.GetFiles(sandbox.Root, "*.lock").Single();
+        File.Delete(sessionFile);
+
+        using var probe = StartProbe(probePath, lockPath, holdMilliseconds: 1500);
+
+        await WaitForProbeLockAsync(probe);
+
+        var createTask = store.GetOrCreateAsync("create-race");
+
+        var completed = await Task.WhenAny(createTask, Task.Delay(300));
+
+        // 创建路径必须走会话锁：不持锁时它会直接写盘返回，
+        // 写入可能落在其它进程的更新之后，把刚写入的消息覆盖掉。
+        completed.Should().NotBe(createTask, "创建会话时必须等待其它进程释放会话锁");
+
+        await probe.WaitForExitAsync();
+
+        var created = await createTask;
+        created.SessionId.Should().Be("create-race");
+    }
+
+    [Fact]
     public async Task 会话文件在另一个进程写入后可被读取_跨进程续接可用()
     {
         var probePath = LocateProbeAssembly();

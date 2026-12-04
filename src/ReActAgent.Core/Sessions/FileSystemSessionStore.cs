@@ -108,6 +108,21 @@ public sealed class FileSystemSessionStore : ISessionStore
             }
         }
 
+        // 创建路径必须持锁：不持锁时本进程写入的空会话可能落在其它进程的更新写入之后，
+        // 把刚写入的消息覆盖掉——整段历史就此消失。
+        using var gate = await AcquireLockAsync(sessionId, ct).ConfigureAwait(false);
+
+        // 持锁后二次确认：等锁期间可能已有别的进程创建了这个会话。
+        if (File.Exists(path))
+        {
+            var existing = await ReadAsync(path, sessionId, ct).ConfigureAwait(false);
+
+            if (!IsExpired(existing))
+            {
+                return existing;
+            }
+        }
+
         var now = DateTimeOffset.UtcNow;
         var created = new AgentSession
         {

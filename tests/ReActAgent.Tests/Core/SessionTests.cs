@@ -41,6 +41,39 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public async Task GetOrCreateAsync_同一会话正在更新_等待更新完成而不是返回空会话()
+    {
+        var store = new InMemorySessionStore();
+
+        var updateEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseUpdate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // 更新在会话锁内挂起：这段时间里"创建会话"必须等它结束，
+        // 否则并发续接会拿到一份空快照，本轮的历史就丢了。
+        var updateTask = Task.Run(() => store.UpdateAsync("s1", session =>
+        {
+            updateEntered.SetResult();
+            releaseUpdate.Task.GetAwaiter().GetResult();
+
+            return session with { Messages = [.. session.Messages, ChatMessage.User("更新写入")] };
+        }));
+
+        await updateEntered.Task;
+
+        var createTask = Task.Run(() => store.GetOrCreateAsync("s1"));
+
+        var completed = await Task.WhenAny(createTask, Task.Delay(300));
+
+        releaseUpdate.SetResult();
+        await updateTask;
+
+        completed.Should().NotBe(createTask, "创建会话必须与同一会话的更新互斥");
+
+        var created = await createTask;
+        created.Messages.Should().Contain(m => m.Content == "更新写入");
+    }
+
+    [Fact]
     public async Task SaveAsync_超出单会话上限_只保留最近的消息()
     {
         var store = new InMemorySessionStore(maxSessions: 10, maxMessagesPerSession: 3, timeToLive: TimeSpan.Zero);
