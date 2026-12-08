@@ -675,6 +675,9 @@ services.AddSingleton<ISoulProvider>(new SoulProvider(
 | `ask_user` | `question` | 向用户提问；任务挂起等待人工回答，由宿主通过 `ResumeAsync` 续跑；可用 `Tools:EnableAskUserTool=false` 关闭 |
 | `delegate_to_agent` | `agent`, `task` | 把任务委派给子代理，返回其结论；仅在配置了 `SubAgents` 时注册；按有副作用处理（需确认） |
 | `handoff_to_agent` | `target`, `message` | 把后续对话转交给子代理；仅在配置了 `SubAgents` 时注册 |
+| `web_search` | `query` | 检索外部资料；仅在配置了 `Tools:SearchEndpoint` 且域名命中白名单时注册（见「Search 配置」） |
+| `sql_query` | `sql` | 只读查询；仅在宿主提供 `ISqlQueryExecutor` 时注册（见「SQL 与长时任务」） |
+| `get_job_status` | `jobId` | 查询后台任务的状态与输出；仅在宿主提供 `IJobRegistry` 时注册（见「SQL 与长时任务」） |
 
 ## 8. 接入不同的服务商
 

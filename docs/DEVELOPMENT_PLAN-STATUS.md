@@ -20,7 +20,7 @@
 | M7 会话记忆与可观测 | ✅ | `InMemorySessionStore`（原子更新）、4 种 TraceSink；接线问题已修复（见第 5 节 A1/A2） |
 | M8 CLI 与配置 | ✅ | REPL + 单次模式、DI 装配、ConsoleRenderer；接线问题已修复（见第 5 节） |
 | M9 MCP | ✅ | 原为 JSON-RPC 2.0 自实现，现已改为官方 MCP C# SDK 适配层（见第 9 节） |
-| M10 测试 | ✅ | 543 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
+| M10 测试 | ✅ | 689 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
 | M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md / 验收清单 |
 | M15 第三轮评审整改 | ✅ | 轨迹文件贯通摘要与费用、锁预算溢出钳制、装配入口参数归组、迁移指引；见 [REVIEW_ROUND3.md](REVIEW_ROUND3.md) |
 | M14 第二轮评审整改 | ✅ | 摘要字段与「观测」术语分离、审批策略独立配置、跨进程锁预算可配置、跨进程用例不再空跑、USAGE/README 与实现对齐；见 [REVIEW_ROUND2.md](REVIEW_ROUND2.md) |
@@ -113,7 +113,7 @@ Agent 支持装载外部技能包（skill）：一个技能是一个含 `SKILL.m
 | 注入方式 | 渐进式披露：提示词只注入名称与用途说明，正文由模型调用 `load_skill` 按需加载 |
 | 装载时机 | 启动时扫描一次并缓存，进程内固定 |
 | 分层 | 契约在 `Abstractions`，目录扫描与工具在 `Tools`，提示词装饰器在 `Core`，装配在 `Cli` |
-| 默认状态 | **关闭**（`Skills:Enabled=false`），关闭时提示词与工具集合与引入前完全一致 |
+| 默认状态 | **关闭**（`Skills:Enabled=false`），关闭时提示词与工具集合与引入前完全一致；本仓库自带的 `appsettings.json` 例外，它把该开关置为 `true` 并只扫描随应用分发的示例技能（见 [USAGE.md](USAGE.md) 第 4 节） |
 | 第三方依赖 | 新增 `YamlDotNet` 18.1.0（MIT、零传递依赖）用于解析 frontmatter |
 
 ### 6.1 与原计划的差异
