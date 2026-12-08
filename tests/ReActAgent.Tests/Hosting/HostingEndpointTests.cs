@@ -162,7 +162,12 @@ public sealed class HostingEndpointTests
     /// <returns>宿主句柄；释放时关闭应用。</returns>
     private static async Task<TestHost> StartHostAsync(IChatModel model)
     {
-        var builder = WebApplication.CreateBuilder();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            // 内容根固定在应用目录：默认取当前工作目录，
+            // 而其它用例可能临时改动进程级的工作目录，会让本用例偶发失败。
+            ContentRootPath = AppContext.BaseDirectory,
+        });
 
         // 只绑定回环地址与随机端口：不占用固定端口，也不触达外部网络。
         builder.WebHost.UseUrls("http://127.0.0.1:0");

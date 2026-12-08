@@ -46,20 +46,18 @@ public sealed class SkillDirectoryResolverTests
     public void TryResolve_相对路径且当前工作目录下存在_按当前工作目录解析()
     {
         var root = CreateTempDirectory();
-        Directory.CreateDirectory(Path.Combine(root, "child"));
-        var original = Directory.GetCurrentDirectory();
-
         try
         {
-            Directory.SetCurrentDirectory(root);
-            var ok = SkillDirectoryResolver.TryResolve("./child", out var resolved, out _);
+            Directory.CreateDirectory(Path.Combine(root, "child"));
+
+            // 起点目录是显式参数：改动进程级工作目录会与并行用例相互干扰。
+            var ok = SkillDirectoryResolver.TryResolve("./child", root, out var resolved, out _);
 
             ok.Should().BeTrue();
-            resolved.Should().Be(Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "child")));
+            resolved.Should().Be(Path.GetFullPath(Path.Combine(root, "child")));
         }
         finally
         {
-            Directory.SetCurrentDirectory(original);
             Directory.Delete(root, recursive: true);
         }
     }
@@ -67,18 +65,15 @@ public sealed class SkillDirectoryResolverTests
     [Fact]
     public void TryResolve_相对路径在上层目录存在_逐级向上找到它()
     {
-        // 构造目录结构：repo/samples/skills，进程工作目录在 repo/src/app 下。
+        // 构造目录结构：repo/samples/skills，查找起点在 repo/src/app 下。
         var repository = CreateTempDirectory();
         Directory.CreateDirectory(Path.Combine(repository, "samples", "skills"));
         var workingDirectory = Path.Combine(repository, "src", "app");
         Directory.CreateDirectory(workingDirectory);
 
-        var original = Directory.GetCurrentDirectory();
-
         try
         {
-            Directory.SetCurrentDirectory(workingDirectory);
-            var ok = SkillDirectoryResolver.TryResolve("./samples/skills", out var resolved, out var attempts);
+            var ok = SkillDirectoryResolver.TryResolve("./samples/skills", workingDirectory, out var resolved, out var attempts);
 
             ok.Should().BeTrue();
             resolved.Should().NotBeNull();
@@ -89,7 +84,6 @@ public sealed class SkillDirectoryResolverTests
         }
         finally
         {
-            Directory.SetCurrentDirectory(original);
             Directory.Delete(repository, recursive: true);
         }
     }
@@ -98,21 +92,18 @@ public sealed class SkillDirectoryResolverTests
     public void TryResolve_相对路径在当前目录存在_优先命中当前目录()
     {
         var root = CreateTempDirectory();
-        Directory.CreateDirectory(Path.Combine(root, "skills"));
-        var original = Directory.GetCurrentDirectory();
-
         try
         {
-            Directory.SetCurrentDirectory(root);
-            var ok = SkillDirectoryResolver.TryResolve("./skills", out var resolved, out var attempts);
+            Directory.CreateDirectory(Path.Combine(root, "skills"));
+
+            var ok = SkillDirectoryResolver.TryResolve("./skills", root, out var resolved, out var attempts);
 
             ok.Should().BeTrue();
-            resolved.Should().Be(Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "skills")));
+            resolved.Should().Be(Path.GetFullPath(Path.Combine(root, "skills")));
             attempts.Should().HaveCount(1);
         }
         finally
         {
-            Directory.SetCurrentDirectory(original);
             Directory.Delete(root, recursive: true);
         }
     }
