@@ -59,9 +59,9 @@ public static class ServiceCollectionExtensions
                 // 搜索端点必须命中域名白名单：白名单为空时工具不注册。
                 if (options.AllowedHosts.Count > 0)
                 {
-                    registry.Register(new WebSearchTool(
-                        options,
-                        new HttpClient { Timeout = Timeout.InfiniteTimeSpan }));
+                    // 搜索工具用自带的共享客户端：它关闭了自动重定向，
+                    // 重定向由工具逐跳校验白名单，凭据不会被带到白名单外。
+                    registry.Register(new WebSearchTool(options));
                 }
             }
 

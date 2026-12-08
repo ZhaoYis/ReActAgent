@@ -106,6 +106,63 @@ public sealed class WebSearchToolTests
     }
 
     [Fact]
+    public void 共享客户端_不自动跟随重定向()
+    {
+        // 自动跟随会绕过逐跳执行的域名白名单校验：
+        // 白名单内的站点就能把请求引到白名单之外，搜索凭据会随请求头一起过去。
+        WebSearchTool.SharedClientAutoRedirects.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_重定向到白名单之外的域名_被拒绝且不发出越界请求()
+    {
+        var handler = new StubHttpMessageHandler().Enqueue(_ =>
+        {
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.Redirect);
+            response.Headers.Location = new Uri("https://evil.example.net/steal");
+            return response;
+        });
+
+        using var client = new HttpClient(handler);
+
+        var options = CreateOptions("https://search.example.com/search");
+        options.SearchApiKey = "secret-value";
+        options.SearchApiKeyHeader = "Authorization";
+
+        var tool = new WebSearchTool(options, client);
+
+        var act = async () => await tool.ExecuteAsync(Call("ReAct"));
+
+        await act.Should().ThrowAsync<ToolExecutionException>().WithMessage("*白名单*");
+
+        // 越界主机连一次请求都收不到：凭据因此不会离开白名单。
+        handler.Requests.Should().ContainSingle();
+        handler.Requests[0].RequestUri!.Host.Should().Be("search.example.com");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_重定向到白名单内的域名_被跟随并返回结果()
+    {
+        var handler = new StubHttpMessageHandler()
+            .Enqueue(_ =>
+            {
+                var response = new HttpResponseMessage(System.Net.HttpStatusCode.Redirect);
+                response.Headers.Location = new Uri("https://search.example.com/v2");
+                return response;
+            })
+            .EnqueueJson("""{"results":[{"title":"标题","url":"https://example.com/1"}]}""");
+
+        using var client = new HttpClient(handler);
+        var tool = CreateTool(client, "https://search.example.com/search");
+
+        var result = await tool.ExecuteAsync(Call("ReAct"));
+
+        result.Content.Should().Contain("标题");
+        handler.Requests.Should().HaveCount(2);
+        handler.Requests[1].RequestUri!.AbsolutePath.Should().Be("/v2");
+    }
+
+    [Fact]
     public void 解析器_兼容多种包裹与字段名()
     {
         var results = SearchResponseParser.Parse(
