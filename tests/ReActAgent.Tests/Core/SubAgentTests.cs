@@ -5,6 +5,7 @@ using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
+using ReActAgent.Core.Sessions;
 using ReActAgent.Tests.Fakes;
 using ReActAgent.Tools;
 using ReActAgent.Tools.BuiltIn;
@@ -130,6 +131,57 @@ public sealed class SubAgentTests
         });
 
         await act.Should().ThrowAsync<ToolExecutionException>().WithMessage("*nobody*");
+    }
+
+    [Fact]
+    public async Task 转交_会话保留转交那一轮()
+    {
+        // 转交前后的对话都属于这次会话：不提交的话，接手的代理看到的历史缺了一轮。
+        var sessions = new InMemorySessionStore();
+        var registry = CreateRegistry("specialist", "处理专长问题", new ScriptedChatModel());
+
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("handoff_to_agent", """{"target":"specialist","message":"请接手"}""", "call_1");
+
+        var tools = ToolRegistryBuilder.Build(new HandoffTool(registry));
+        var agent = TestAgentFactory.Create(model, tools, sessions: sessions);
+
+        var result = await agent.ResumeAsync("会话一", "这个该你处理");
+
+        result.HandoffTarget.Should().Be("specialist");
+
+        var session = await sessions.GetOrCreateAsync("会话一");
+
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.ToolCalls.Count == 1);
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Tool);
+    }
+
+    [Fact]
+    public async Task 迭代超限_会话保留已产生的对话()
+    {
+        // 迭代上限以异常收敛，但用户这一轮的输入与中间过程仍要落盘。
+        var sessions = new InMemorySessionStore();
+
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("echo", """{"text":"一"}""", "call_1");
+        model.EnqueueToolCall("echo", """{"text":"二"}""", "call_2");
+
+        var tools = ToolRegistryBuilder.Build(new RecordingTool());
+        var agent = TestAgentFactory.Create(
+            model,
+            tools,
+            options: new AgentOptions { MaxIterations = 2 },
+            sessions: sessions);
+
+        var act = async () => await agent.ResumeAsync("会话一", "反复调用工具");
+
+        await act.Should().ThrowAsync<MaxIterationsExceededException>();
+
+        var session = await sessions.GetOrCreateAsync("会话一");
+
+        session.Messages.Should().Contain(m => m.Role == ChatRole.User && m.Content == "反复调用工具");
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.ToolCalls.Count == 1);
+        session.Messages.Should().Contain(m => m.Role == ChatRole.Tool);
     }
 
     [Fact]

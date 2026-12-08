@@ -226,6 +226,11 @@ public sealed class ReActAgent : AgentBase
             {
                 await NotifyTerminationAsync(TerminationReason.Handoff.ToWireName(), token).ConfigureAwait(false);
 
+                // 观测已成对回填，提交不会破坏协议配对关系。
+                // 不提交的话，转交这一轮在会话历史里会凭空消失，
+                // 接手的代理看到的历史缺了一轮。
+                await CommitSessionAsync(scope, token).ConfigureAwait(false);
+
                 var handoffUsage = usage.Build();
 
                 Logger.LogInformation("任务转交给代理 {Target}。", handoff.HandoffTarget);
@@ -279,6 +284,10 @@ public sealed class ReActAgent : AgentBase
                     token).ConfigureAwait(false);
             }
         }
+
+        // 迭代上限以异常收敛，但已产生的对话仍要落盘：
+        // 否则用户这一轮的输入与中间过程在会话里凭空消失。
+        await CommitSessionAsync(scope, token).ConfigureAwait(false);
 
         throw new MaxIterationsExceededException(Options.MaxIterations, steps);
     }
