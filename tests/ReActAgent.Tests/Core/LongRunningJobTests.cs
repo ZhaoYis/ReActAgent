@@ -96,6 +96,36 @@ public sealed class LongRunningJobTests
     }
 
     [Fact]
+    public async Task Shell后台执行_输出量超过管道缓冲区_任务仍能完成()
+    {
+        // 管道缓冲区有限（通常 64KB）：若先等进程退出再读输出，
+        // 子进程写满管道后会阻塞在写上而永远不退出，任务永远停在运行中。
+        var registry = new InMemoryJobRegistry();
+
+        var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
+        options.ShellAllowedCommands.Add("sh");
+
+        var tool = new ShellTool(options, registry);
+
+        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        {
+            Id = "c1",
+            FunctionName = "run_shell",
+            ArgumentsJson =
+                """{"command":"sh -c \"i=0; while [ $i -lt 8000 ]; do echo 0123456789012345678901234567890123456789; i=$((i+1)); done\"","background":true}""",
+        });
+
+        result.Content.Should().Contain("任务号");
+
+        var jobId = ExtractJobId(result.Content);
+        var job = await WaitForCompletionAsync(registry, jobId);
+
+        job.Should().NotBeNull();
+        job!.Status.Should().Be(JobStatus.Succeeded);
+        job.Output.Should().Contain("退出码：0");
+    }
+
+    [Fact]
     public async Task Shell后台执行_没有任务登记表_拒绝执行()
     {
         var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };

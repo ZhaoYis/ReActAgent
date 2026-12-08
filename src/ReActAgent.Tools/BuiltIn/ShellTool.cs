@@ -222,10 +222,16 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
     {
         try
         {
+            // 读取任务必须先于等待退出启动：
+            // 管道缓冲区是有限的（通常 64KB），子进程写满后会阻塞在写上，
+            // 永远等不到退出——先等退出再读会形成死锁。
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+
             await process.WaitForExitAsync().ConfigureAwait(false);
 
-            var stdout = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
-            var stderr = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
+            var stdout = await stdoutTask.ConfigureAwait(false);
+            var stderr = await stderrTask.ConfigureAwait(false);
 
             var output = new StringBuilder();
             output.Append("退出码：").Append(process.ExitCode).Append(Environment.NewLine);
