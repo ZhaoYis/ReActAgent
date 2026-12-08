@@ -1,0 +1,3 @@
+{"id":"greet","input":"你好，请打个招呼","expectContains":"你好","note":"纯文本用例：不调用工具"}
+{"id":"echo","input":"回显测试","expectTools":["echo"],"expectContains":"回显测试","note":"工具用例：先调用 echo 再给最终答案"}
+{"id":"echo-twice","input":"回显两次","expectTools":["echo","echo"],"expectContains":"回显两次","note":"多次工具调用用例"}
