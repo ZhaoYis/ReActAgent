@@ -233,37 +233,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// </summary>
     /// <param name="host">目标域名。</param>
     /// <returns>在白名单内返回 <see langword="true"/>。</returns>
-    private bool IsHostAllowed(string host)
-    {
-        foreach (var allowed in _options.AllowedHosts)
-        {
-            if (string.IsNullOrWhiteSpace(allowed))
-            {
-                continue;
-            }
-
-            var pattern = allowed.Trim();
-
-            if (pattern.StartsWith("*.", StringComparison.Ordinal))
-            {
-                var suffix = pattern[1..];
-
-                if (host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-
-                continue;
-            }
-
-            if (string.Equals(pattern, host, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private bool IsHostAllowed(string host) => HostAllowlist.IsAllowed(_options.AllowedHosts, host);
 
     /// <summary>
     /// 读取响应体并按上限截断。

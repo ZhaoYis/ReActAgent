@@ -368,41 +368,7 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
         return string.Concat(new string(buffer, 0, limit), suffix);
     }
 
-    /// <summary>
-    /// 判断目标域名是否在白名单内。
-    /// </summary>
-    /// <param name="host">目标域名。</param>
-    /// <returns>允许访问返回 <see langword="true"/>。</returns>
-    /// <remarks>
-    /// 支持两种匹配方式：精确域名，以及以 <c>*.</c> 开头的子域通配。
-    /// 白名单为空时一律拒绝——网络访问必须显式开启。
-    /// </remarks>
-    private bool IsHostAllowed(string host)
-    {
-        foreach (var pattern in _options.AllowedHosts)
-        {
-            if (string.IsNullOrWhiteSpace(pattern))
-            {
-                continue;
-            }
-
-            var trimmed = pattern.Trim();
-
-            if (trimmed.StartsWith("*.", StringComparison.Ordinal))
-            {
-                if (host.EndsWith(trimmed[1..], StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            else if (string.Equals(host, trimmed, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private bool IsHostAllowed(string host) => HostAllowlist.IsAllowed(_options.AllowedHosts, host);
 
     /// <summary>
     /// 判断请求方法是否在白名单内。
