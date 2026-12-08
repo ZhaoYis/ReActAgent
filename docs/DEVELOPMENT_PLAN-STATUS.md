@@ -20,7 +20,7 @@
 | M7 会话记忆与可观测 | ✅ | `InMemorySessionStore`（原子更新）、4 种 TraceSink；接线问题已修复（见第 5 节 A1/A2） |
 | M8 CLI 与配置 | ✅ | REPL + 单次模式、DI 装配、ConsoleRenderer；接线问题已修复（见第 5 节） |
 | M9 MCP | ✅ | 原为 JSON-RPC 2.0 自实现，现已改为官方 MCP C# SDK 适配层（见第 9 节） |
-| M10 测试 | ✅ | 689 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
+| M10 测试 | ✅ | 713 个单元测试 + 8 个集成测试；覆盖率全部达标并有门禁脚本 |
 | M11 文档 | ✅ | README / ARCHITECTURE / USAGE / AGENTS.md / 验收清单 |
 | M15 第三轮评审整改 | ✅ | 轨迹文件贯通摘要与费用、锁预算溢出钳制、装配入口参数归组、迁移指引；见 [REVIEW_ROUND3.md](REVIEW_ROUND3.md) |
 | M14 第二轮评审整改 | ✅ | 摘要字段与「观测」术语分离、审批策略独立配置、跨进程锁预算可配置、跨进程用例不再空跑、USAGE/README 与实现对齐；见 [REVIEW_ROUND2.md](REVIEW_ROUND2.md) |
@@ -507,6 +507,13 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 | [REMEDIATION_PLAN_REVIEW2.md](REMEDIATION_PLAN_REVIEW2.md) | 第二轮评审的整改计划与执行记录 |
 | [REMEDIATION_PLAN_REVIEW3.md](REMEDIATION_PLAN_REVIEW3.md) | 第三轮评审的整改计划与执行记录 |
 | [REMEDIATION_PLAN_REVIEW4.md](REMEDIATION_PLAN_REVIEW4.md) | 第四轮评审的整改计划与执行记录 |
+| [REMEDIATION_PLAN_REVIEW5.md](REMEDIATION_PLAN_REVIEW5.md) | 第五轮（全项目走查）的整改计划与执行记录 |
+
+> **路径快照说明：** 上表与其它历史计划文档（[IMPLEMENTATION_PLAN_CURRENT_SCOPE.md](IMPLEMENTATION_PLAN_CURRENT_SCOPE.md)、
+> [REMEDIATION_PLAN.md](REMEDIATION_PLAN.md)、[REMAINING_ITEMS_PLAN.md](REMAINING_ITEMS_PLAN.md)）
+> 里引用的**文件路径是当时的快照**。文件随重构迁移后，这些路径可能已经指向不存在的旧位置
+> （例如 `Core/Observability/TraceEvent.cs` 现为 `Abstractions/Models/TraceEvent.cs`）。
+> 历史文档按原样保留——改写它们会打断审计链；查证当前结构请以代码为准。
 
 评审的执行入口是 [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md)（逐条清单）与
 [REVIEW.md](../REVIEW.md)（规则与红线）；`bash scripts/ai-review.sh <基准>` 生成评审上下文。
@@ -736,3 +743,46 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 
 - 构建零警告；`dotnet format --verify-no-changes` 通过。
 - 单元测试由 654 增至 681（新增只读校验 9、SQL 工具 4、长时任务 7、OTLP 8、搜索 9）。
+
+## 22. 第五轮整改：全项目走查（2026-12 第 5 轮）
+
+> 输入：不以某个 diff 为基准的全项目走查——构建、测试、覆盖率、格式、资产入库、
+> 协议、并发、安全、文档一致性九个维度逐项过一遍。
+> 计划与逐项记录见 [REMEDIATION_PLAN_REVIEW5.md](REMEDIATION_PLAN_REVIEW5.md)。
+
+本轮的问题多数不是"写错了"，而是**后续演进时没跟上**：
+新增配置项没被接线、新增工具没进清单、新增枚举成员没进映射表。
+
+### 22.1 修复清单
+
+| # | 问题 | 处置 |
+|---|---|---|
+| R1 | 评测数据集被 `.gitignore` 的 `*.jsonl` 误排除，仓库里根本没有它 | 加例外规则，文件纳入版本控制 |
+| R2 | `TerminationReason.Handoff` 没有对外标识，被记成 `none` | 补映射 + 两条防退化用例 |
+| R3 | Shell 后台执行先等退出再读管道，输出量大时死锁 | 与前台路径对齐，先启动读取任务 |
+| R4 | 工具清单缺 3 项、测试数量过期、技能默认状态表述含糊 | 文档更正 |
+| R5 | 域名白名单匹配逻辑在两个工具里各写一份 | 抽出 `HostAllowlist`，两处共用 |
+| R6 | 搜索工具自动跟随重定向，绕过域名白名单 | 手动跟随 + 逐跳校验，越界主机连请求都收不到 |
+| R7 | 子代理不继承主 Agent 的规划 / 反思 / 护栏 / 结构化输出 | `AgentOptions.Clone()` + `GuardrailFactory` 统一装配 |
+| R8 | 转交与迭代超限两条终止路径不提交会话 | 补 `CommitSessionAsync` |
+| R9 | `Hooks:FailClosed` 配置段从未被绑定 | 抽出 `CliConfiguration` 统一绑定 |
+| R10 | 后台任务登记失败时进程泄漏 | 登记失败即终止并释放进程 |
+| R11 | 默认黑名单缺 `eval` / `exec`，与优化计划记载不一致 | 补进黑名单 |
+| R12 | 用例改动进程级当前目录，与并行用例相互干扰 | 改用显式起点目录，内容根固定到应用目录 |
+| R13 | 历史计划文档里的文件路径已随重构迁移 | 不改历史文档，在索引处补"路径快照"说明 |
+
+### 22.2 两条设计取向
+
+1. **"新增字段"必须自动继承。** R7 的根因是手抄配置字段：每加一个字段就漏一个。
+   改为 `Clone()` 逐字段复制，并用反射式用例守住——新增参数漏复制时用例即失败。
+2. **"新增成员"必须显式登记。** R2 的兜底分支把新枚举成员静默映射成 `none`。
+   现在枚举成员逐个列出，并用用例要求每个成员都有独立标识。
+
+### 22.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过。
+- 单元测试由 689 增至 713（新增白名单助手 7、终止原因防退化 8、护栏工厂 4、
+  参数复制 3、搜索重定向 3、会话提交 2、配置绑定 2、管道死锁 1、进程回收 1，
+  以及黑名单用例的 2 条参数化扩展）。
+- 全量测试连跑 10 次无失败。
+- 覆盖率门禁全部达标；密钥扫描无命中。
