@@ -89,4 +89,35 @@ public sealed class TerminationTests
         var values = Enum.GetValues<TerminationReason>().Select(v => (int)v).ToArray();
         values.Should().BeEquivalentTo(Enumerable.Range(0, values.Length));
     }
+
+    [Theory]
+    [InlineData(TerminationReason.None, "none")]
+    [InlineData(TerminationReason.FinalAnswer, "final_answer")]
+    [InlineData(TerminationReason.MaxIterations, "max_iterations")]
+    [InlineData(TerminationReason.ConsecutiveErrors, "consecutive_errors")]
+    [InlineData(TerminationReason.ExternalSignal, "external_signal")]
+    [InlineData(TerminationReason.Handoff, "handoff")]
+    public void ToWireName_每个终止原因_给出稳定的snake_case标识(TerminationReason reason, string expected)
+    {
+        // 对外标识会写进轨迹文件：任何成员漏掉映射都会被静默记成 "none"，
+        // 让落盘数据失去可读性且无法区分真实原因。
+        reason.ToWireName().Should().Be(expected);
+    }
+
+    [Fact]
+    public void ToWireName_枚举新增成员_全部都有对应标识()
+    {
+        // 兜底分支只能覆盖越界值：新增枚举成员若漏掉映射会被静默记成 "none"，
+        // 这条用例把它变成编译期之外的显式失败。
+        var pairs = Enum.GetValues<TerminationReason>()
+            .Select(reason => (Reason: reason, Wire: reason.ToWireName()))
+            .ToArray();
+
+        pairs.Should().OnlyHaveUniqueItems(p => p.Wire);
+
+        pairs
+            .Where(pair => pair.Reason != TerminationReason.None)
+            .Should()
+            .OnlyContain(pair => pair.Wire != "none");
+    }
 }
