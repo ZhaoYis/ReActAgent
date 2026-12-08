@@ -123,6 +123,8 @@ public sealed class ShellToolTests
     [InlineData("xargs rm")]
     [InlineData("timeout 5 rm -rf /")]
     [InlineData("sudo rm -rf /")]
+    [InlineData("eval rm -rf /")]
+    [InlineData("exec rm -rf /")]
     public async Task ExecuteAsync_通过解释器或启动器绕过黑名单_被拒绝(string command)
     {
         // 命令名黑名单只看得见 arguments[0]，

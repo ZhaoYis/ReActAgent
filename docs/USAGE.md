@@ -257,7 +257,7 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `HttpTimeoutSeconds` | `30` | HTTP 超时 |
 | `MaxHttpResponseChars` | `20000` | HTTP 响应截断 |
 | `ShellTimeoutSeconds` | `30` | Shell 超时 |
-| `ShellCommandBlacklist` | `rm`、`rmdir`、`del`、`format`、`mkfs`、`shutdown`、`reboot`、`halt`、`dd`、`chown`、`chmod`、`kill`、`killall`、`mv`、`curl`、`wget`，以及 `sh`、`bash`、`zsh`、`dash`、`ksh`、`csh`、`tcsh`、`env`、`xargs`、`nohup`、`setsid`、`sudo`、`doas`、`timeout`、`nice`、`ionice` | 按命令名匹配的黑名单，命中即拒绝执行 |
+| `ShellCommandBlacklist` | `rm`、`rmdir`、`del`、`format`、`mkfs`、`shutdown`、`reboot`、`halt`、`dd`、`chown`、`chmod`、`kill`、`killall`、`mv`、`curl`、`wget`，以及 `sh`、`bash`、`zsh`、`dash`、`ksh`、`csh`、`tcsh`、`env`、`xargs`、`nohup`、`setsid`、`sudo`、`doas`、`timeout`、`nice`、`ionice`、`eval`、`exec` | 按命令名匹配的黑名单，命中即拒绝执行 |
 | `ShellAllowedCommands` | `[]` | Shell 命令允许列表；非空时启用**允许列表模式**（详见下方说明） |
 
 > **Shell 命令列表的配置语义**：这两个列表都是**追加**而不是替换——
