@@ -121,4 +121,36 @@ public sealed class GuardrailTests
 
         guardrail.Evaluate(new string('x', 10_000)).IsAllowed.Should().BeTrue();
     }
+
+    [Fact]
+    public void GuardrailFactory_配置了关键词_生成输入侧护栏()
+    {
+        var guardrails = GuardrailFactory.CreateInputGuardrails(
+            new AgentOptions { BlockedInputKeywords = ["违禁词"] });
+
+        guardrails.Should().ContainSingle();
+        guardrails[0].Evaluate("包含违禁词的输入").IsAllowed.Should().BeFalse();
+    }
+
+    [Fact]
+    public void GuardrailFactory_未配置关键词_不生成护栏()
+    {
+        // 空护栏集合意味着每次判定都少走一次调用：没有约束就不该创建实现。
+        GuardrailFactory.CreateInputGuardrails(new AgentOptions()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GuardrailFactory_配置了长度上限_生成输出侧护栏()
+    {
+        var guardrails = GuardrailFactory.CreateOutputGuardrails(new AgentOptions { MaxOutputChars = 10 });
+
+        guardrails.Should().ContainSingle();
+        guardrails[0].Evaluate(new string('x', 20)).IsAllowed.Should().BeFalse();
+    }
+
+    [Fact]
+    public void GuardrailFactory_未配置长度上限_不生成护栏()
+    {
+        GuardrailFactory.CreateOutputGuardrails(new AgentOptions()).Should().BeEmpty();
+    }
 }

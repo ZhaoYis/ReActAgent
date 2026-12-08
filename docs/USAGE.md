@@ -372,6 +372,11 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
 - **委派只允许一层**：子代理的工具集合不含委派与转交工具，避免互相委派导致成本无界。
 - **委派按有副作用处理**：每次调用都会触发人工确认，可用 `/grant delegate_to_agent` 对当前会话授权。
 - **转交会切换当前对话的代理**：交互模式下转交后，后续输入都发给目标代理。
+- **子代理继承主 Agent 的运行参数**：规划（`Agent:EnablePlanning`）、自检（`Agent:EnableReflection`）、
+  上下文预算、结构化输出（`Agent:ResponseFormatType`）、关键词拦截（`Agent:BlockedInputKeywords`）、
+  输出长度上限（`Agent:MaxOutputChars`）对子代理同样生效；
+  子代理只单独覆盖 `SystemPrompt`（留空时沿用主 Agent 的提示词）。
+  子代理同样**不拥有**委派与转交工具。
 
 ### Search 配置（搜索工具）
 

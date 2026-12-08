@@ -197,4 +197,41 @@ public sealed class AgentOptions
     /// <see cref="TimeSpan.Zero"/> 表示不限制。
     /// </remarks>
     public TimeSpan TaskTimeout { get; set; } = TimeSpan.Zero;
+
+    /// <summary>
+    /// 复制一份运行参数。
+    /// </summary>
+    /// <returns>逐字段复制的副本。</returns>
+    /// <remarks>
+    /// <para>用于“派生一份配置再改几个字段”的场景：例如子代理继承主 Agent 的全部参数，
+    /// 只单独覆盖系统提示词。</para>
+    /// <para>逐字段复制而不是共享引用：否则派生方改动集合会影响原件。
+    /// 这一点很重要——手抄字段的写法每加一个字段就会漏一个，
+    /// 新增项静默不生效比报错更难发现。</para>
+    /// </remarks>
+    public AgentOptions Clone() => new()
+    {
+        Mode = Mode,
+        MaxIterations = MaxIterations,
+        MaxModelRetries = MaxModelRetries,
+        RetryBaseDelay = RetryBaseDelay,
+        Temperature = Temperature,
+        MaxTokens = MaxTokens,
+        Stream = Stream,
+        ParallelToolCalls = ParallelToolCalls,
+        MaxConsecutiveErrors = MaxConsecutiveErrors,
+        ToolTimeout = ToolTimeout,
+        MaxToolOutputChars = MaxToolOutputChars,
+        SystemPrompt = SystemPrompt,
+        EnableSessionMemory = EnableSessionMemory,
+        MaxContextChars = MaxContextChars,
+        MaxContextTokens = MaxContextTokens,
+        BlockedInputKeywords = [.. BlockedInputKeywords],
+        EnablePlanning = EnablePlanning,
+        EnableReflection = EnableReflection,
+        MaxOutputChars = MaxOutputChars,
+        ResponseFormatType = ResponseFormatType,
+        ResponseFormatSchema = ResponseFormatSchema,
+        TaskTimeout = TaskTimeout,
+    };
 }

@@ -212,15 +212,8 @@ public static class ServiceCollectionExtensions
 
             // 配置驱动的默认护栏：只在配置给出了约束时才生效，
             // 避免空实现的代理对象在每次判定时都被调用。
-            if (options.BlockedInputKeywords.Count > 0)
-            {
-                inputGuardrails = [.. inputGuardrails, new KeywordInputGuardrail(options.BlockedInputKeywords)];
-            }
-
-            if (options.MaxOutputChars > 0)
-            {
-                outputGuardrails = [.. outputGuardrails, new LengthLimitOutputGuardrail(options.MaxOutputChars)];
-            }
+            inputGuardrails = [.. inputGuardrails, .. GuardrailFactory.CreateInputGuardrails(options)];
+            outputGuardrails = [.. outputGuardrails, .. GuardrailFactory.CreateOutputGuardrails(options)];
 
             return new ReActAgent(
                 provider.GetRequiredService<IReasoningStrategy>(),

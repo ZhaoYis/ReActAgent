@@ -166,26 +166,14 @@ internal static class Program
 
         var tools = new CompositeToolRegistry(toolRegistries);
 
-        var options = new AgentOptions
+        // 子代理继承主 Agent 的全部运行参数，只单独覆盖系统提示词。
+        // 逐字段手抄每加一个参数就会漏一个，新增项会静默不生效。
+        var options = agentOptions.Clone();
+
+        if (!string.IsNullOrWhiteSpace(config.SystemPrompt))
         {
-            Mode = agentOptions.Mode,
-            MaxIterations = agentOptions.MaxIterations,
-            MaxModelRetries = agentOptions.MaxModelRetries,
-            RetryBaseDelay = agentOptions.RetryBaseDelay,
-            Temperature = agentOptions.Temperature,
-            MaxTokens = agentOptions.MaxTokens,
-            Stream = agentOptions.Stream,
-            ParallelToolCalls = agentOptions.ParallelToolCalls,
-            MaxConsecutiveErrors = agentOptions.MaxConsecutiveErrors,
-            ToolTimeout = agentOptions.ToolTimeout,
-            MaxToolOutputChars = agentOptions.MaxToolOutputChars,
-            MaxContextChars = agentOptions.MaxContextChars,
-            MaxContextTokens = agentOptions.MaxContextTokens,
-            TaskTimeout = agentOptions.TaskTimeout,
-            SystemPrompt = string.IsNullOrWhiteSpace(config.SystemPrompt)
-                ? agentOptions.SystemPrompt
-                : config.SystemPrompt,
-        };
+            options.SystemPrompt = config.SystemPrompt;
+        }
 
         var termination = new CompositeTerminationStrategy(
         [
@@ -205,6 +193,15 @@ internal static class Program
             collaborators: new ToolExecutionCollaborators(
                 Confirmation: provider.GetService<IConfirmationProvider>()));
 
+        // 护栏、钩子与费用估算器与主 Agent 同源：
+        // 子代理不该成为绕过关键词拦截与输出长度限制的后门。
+        var collaborators = new AgentCollaborators(
+            provider.GetService<IAgentHooks>(),
+            provider.GetService<CostEstimator>(),
+            provider.GetService<ISoulProvider>(),
+            GuardrailFactory.CreateInputGuardrails(options),
+            GuardrailFactory.CreateOutputGuardrails(options));
+
         return new ReActAgent.Core.ReActAgent(
             ReasoningStrategyFactory.Create(options.Mode, model, options),
             tools,
@@ -212,7 +209,8 @@ internal static class Program
             executor,
             new ReActPromptBuilder(options.Mode),
             new ExponentialBackoffRetryPolicy(options.MaxModelRetries, options.RetryBaseDelay),
-            options);
+            options,
+            collaborators: collaborators);
     }
 
     /// <summary>
