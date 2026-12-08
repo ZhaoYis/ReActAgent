@@ -143,6 +143,28 @@ public sealed class LongRunningJobTests
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>().WithMessage("*任务登记表*");
     }
 
+    [Fact]
+    public async Task Shell后台执行_任务登记失败_抛出工具执行异常()
+    {
+        // 进程已经跑起来了：登记失败时必须回收，否则留下孤儿进程。
+        var registry = new FailingJobRegistry();
+
+        var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
+        options.ShellAllowedCommands.Add("echo");
+
+        var tool = new ShellTool(options, registry);
+
+        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        {
+            Id = "c1",
+            FunctionName = "run_shell",
+            ArgumentsJson = """{"command":"echo hello","background":true}""",
+        });
+
+        await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>()
+            .WithMessage("*登记失败*");
+    }
+
     /// <summary>
     /// 构造一次任务查询调用。
     /// </summary>
@@ -190,5 +212,24 @@ public sealed class LongRunningJobTests
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// 登记必定失败的测试替身。
+    /// </summary>
+    private sealed class FailingJobRegistry : IJobRegistry
+    {
+        public Task<JobInfo> RegisterAsync(JobInfo job, CancellationToken ct = default) =>
+            throw new InvalidOperationException("登记表不可用");
+
+        public Task<JobInfo?> UpdateAsync(
+            string jobId,
+            JobStatus status,
+            string output = "",
+            CancellationToken ct = default) =>
+            Task.FromResult<JobInfo?>(null);
+
+        public Task<JobInfo?> GetAsync(string jobId, CancellationToken ct = default) =>
+            Task.FromResult<JobInfo?>(null);
     }
 }

@@ -198,18 +198,42 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
             throw new ToolExecutionException($"无法启动命令 '{startInfo.FileName}'：{ex.Message}", ex) { ToolName = Name };
         }
 
-        var job = await _jobs.RegisterAsync(new JobInfo
-        {
-            ToolName = Name,
-            Description = command,
-            Status = JobStatus.Running,
-            StartedAt = DateTimeOffset.UtcNow,
-        }).ConfigureAwait(false);
+        var job = await RegisterBackgroundJobAsync(process, command).ConfigureAwait(false);
 
         // 进程与登记表都是进程级资源：后台任务负责收尾并更新状态。
         _ = Task.Run(() => CompleteBackgroundJobAsync(process, job.Id));
 
         return $"任务已启动，任务号 {job.Id}。用 get_job_status 查询进度与结果。";
+    }
+
+    /// <summary>
+    /// 登记后台任务；登记失败时回收已启动的进程。
+    /// </summary>
+    /// <param name="process">已启动的进程。</param>
+    /// <param name="command">命令文本，用于任务描述。</param>
+    /// <returns>登记后的任务信息。</returns>
+    /// <exception cref="ToolExecutionException">登记失败时抛出，进程已被回收。</exception>
+    private async Task<JobInfo> RegisterBackgroundJobAsync(Process process, string command)
+    {
+        try
+        {
+            return await _jobs!.RegisterAsync(new JobInfo
+            {
+                ToolName = Name,
+                Description = command,
+                Status = JobStatus.Running,
+                StartedAt = DateTimeOffset.UtcNow,
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // 进程已经跑起来了：登记失败时必须回收，
+            // 否则留下一个无人观察的孤儿进程。
+            TryKill(process);
+            process.Dispose();
+
+            throw new ToolExecutionException($"后台任务登记失败：{ex.Message}", ex) { ToolName = Name };
+        }
     }
 
     /// <summary>
