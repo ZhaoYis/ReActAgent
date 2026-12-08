@@ -458,11 +458,7 @@ internal static class Program
 
         // 其余配置段用 Configure<T> 传入：装配入口只保留一个委托，
         // 新增配置类型不必改公开签名。
-        services.Configure<SessionOptions>(options => configuration.GetSection(SessionOptions.SectionName).Bind(options));
-        services.Configure<PricingOptions>(options => configuration.GetSection(PricingOptions.SectionName).Bind(options));
-
-        // 灵魂是系统级配置：整个宿主共享同一份人设，不随会话变化。
-        services.Configure<SoulOptions>(options => configuration.GetSection(SoulOptions.SectionName).Bind(options));
+        CliConfiguration.BindPlainSections(services, configuration);
 
         // 审批配置只绑定一次：提示判断与容器配置都读这一份，避免两处来源不一致。
         var approvalOptions = new ToolApprovalOptions();
