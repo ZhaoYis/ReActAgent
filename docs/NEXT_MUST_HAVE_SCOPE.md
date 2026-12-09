@@ -150,7 +150,7 @@
 
 沿用 [CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md) 第 3 节的结论：
 多模态消息、RAG / 文档摄取、服务化宿主、OpenTelemetry 导出、
-`web_search` / `sql_query` 工具、长时任务工具语义——触发条件未变，不在本清单内实施。
+`web_search` 工具、长时任务工具语义——触发条件未变，不在本清单内实施。
 
 > 多 Agent 委派与图编排（Phase E）已于第 3 轮实施，详见
 > [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 第 16 节。

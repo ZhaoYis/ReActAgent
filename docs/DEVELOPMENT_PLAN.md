@@ -17,7 +17,7 @@
 | D4 | 流式输出 | 需要，完整支持 SSE（内容增量 + tool_call 增量累积） |
 | D5 | 服务商 | 仅实现 OpenAI 协议；通过 `IModelProvider` + `BaseUrl` 保留扩展能力 |
 | D6 | MCP | 支持；`IToolRegistry` 设计为可组合，MCP 作为独立实现接入 |
-| D7 | 会话记忆 | 需要；首版仅内存实现，抽象 `ISessionStore` 便于后续扩展（文件/SQLite/Redis） |
+| D7 | 会话记忆 | 需要；首版仅内存实现，抽象 `ISessionStore` 便于后续扩展（文件 / 远程存储） |
 | D8 | 测试框架 | xUnit + FluentAssertions + Microsoft.NET.Test.Sdk |
 | D9 | 命名 | 命名空间与项目名统一为 `ReActAgent.*` |
 | D10 | 本地环境 | 不提供 docker-compose；由使用者提供测试 API Key 与地址 |
@@ -325,7 +325,7 @@ public interface ISkillProvider
 - `AgentSession`：`SessionId + List<ChatMessage> Messages + CreatedAt/UpdatedAt + Metadata`。
 - `InMemorySessionStore`：基于 `ConcurrentDictionary`，线程安全，支持 TTL 清理与容量上限（默认 1000 会话 / 每会话 500 条消息，超限按 FIFO 截断）。
 - `Agent.RunAsync` / `ResumeAsync`：新会话走 `RunAsync`，带 `sessionId` 走 `ResumeAsync` 载入历史。
-- 扩展预留：`ISessionStore` 已抽象，后续实现 `FileSystemSessionStore` / `SqliteSessionStore` 只需新增实现类，不改核心。
+- 扩展预留：`ISessionStore` 已抽象，新增实现类即可接入其它存储，不改核心。
 
 ---
 

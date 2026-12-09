@@ -1,4 +1,4 @@
-# 剩余能力执行计划（H1 / H2 / I1 / I2 / I3）
+# 剩余能力执行计划（H1 / H2 / I1 / I3）
 
 > 范围：[NEXT_MUST_HAVE_SCOPE.md](NEXT_MUST_HAVE_SCOPE.md) 第 3 节中**除多模态与 RAG 外**的推后项。
 > 多模态（B2）与 RAG（F）按用户要求跳过，不在本计划内。
@@ -14,15 +14,14 @@
 | H1 | 服务化宿主（HTTP + SSE） | 集成 | 2d | 无 | ✅ 已完成 |
 | H2 | 可观测导出（OTLP） | 可观测 | 1.5d | 无 | ✅ 已完成 |
 | I1 | `web_search` 工具 | 工具 | 1d | 无 | ✅ 已完成 |
-| I2 | `sql_query` 工具（只读） | 工具 | 1.5d | 无 | ✅ 已完成 |
 | I3 | 长时任务工具语义 | 工具 | 1.5d | 无 | ✅ 已完成 |
 
-**总计 ≈ 7.5 人日。**
+**总计 ≈ 6 人日。**
 
 ### 贯穿全程的约束
 
 1. **零新增第三方依赖**：H1 用 ASP.NET Core 共享框架（`FrameworkReference`，非 NuGet 包）；
-   H2 手写 OTLP/HTTP JSON 协议；I2 走 ADO.NET 通用接口（`System.Data.Common`，BCL 的一部分）。
+   H2 手写 OTLP/HTTP JSON 协议。
    与 AGENTS.md §3「协议必须手写，保持可扩展」一致。
 2. **新增能力一律落在既有扩展点**（AGENTS.md §12），不修改已发布的公开契约，除非该任务本身需要。
 3. **安全面先于功能**：新工具一律先定白名单、只读校验与路径/主机约束，再写实现。
@@ -132,42 +131,7 @@
 
 ---
 
-## 4. I2 —— `sql_query` 工具（只读）
-
-### 目标
-
-让 Agent 能以只读方式查询数据库，同时把"能连什么库"交给宿主决定。
-
-### 落点
-
-- Abstractions：端口 `ISqlQueryExecutor`（宿主提供实现或 ADO.NET 工厂）。
-- Core：`AdoNetSqlQueryExecutor`（基于 `System.Data.Common`，零第三方包）。
-- Tools：`SqlQueryTool`（参数校验 + 只读校验 + 结果格式化）。
-
-### 改动清单
-
-| 文件 | 内容 |
-|---|---|
-| `src/ReActAgent.Abstractions/ISqlQueryExecutor.cs` | 只读查询端口 |
-| `src/ReActAgent.Core/Execution/AdoNetSqlQueryExecutor.cs` | ADO.NET 实现：只读事务 + 行数上限 |
-| `src/ReActAgent.Core/Execution/SqlStatementGuard.cs` | 只读校验：只允许 `SELECT` / `WITH`，拒绝多语句与写入关键字 |
-| `src/ReActAgent.Tools/BuiltIn/SqlQueryTool.cs` | 工具：接收 SQL → 结果表格文本 |
-| `src/ReActAgent.Tools/Options/ToolOptions.cs` | 新增 `Sql` 配置段（连接串由宿主通过工厂注入，不写进配置默认值） |
-
-### 验收
-
-- 非 `SELECT` / `WITH` 开头的语句一律拒绝；含分号多语句一律拒绝。
-- 查询在只读事务中执行，超出最大行数即截断。
-- 没有配置执行器时工具不注册，模型看不到它。
-
-### 风险
-
-- 只读校验是词法级的：无法阻止"SELECT 调函数写库"这类绕过。
-  因此必须依赖数据库侧的只读账号，这是文档要写清的前提。
-
----
-
-## 5. I3 —— 长时任务工具语义
+## 4. I3 —— 长时任务工具语义
 
 ### 目标
 
@@ -203,7 +167,7 @@
 
 ---
 
-## 6. 门禁（每个任务结束后）
+## 5. 门禁（每个任务结束后）
 
 ```bash
 dotnet build                            # 零警告

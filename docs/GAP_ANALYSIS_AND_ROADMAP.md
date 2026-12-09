@@ -87,7 +87,7 @@
 - 生命周期钩子（现 TraceSink 只读，无法拦截）
 - 护栏（输入/输出校验、提示注入防护）
 - 工具权限粒度（按会话/用户）
-- web search / 数据库等常用工具
+- web search 等常用工具
 
 ### 3.3 明确不对标（超出本演示项目定位）
 
@@ -107,7 +107,7 @@ A2A 协议互操作、完整 LLMOps。
 > [CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md) 中的 8 项必须能力，
 > 并已全部落地（A/B/C/D/H3/I5/B3 对应项）。下列各阶段中未被收敛进去的部分
 > （多模态、RAG 检索、多 Agent 编排、图编排、护栏规则、ask_user、挂起恢复、
-> 服务化宿主、OTel、评测体系、web_search/sql 工具、长时任务、跨厂商 failover）
+> 服务化宿主、OTel、评测体系、web_search 工具、长时任务、跨厂商 failover）
 > **按原优先级继续推后**，触发条件见收敛文档第 3 节。
 >
 > 估时按单人粗略工期，与 DEVELOPMENT_PLAN §11 口径一致（人日）。
@@ -204,7 +204,6 @@ A2A 协议互操作、完整 LLMOps。
 | 任务 | 落点 | 验收 |
 |---|---|---|
 | I1 `web_search` 工具（搜索引擎 API 封装，域名白名单） | Tools/BuiltIn | 白名单外引擎被拒 |
-| I2 `sql_query` 工具（只读 SQL + 连接配置） | Tools/BuiltIn | 只读校验；非法连接被拒 |
 | I3 长时任务工具语义（返回 job id + 轮询查询工具） | Tools + Abstractions `LongRunningToolResult` | 异步任务可跨轮完成 |
 | I4 跨厂商 failover（`IModelProvider` 组合：主备切换） | Abstractions/OpenAI | 主 5xx → 备自动接管 |
 | I5 工具权限粒度（按会话/用户授权，替代全局白名单一刀切） | Core `IAuthorizationPolicy` | 越权调用被拒并有回归测试 |

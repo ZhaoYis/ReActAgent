@@ -71,7 +71,7 @@
 
 **改动**
 
-- `docs/USAGE.md` §7「内置工具清单」补 `web_search` / `sql_query` / `get_job_status`
+- `docs/USAGE.md` §7「内置工具清单」补 `web_search` / `get_job_status`
   三行，并标注各自的注册条件；
 - `docs/DEVELOPMENT_PLAN-STATUS.md` M10 行的单元测试数量改为实际值；
 - 同文件技能小节的"默认状态"补一句：仓库自带的 `appsettings.json` 把它置为 `true`。
