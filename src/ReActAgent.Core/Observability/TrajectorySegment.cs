@@ -98,4 +98,12 @@ public sealed record TrajectorySegment
     /// 获取片段所属的迭代序号。
     /// </summary>
     public int? Iteration { get; init; }
+
+    /// <summary>
+    /// 获取产生该片段的执行体名称；未归属时为 <see langword="null"/>。
+    /// </summary>
+    /// <remarks>
+    /// 多代理场景下同一条流里混有各代理的片段，没有这个字段就无法分辨来源。
+    /// </remarks>
+    public string? AgentName { get; init; }
 }

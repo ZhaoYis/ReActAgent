@@ -33,6 +33,84 @@ public sealed class TrajectoryProjectionTests
     }
 
     [Fact]
+    public void Project_两个代理用了同一个调用标识_配对不串台()
+    {
+        // 主代理与子代理各自可能产生 call_1：只按调用标识配对会交叉配对，
+        // 把子代理的结果算到主代理头上。
+        var start = DateTimeOffset.UtcNow;
+
+        var segments = TrajectoryProjection.Project([
+            new TraceEvent
+            {
+                Type = TraceEventType.ToolCall,
+                Timestamp = start,
+                Name = "read_file",
+                ToolCallId = "call_1",
+                ArgumentsJson = "{}",
+                AgentName = "main",
+            },
+            new TraceEvent
+            {
+                Type = TraceEventType.ToolCall,
+                Timestamp = start.AddMilliseconds(10),
+                Name = "web_search",
+                ToolCallId = "call_1",
+                ArgumentsJson = "{}",
+                AgentName = "researcher",
+            },
+            new TraceEvent
+            {
+                Type = TraceEventType.ToolResult,
+                Timestamp = start.AddMilliseconds(20),
+                Name = "read_file",
+                ToolCallId = "call_1",
+                Observation = "主代理的内容",
+                DurationMs = 20,
+                AgentName = "main",
+            },
+            new TraceEvent
+            {
+                Type = TraceEventType.ToolResult,
+                Timestamp = start.AddMilliseconds(30),
+                Name = "web_search",
+                ToolCallId = "call_1",
+                Observation = "子代理的内容",
+                DurationMs = 20,
+                AgentName = "researcher",
+            },
+        ]);
+
+        segments.Should().HaveCount(2);
+
+        var main = segments.Single(s => s.AgentName == "main");
+        main.Label.Should().Be("read_file");
+        main.Detail.Should().Be("主代理的内容");
+
+        var sub = segments.Single(s => s.AgentName == "researcher");
+        sub.Label.Should().Be("web_search");
+        sub.Detail.Should().Be("子代理的内容");
+    }
+
+    [Fact]
+    public void Project_片段_携带执行体名称()
+    {
+        var start = DateTimeOffset.UtcNow;
+
+        var segments = TrajectoryProjection.Project([
+            new TraceEvent
+            {
+                Type = TraceEventType.ModelCall,
+                Timestamp = start,
+                Name = "gpt-test",
+                DurationMs = 100,
+                AgentName = "researcher",
+            },
+        ]);
+
+        segments.Should().ContainSingle().Which.AgentName.Should().Be("researcher");
+    }
+
+    [Fact]
     public void Project_工具调用与结果_按调用标识合成一个片段()
     {
         var start = DateTimeOffset.UtcNow;

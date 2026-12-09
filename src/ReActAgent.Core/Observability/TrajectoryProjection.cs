@@ -9,6 +9,8 @@ namespace ReActAgent.Core.Observability;
 /// 不依赖时间、不修改输入。</para>
 /// <para><b>配对：</b>工具调用与工具结果通过 <see cref="TraceEvent.ToolCallId"/> 配对，
 /// 不依赖事件顺序，因此并行执行的工具也能正确合成一个片段。</para>
+/// <para><b>配对的完整键：</b>配对键是（执行体名称，工具调用标识）而不是单独的调用标识：
+/// 主代理与子代理各自可能产生 <c>call_1</c>，只按调用标识配对会跨代理串台。</para>
 /// <para><b>缺失语义：</b>没有结果事件的工具调用会保留为"进行中"片段，
 /// 结束时刻留空而不是补当前时间——虚构的结束时刻会误导排查。</para>
 /// </remarks>
@@ -24,7 +26,7 @@ public static class TrajectoryProjection
         ArgumentNullException.ThrowIfNull(events);
 
         var segments = new List<TrajectorySegment>();
-        var pendingTools = new Dictionary<string, int>(StringComparer.Ordinal);
+        var pendingTools = new Dictionary<(string? AgentName, string ToolCallId), int>();
 
         foreach (var traceEvent in events)
         {
@@ -39,7 +41,7 @@ public static class TrajectoryProjection
                     // 结果会作为独立片段保留，不会丢失信息。
                     if (traceEvent.ToolCallId is not null)
                     {
-                        pendingTools[traceEvent.ToolCallId] = segments.Count;
+                        pendingTools[(traceEvent.AgentName, traceEvent.ToolCallId)] = segments.Count;
                     }
 
                     segments.Add(ToolSegment(traceEvent));
@@ -82,6 +84,7 @@ public static class TrajectoryProjection
         Label = traceEvent.Name,
         Usage = traceEvent.Usage,
         Iteration = traceEvent.Iteration,
+        AgentName = traceEvent.AgentName,
     };
 
     private static TrajectorySegment ToolSegment(TraceEvent traceEvent) => new()
@@ -92,6 +95,7 @@ public static class TrajectoryProjection
         Label = traceEvent.Name,
         Detail = traceEvent.ArgumentsJson,
         Iteration = traceEvent.Iteration,
+        AgentName = traceEvent.AgentName,
     };
 
     private static TrajectorySegment RetrySegment(TraceEvent traceEvent) => new()
@@ -104,6 +108,7 @@ public static class TrajectoryProjection
         Label = traceEvent.ErrorName,
         Detail = traceEvent.ErrorReason,
         IsError = true,
+        AgentName = traceEvent.AgentName,
     };
 
     private static TrajectorySegment ErrorSegment(TraceEvent traceEvent) => new()
@@ -115,6 +120,7 @@ public static class TrajectoryProjection
         Detail = traceEvent.ErrorReason,
         IsError = true,
         Iteration = traceEvent.Iteration,
+        AgentName = traceEvent.AgentName,
     };
 
     /// <summary>
@@ -122,12 +128,12 @@ public static class TrajectoryProjection
     /// </summary>
     private static void CompleteTool(
         List<TrajectorySegment> segments,
-        Dictionary<string, int> pendingTools,
+        Dictionary<(string? AgentName, string ToolCallId), int> pendingTools,
         TraceEvent traceEvent)
     {
-        var key = traceEvent.ToolCallId;
+        var toolCallId = traceEvent.ToolCallId;
 
-        if (key is null || !pendingTools.TryGetValue(key, out var index))
+        if (toolCallId is null || !pendingTools.TryGetValue((traceEvent.AgentName, toolCallId), out var index))
         {
             // 找不到配对的调用：保留为独立的结果片段，避免丢失信息。
             segments.Add(new TrajectorySegment
@@ -139,12 +145,13 @@ public static class TrajectoryProjection
                 Detail = traceEvent.Observation,
                 IsError = traceEvent.IsError,
                 Iteration = traceEvent.Iteration,
+                AgentName = traceEvent.AgentName,
             });
 
             return;
         }
 
-        pendingTools.Remove(key);
+        pendingTools.Remove((traceEvent.AgentName, toolCallId));
 
         var call = segments[index];
         segments[index] = call with
