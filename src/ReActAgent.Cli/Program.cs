@@ -175,6 +175,9 @@ internal static class Program
             options.SystemPrompt = config.SystemPrompt;
         }
 
+        // 子代理的轨迹进入同一条流，记录上带子代理名以便区分归属。
+        options.AgentName = config.Name;
+
         var termination = new CompositeTerminationStrategy(
         [
             new FinalAnswerTerminationStrategy(),
@@ -210,6 +213,9 @@ internal static class Program
             new ReActPromptBuilder(options.Mode),
             new ExponentialBackoffRetryPolicy(options.MaxModelRetries, options.RetryBaseDelay),
             options,
+            trace: new FilteringTraceSink(
+                provider.GetRequiredService<ITraceSink>(),
+                includeContentDeltas: false),
             collaborators: collaborators);
     }
 

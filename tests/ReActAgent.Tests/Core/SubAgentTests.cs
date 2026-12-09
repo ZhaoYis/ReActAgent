@@ -5,6 +5,7 @@ using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
+using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Tests.Fakes;
 using ReActAgent.Tools;
@@ -182,6 +183,58 @@ public sealed class SubAgentTests
         session.Messages.Should().Contain(m => m.Role == ChatRole.User && m.Content == "反复调用工具");
         session.Messages.Should().Contain(m => m.Role == ChatRole.Assistant && m.ToolCalls.Count == 1);
         session.Messages.Should().Contain(m => m.Role == ChatRole.Tool);
+    }
+
+    [Fact]
+    public async Task 委派_子代理的轨迹进入共享流_带子代理名()
+    {
+        // 子代理的步骤与事件进入同一条流：没有来源名就无法分辨归属。
+        var trace = new MemoryTraceSink();
+
+        var subModel = new ScriptedChatModel();
+        subModel.EnqueueText("子代理的结论");
+
+        var subAgent = TestAgentFactory.Create(
+            subModel,
+            ToolRegistryBuilder.Build(),
+            options: new AgentOptions { AgentName = "researcher" },
+            trace: trace);
+
+        var registry = new SubAgentRegistry(
+            new StubServiceProvider(),
+            [new SubAgentRegistration("researcher", "负责检索", subAgent)]);
+
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("delegate_to_agent", """{"agent":"researcher","task":"查一下"}""", "call_1");
+        model.EnqueueText("已根据子代理的结论回答");
+
+        var tools = ToolRegistryBuilder.Build(new SubAgentTool(registry));
+        var agent = TestAgentFactory.Create(
+            model,
+            tools,
+            trace: trace,
+            approvalOptions: new ToolApprovalOptions { RequireApproval = false });
+
+        await agent.RunAsync("去查一下资料");
+
+        trace.Events.Should().Contain(e => e.AgentName == "researcher" && e.Type == TraceEventType.ModelCall);
+        trace.Steps.Should().Contain(s => s.AgentName == "researcher");
+    }
+
+    [Fact]
+    public void 过滤装饰器_关闭增量通道_步骤与事件仍转发()
+    {
+        // 增量通道没有执行体标识：子代理的流式文本转发过去会与主代理的输出交错。
+        var inner = new MemoryTraceSink();
+        var sink = new FilteringTraceSink(inner, includeContentDeltas: false);
+
+        sink.OnContentDelta("增量");
+        sink.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning });
+        sink.OnEvent(new TraceEvent { Type = TraceEventType.TurnStart, Timestamp = DateTimeOffset.UtcNow });
+
+        inner.Content.Should().BeEmpty();
+        inner.Steps.Should().ContainSingle();
+        inner.Events.Should().ContainSingle();
     }
 
     [Fact]
