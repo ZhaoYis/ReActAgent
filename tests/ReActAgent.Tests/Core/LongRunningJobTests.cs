@@ -165,6 +165,45 @@ public sealed class LongRunningJobTests
             .WithMessage("*登记失败*");
     }
 
+    [Fact]
+    public async Task Shell后台执行_任务登记失败_已启动的进程被回收()
+    {
+        // 登记失败时必须杀掉已启动的进程，否则留下无人观察的孤儿进程。
+        // 用"先等一会儿再落地标记"的命令验证：进程被杀掉，标记就不会出现。
+        var marker = Path.Combine(Path.GetTempPath(), $"reactagent-orphan-{Guid.NewGuid():N}.marker");
+        var registry = new FailingJobRegistry();
+
+        var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
+        options.ShellAllowedCommands.Add("sh");
+
+        var tool = new ShellTool(options, registry);
+
+        try
+        {
+            var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+            {
+                Id = "c1",
+                FunctionName = "run_shell",
+                ArgumentsJson = $$"""{"command":"sh -c \"sleep 1; touch {{marker}}\"","background":true}""",
+            });
+
+            await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>()
+                .WithMessage("*登记失败*");
+
+            // 等过标记本该落地的时间：进程若没被杀掉，标记就会出现。
+            await Task.Delay(TimeSpan.FromSeconds(2));
+
+            File.Exists(marker).Should().BeFalse();
+        }
+        finally
+        {
+            if (File.Exists(marker))
+            {
+                File.Delete(marker);
+            }
+        }
+    }
+
     /// <summary>
     /// 构造一次任务查询调用。
     /// </summary>
