@@ -1,8 +1,9 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using ReActAgent.Abstractions.Models;
+using ReActAgent.HttpApi.Contracts;
+using ReActAgent.HttpApi.Serialization;
 
-namespace ReActAgent.Hosting;
+namespace ReActAgent.HttpApi.Sse;
 
 /// <summary>
 /// 把轨迹事件与内容增量格式化为 SSE 帧。
@@ -32,21 +33,13 @@ public static class SseEventFormatter
     public const string DoneEvent = "done";
 
     /// <summary>
-    /// 序列化选项：camelCase 且不转义非 ASCII。
+    /// 序列化选项：与同步响应共用同一份约定。
     /// </summary>
     /// <remarks>
     /// 不转义非 ASCII 是为了中文内容在 SSE 里保持可读；
     /// 代价是按字节计的长度会变大，对 SSE 无影响。
     /// </remarks>
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-
-        // 枚举按名称输出：消费方读的是"toolCall"而不是 5。
-        Converters = { new JsonStringEnumConverter() },
-    };
+    private static readonly JsonSerializerOptions SerializerOptions = ReActApiJson.CreateOptions();
 
     /// <summary>
     /// 把一条 SSE 事件渲染成线上的帧文本。

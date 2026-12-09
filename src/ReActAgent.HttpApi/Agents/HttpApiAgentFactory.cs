@@ -7,7 +7,7 @@ using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Termination;
 
-namespace ReActAgent.Hosting;
+namespace ReActAgent.HttpApi.Agents;
 
 /// <summary>
 /// 按请求创建 Agent 实例。
@@ -18,7 +18,7 @@ namespace ReActAgent.Hosting;
 /// 无法按请求切换。</para>
 /// <para><b>线程安全：</b>本类无可变状态，允许并发创建。</para>
 /// </remarks>
-public sealed class HostingAgentFactory
+public sealed class HttpApiAgentFactory
 {
     private readonly IReasoningStrategy _strategy;
     private readonly IToolRegistry _tools;
@@ -45,7 +45,7 @@ public sealed class HostingAgentFactory
     /// <param name="collaborators">可选协作者。</param>
     /// <param name="loggerFactory">日志工厂。</param>
     /// <exception cref="ArgumentNullException">任一必填参数为 <see langword="null"/> 时抛出。</exception>
-    public HostingAgentFactory(
+    public HttpApiAgentFactory(
         IReasoningStrategy strategy,
         IToolRegistry tools,
         ITerminationStrategy termination,

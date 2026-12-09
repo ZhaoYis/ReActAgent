@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    服务化宿主：把 Agent 暴露为 HTTP + SSE 接口。
-    只依赖 ASP.NET Core 共享框架，不引入任何第三方 NuGet 包。
+    服务化宿主：只做进程装配与启动。
+    HTTP 接口定义在 ReActAgent.HttpApi，本项目不持有端点定义。
   -->
 
   <PropertyGroup>
@@ -19,12 +19,9 @@
   <ItemGroup>
     <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
     <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
+    <ProjectReference Include="..\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj" />
     <ProjectReference Include="..\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
     <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

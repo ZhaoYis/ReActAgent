@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ReActAgent.Core.Extensions;
+using ReActAgent.HttpApi.Extensions;
 using ReActAgent.OpenAI;
 using ReActAgent.OpenAI.Extensions;
 using ReActAgent.Tools;
@@ -15,8 +16,8 @@ namespace ReActAgent.Hosting;
 /// 服务化宿主的进程入口。
 /// </summary>
 /// <remarks>
-/// 只负责装配与启动：真正的能力都在库层，
-/// 宿主可按自己的需要替换端点或改用其它部署形态。
+/// 只负责装配与启动：HTTP 接口定义在 <c>ReActAgent.HttpApi</c>，
+/// 真正的能力都在库层，宿主可按自己的需要替换控制器或改用其它部署形态。
 /// </remarks>
 internal static class Program
 {
@@ -61,11 +62,11 @@ internal static class Program
         });
 
         builder.Services.AddReActAgent();
-        builder.Services.AddReActHosting();
+        builder.Services.AddReActHttpApi();
 
         var app = builder.Build();
 
-        app.MapReActHosting();
+        app.MapReActHttpApi();
 
         await app.RunAsync().ConfigureAwait(false);
 

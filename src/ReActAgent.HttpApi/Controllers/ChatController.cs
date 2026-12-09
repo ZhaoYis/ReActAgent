@@ -1,102 +1,115 @@
 using System.Text.Json;
 using System.Threading.Channels;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ReActAgent.Abstractions;
+using ReActAgent.HttpApi.Agents;
+using ReActAgent.HttpApi.Contracts;
+using ReActAgent.HttpApi.Sse;
 
-namespace ReActAgent.Hosting;
+namespace ReActAgent.HttpApi.Controllers;
 
 /// <summary>
-/// 映射对话相关的 HTTP 端点。
+/// 提供对话相关的 HTTP 接口。
 /// </summary>
 /// <remarks>
-/// <para><b>端点：</b><c>POST /chat</c> 同步返回；<c>POST /chat/stream</c> 以 SSE 推送；
-/// <c>GET /health</c> 返回存活状态。</para>
+/// <para><b>端点：</b><c>POST /chat</c> 同步返回；<c>POST /chat/stream</c> 以 SSE 推送。</para>
 /// <para><b>失败语义：</b>输入为空返回 400；模型调用失败返回 502 并附上原因，
 /// 不返回空 200——空成功会让调用方误以为任务已完成。</para>
+/// <para><b>线程安全：</b>控制器为瞬时实例，不持有可变状态，可并发处理请求。</para>
 /// </remarks>
-public static class ChatEndpoints
+[ApiController]
+[Route("chat")]
+public sealed class ChatController : ControllerBase
 {
+    private readonly HttpApiAgentFactory _factory;
+
     /// <summary>
-    /// 把端点映射到应用上。
+    /// 使用 Agent 工厂初始化控制器。
     /// </summary>
-    /// <param name="app">应用实例。</param>
-    /// <returns>同一应用实例，便于链式调用。</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="app"/> 为 <see langword="null"/> 时抛出。</exception>
-    public static WebApplication MapChatEndpoints(this WebApplication app)
+    /// <param name="factory">按请求创建 Agent 的工厂。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="factory"/> 为 <see langword="null"/> 时抛出。</exception>
+    public ChatController(HttpApiAgentFactory factory)
     {
-        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(factory);
 
-        app.MapPost("/chat", HandleChatAsync);
-        app.MapPost("/chat/stream", HandleChatStreamAsync);
-        app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
-
-        return app;
+        _factory = factory;
     }
 
     /// <summary>
     /// 处理一次同步对话。
     /// </summary>
     /// <param name="request">请求体。</param>
-    /// <param name="factory">Agent 工厂。</param>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>执行结果。</returns>
-    private static async Task<IResult> HandleChatAsync(
+    /// <param name="ct">取消令牌，客户端断开时随之取消。</param>
+    /// <returns>最终答案、迭代轮数、token 用量与估算费用。</returns>
+    /// <remarks>
+    /// 失败时以 ProblemDetails 描述原因：400 表示请求不可用，502 表示下游模型调用失败。
+    /// </remarks>
+    [HttpPost]
+    [ProducesResponseType(typeof(ChatResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+    public async Task<ActionResult<ChatResponseDto>> ChatAsync(
         [FromBody] ChatRequestDto request,
-        HostingAgentFactory factory,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Input))
         {
-            return Results.BadRequest(new { error = "输入不能为空。" });
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "输入不能为空。");
         }
 
         try
         {
-            var agent = factory.Create();
+            var agent = _factory.Create();
             var result = await RunAsync(agent, request, ct).ConfigureAwait(false);
 
-            return Results.Ok(SseEventFormatter.ToResponse(result));
+            return Ok(SseEventFormatter.ToResponse(result));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
+            // 客户端已断开：没有可送达的响应体，只标记状态码。
+            return StatusCode(StatusCodes.Status499ClientClosedRequest);
         }
         catch (Exception ex)
         {
-            return Results.Json(
-                new { error = ex.Message },
-                statusCode: StatusCodes.Status502BadGateway);
+            return Problem(
+                statusCode: StatusCodes.Status502BadGateway,
+                title: "模型调用失败。",
+                detail: ex.Message);
         }
     }
 
     /// <summary>
     /// 处理一次流式对话。
     /// </summary>
-    /// <param name="context">HTTP 上下文。</param>
     /// <param name="request">请求体。</param>
-    /// <param name="factory">Agent 工厂。</param>
-    /// <returns>SSE 响应。</returns>
-    private static async Task HandleChatStreamAsync(
-        HttpContext context,
+    /// <param name="ct">取消令牌，客户端断开时随之取消。</param>
+    /// <returns>空结果：响应体已由本方法直接写出。</returns>
+    /// <remarks>
+    /// 响应头在写出首帧之前发出：SSE 一旦开始就不能再改状态码。
+    /// </remarks>
+    [HttpPost("stream")]
+    [ProducesResponseType(typeof(SseEvent), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ChatStreamAsync(
         [FromBody] ChatRequestDto request,
-        HostingAgentFactory factory)
+        CancellationToken ct)
     {
-        var ct = context.RequestAborted;
-        var response = context.Response;
-
         if (string.IsNullOrWhiteSpace(request.Input))
         {
-            await WriteErrorAsync(response, "输入不能为空。", ct).ConfigureAwait(false);
-            return;
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "输入不能为空。");
         }
 
+        var response = Response;
         var channel = Channel.CreateUnbounded<string>();
         var sink = new SseTraceSink(channel);
 
         // 先把响应头发出：SSE 一旦开始就不能再改状态码。
-        response.Headers.ContentType = "text/event-stream";
+        response.ContentType = "text/event-stream";
         response.Headers.CacheControl = "no-cache";
         response.Headers["X-Accel-Buffering"] = "no";
 
@@ -111,7 +124,7 @@ public static class ChatEndpoints
 
         try
         {
-            var agent = factory.Create(sink);
+            var agent = _factory.Create(sink);
             var result = await RunAsync(agent, request, ct).ConfigureAwait(false);
 
             channel.Writer.TryWrite(SseEventFormatter.Format(
@@ -133,6 +146,9 @@ public static class ChatEndpoints
             channel.Writer.TryComplete();
             await drain.ConfigureAwait(false);
         }
+
+        // 响应体已写出，返回空结果避免 MVC 再写一份响应体。
+        return new EmptyResult();
     }
 
     /// <summary>
@@ -149,17 +165,4 @@ public static class ChatEndpoints
         string.IsNullOrWhiteSpace(request.SessionId)
             ? agent.RunAsync(request.Input!, ct)
             : agent.ResumeAsync(request.SessionId!, request.Input!, ct);
-
-    /// <summary>
-    /// 写出错误信息。
-    /// </summary>
-    /// <param name="response">HTTP 响应。</param>
-    /// <param name="message">错误说明。</param>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    private static async Task WriteErrorAsync(HttpResponse response, string message, CancellationToken ct)
-    {
-        response.StatusCode = StatusCodes.Status400BadRequest;
-        await response.WriteAsync(JsonSerializer.Serialize(new { error = message }), ct).ConfigureAwait(false);
-    }
 }

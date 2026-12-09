@@ -2,7 +2,7 @@ using System.Threading.Channels;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
-namespace ReActAgent.Hosting;
+namespace ReActAgent.HttpApi.Sse;
 
 /// <summary>
 /// 把轨迹与内容增量写入 SSE 通道的输出目标。

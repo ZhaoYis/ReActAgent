@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    HTTP API 层：把 Agent 暴露为 Controller 形式的 HTTP + SSE 接口。
+    只依赖 ASP.NET Core 共享框架与 Core/Abstractions，不绑定具体模型协议。
+  -->
+
+  <PropertyGroup>
+    <AssemblyName>ReActAgent.HttpApi</AssemblyName>
+    <RootNamespace>ReActAgent.HttpApi</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
+    <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
+  </ItemGroup>
+
+</Project>
