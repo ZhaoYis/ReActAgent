@@ -131,6 +131,7 @@ dotnet run --project src/ReActAgent.Cli
 | `MaxConsecutiveErrors` | `3` | 连续工具错误达该次数即终止 |
 | `ToolTimeout` | `00:00:30` | 单次工具调用超时 |
 | `MaxToolOutputChars` | `4000` | 工具输出截断长度 |
+| `AgentName` | 空 | 本 Agent 的执行体名称，写入轨迹记录（`agentName` 字段）以区分归属；留空表示不命名，既有轨迹文件与控制台输出的形态因此不变。子代理自动取自己的注册名 |
 | `SystemPrompt` | 空 | 自定义系统提示词（覆盖默认模板） |
 | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
 | `TaskTimeout` | `00:05:00` | 单次任务总时长上限 |
