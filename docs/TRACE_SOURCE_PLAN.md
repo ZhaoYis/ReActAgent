@@ -200,15 +200,22 @@ private static readonly Dictionary<(string? Agent, string ToolCallId), int> pend
 
 | 序 | 任务 | 类别 | 改动文件 | 验收 |
 |---|---|---|---|---|
-| T1 | 契约扩展：`TraceEvent.AgentName`、`AgentStep.AgentName` | 契约 | `src/ReActAgent.Abstractions/Models/TraceEvent.cs`、`AgentStep.cs` | 构建通过；既有模型测试全绿 |
-| T2 | 身份来源：`AgentOptions.AgentName` + `Clone()` 复制 | 契约 | `src/ReActAgent.Core/AgentOptions.cs` | `AgentOptionsTests` 的反射式用例自动覆盖新字段 |
-| T3 | Agent 侧打标：`EmitStep` + `EmitEvent` 打标 + 四处调用点改造 | 实现 | `src/ReActAgent.Core/AgentBase.cs`、`ReActAgent.cs` | 新增用例：带名字的 Agent 产出的步骤与事件都带 `AgentName` |
-| T4 | 投影配对键改为 `(AgentName, ToolCallId)` | 实现 | `src/ReActAgent.Core/Observability/TrajectoryProjection.cs`、`TrajectorySegment.cs` | 新增用例：两个代理各自产生 `call_1`，配对不串台 |
-| T5 | 控制台渲染器多代理化：状态分桶 + 来源前缀 | 实现 | `src/ReActAgent.Cli/ConsoleRenderer.cs` | 新增用例：子代理步骤带 `[名字]` 前缀；子代理的最终答案不导致主代理答案重复打印 |
-| T6 | 子代理接线：命名 + 共享轨迹 sink | 实现 | `src/ReActAgent.Cli/Program.cs` | 新增用例：委派后，子代理的模型调用事件出现在轨迹中且带子代理名 |
-| T7 | 落盘与导出携带来源 | 实现 | `JsonlTraceSink.cs`、`OtlpEventMapper.cs`、`SseEventFormatter.cs`（测试） | 新增用例：JSONL 里有 `agentName` 字段；OTLP 有 `agent.name` 属性 |
-| T8 | 文档同步 | 文档 | `AGENTS.md`（变更记录）、`docs/USAGE.md`、`docs/ARCHITECTURE.md`、`docs/DEVELOPMENT_PLAN-STATUS.md` | 纯文档 |
-| T9 | 全量回归与门禁 | 门禁 | — | 见 §7 |
+| T1 | 契约扩展：`TraceEvent.AgentName`、`AgentStep.AgentName` | 契约 | `src/ReActAgent.Abstractions/Models/TraceEvent.cs`、`AgentStep.cs` | ✅ 构建通过；既有模型测试全绿 |
+| T2 | 身份来源：`AgentOptions.AgentName` + `Clone()` 复制 | 契约 | `src/ReActAgent.Core/AgentOptions.cs` | ✅ `AgentOptionsTests` 的反射式用例自动覆盖新字段 |
+| T3 | Agent 侧打标：`EmitStep` + `EmitEvent` 打标 + 四处调用点改造 | 实现 | `src/ReActAgent.Core/AgentBase.cs`、`ReActAgent.cs` | ✅ 带名字的 Agent 产出的步骤与事件都带 `AgentName` |
+| T4 | 投影配对键改为 `(AgentName, ToolCallId)` | 实现 | `src/ReActAgent.Core/Observability/TrajectoryProjection.cs`、`TrajectorySegment.cs` | ✅ 两个代理用了同一个调用标识时配对不串台 |
+| T5 | 控制台渲染器多代理化：状态分桶 + 来源前缀 | 实现 | `src/ReActAgent.Cli/ConsoleRenderer.cs` | ✅ 子代理步骤带前缀；子代理的最终答案不导致主代理答案重复打印 |
+| T6 | 子代理接线：命名 + 共享轨迹 sink | 实现 | `src/ReActAgent.Cli/Program.cs`、`src/ReActAgent.Core/Observability/FilteringTraceSink.cs` | ✅ 委派后子代理的模型调用事件出现在轨迹中且带子代理名 |
+| T7 | 落盘与导出携带来源 | 实现 | `JsonlTraceSink.cs`、`OtlpEventMapper.cs`、`SseEventFormatter.cs`（测试） | ✅ JSONL 有 `agentName`；OTLP 有 `agent.name` |
+| T8 | 文档同步 | 文档 | `AGENTS.md`（变更记录）、`docs/USAGE.md`、`docs/ARCHITECTURE.md`、`docs/DEVELOPMENT_PLAN-STATUS.md` | ✅ 纯文档 |
+| T9 | 全量回归与门禁 | 门禁 | — | ✅ 见 §7 |
+
+### 6.2 实施中的两处偏离
+
+| 偏离 | 原因 |
+|---|---|
+| 新增 `FilteringTraceSink`（计划外） | 内容增量通道没有执行体标识。子代理的增量若转发，会让主代理的“流式内容与最终答案去重”判定失真，主代理的答案被重复打印。用通道过滤装饰器在装配层解决，不改 `ITraceSink` 接口 |
+| `ConsoleRenderer` 补上互斥锁（计划外） | `ITraceSink` 的契约要求实现允许并发调用，原实现未满足；多代理共用渲染器后并发调用更有可能发生 |
 
 ### 6.1 关键用例清单
 

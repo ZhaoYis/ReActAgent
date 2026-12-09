@@ -145,7 +145,7 @@ internal static class Program
     /// 子代理的工具集合**不含委派与转交工具**：
     /// 两个代理互相委派会让成本无界，因此委派只允许一层。
     /// </remarks>
-    private static IAgent CreateSubAgent(
+    internal static IAgent CreateSubAgent(
         IServiceProvider provider,
         SubAgentConfig config,
         McpToolRegistry? mcpRegistry)
