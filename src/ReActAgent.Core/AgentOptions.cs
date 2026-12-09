@@ -96,6 +96,17 @@ public sealed class AgentOptions
     public int MaxToolOutputChars { get; set; } = 4000;
 
     /// <summary>
+    /// 获取或设置本 Agent 的执行体名称。
+    /// </summary>
+    /// <remarks>
+    /// <para>用于在轨迹里区分“这条记录是谁产生的”：多代理场景下，
+    /// 主代理与子代理的记录进入同一条流，没有名字就无法归属。</para>
+    /// <para>留空表示不命名：主代理默认如此，既有轨迹文件的形态因此不变。
+    /// 子代理通常取自己的注册名。</para>
+    /// </remarks>
+    public string? AgentName { get; set; }
+
+    /// <summary>
     /// 获取或设置自定义系统提示词。
     /// </summary>
     /// <remarks>
@@ -222,6 +233,7 @@ public sealed class AgentOptions
         MaxConsecutiveErrors = MaxConsecutiveErrors,
         ToolTimeout = ToolTimeout,
         MaxToolOutputChars = MaxToolOutputChars,
+        AgentName = AgentName,
         SystemPrompt = SystemPrompt,
         EnableSessionMemory = EnableSessionMemory,
         MaxContextChars = MaxContextChars,

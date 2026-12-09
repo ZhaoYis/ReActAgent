@@ -442,7 +442,7 @@ public sealed class ReActAgent : AgentBase
         };
 
         steps.Add(traceStep);
-        Trace.OnStep(traceStep);
+        EmitStep(traceStep);
     }
 
     /// <summary>
@@ -491,7 +491,7 @@ public sealed class ReActAgent : AgentBase
             };
 
             steps.Add(traceStep);
-            Trace.OnStep(traceStep);
+            EmitStep(traceStep);
 
             EmitEvent(new TraceEvent
             {
@@ -565,7 +565,7 @@ public sealed class ReActAgent : AgentBase
             };
 
             steps.Add(traceStep);
-            Trace.OnStep(traceStep);
+            EmitStep(traceStep);
 
             EmitEvent(new TraceEvent
             {
@@ -630,7 +630,7 @@ public sealed class ReActAgent : AgentBase
         };
 
         steps.Add(traceStep);
-        Trace.OnStep(traceStep);
+        EmitStep(traceStep);
 
         EmitEvent(new TraceEvent
         {

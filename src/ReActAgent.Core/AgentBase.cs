@@ -451,15 +451,80 @@ public abstract class AgentBase : IAgent
     /// <param name="traceEvent">轨迹事件。</param>
     protected void EmitEvent(TraceEvent traceEvent)
     {
+        ArgumentNullException.ThrowIfNull(traceEvent);
+
         try
         {
-            Trace.OnEvent(traceEvent);
+            Trace.OnEvent(Stamp(traceEvent));
         }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "轨迹事件写入失败，事件类型 {EventType}。", traceEvent.Type);
         }
     }
+
+    /// <summary>
+    /// 发送一个轨迹步骤。
+    /// </summary>
+    /// <param name="step">轨迹步骤。</param>
+    /// <remarks>
+    /// 步骤与事件走同一个发出口：两处各写一份打标逻辑，迟早会漂移。
+    /// 写入失败只记日志：轨迹是旁路能力，不应中断 Agent 主流程。
+    /// </remarks>
+    protected void EmitStep(AgentStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        try
+        {
+            Trace.OnStep(Stamp(step));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "轨迹步骤写入失败，阶段 {Phase}。", step.Phase);
+        }
+    }
+
+    /// <summary>
+    /// 给轨迹记录打上执行体名称。
+    /// </summary>
+    /// <typeparam name="T">轨迹记录类型。</typeparam>
+    /// <param name="record">待打标的记录。</param>
+    /// <param name="agentName">记录已有的来源名；为空时使用本 Agent 的名称。</param>
+    /// <param name="stamp">打标函数。</param>
+    /// <returns>带来源名的记录；无需打标时原样返回。</returns>
+    /// <remarks>
+    /// 已有来源名时不覆盖：调用方显式指定的值优先于 Agent 的默认名。
+    /// </remarks>
+    private T Stamp<T>(T record, string? agentName, Func<T, string?, T> stamp)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        if (agentName is not null)
+        {
+            return record;
+        }
+
+        var name = Options.AgentName;
+
+        return string.IsNullOrWhiteSpace(name) ? record : stamp(record, name);
+    }
+
+    /// <summary>
+    /// 给轨迹事件打上执行体名称。
+    /// </summary>
+    /// <param name="traceEvent">轨迹事件。</param>
+    /// <returns>带来源名的事件。</returns>
+    private TraceEvent Stamp(TraceEvent traceEvent) =>
+        Stamp(traceEvent, traceEvent.AgentName, static (e, name) => e with { AgentName = name });
+
+    /// <summary>
+    /// 给轨迹步骤打上执行体名称。
+    /// </summary>
+    /// <param name="step">轨迹步骤。</param>
+    /// <returns>带来源名的步骤。</returns>
+    private AgentStep Stamp(AgentStep step) =>
+        Stamp(step, step.AgentName, static (s, name) => s with { AgentName = name });
 
     /// <summary>
     /// 安全地调用一个钩子。
