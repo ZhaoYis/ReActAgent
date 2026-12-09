@@ -24,4 +24,28 @@
     <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      配置文件不走 SDK 的 CopyToOutputDirectory 机制：
+      那条路径会随项目引用流入引用方的输出目录，
+      导致引用方的运行目录里也出现本项目的配置。
+      改用下方目标显式复制，只影响本项目自己的输出与发布目录。
+    -->
+    <AppConfiguration Include="appsettings.json" />
+
+    <!--
+      开发环境配置含本机私有信息，已被 .gitignore 排除不会入库；
+      存在时一并复制到输出目录，方便本地直接运行。
+    -->
+    <AppConfiguration Include="appsettings.Development.json" Condition="Exists('appsettings.Development.json')" />
+  </ItemGroup>
+
+  <Target Name="CopyAppConfigurationToOutput" AfterTargets="Build">
+    <Copy SourceFiles="@(AppConfiguration)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyAppConfigurationToPublish" AfterTargets="Publish">
+    <Copy SourceFiles="@(AppConfiguration)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>
