@@ -6,6 +6,7 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Cli;
 using ReActAgent.Core;
+using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Tools;
 using ReActAgent.Tools.Skills;
@@ -81,5 +82,135 @@ public sealed class SubAgentWiringTests
         var act = async () => await agent.RunAsync("这个请求包含违禁词");
 
         await act.Should().ThrowAsync<GuardrailViolationException>();
+    }
+
+    [Fact]
+    public async Task 创建子代理_宿主钩子否决工具调用_子代理同样被否决()
+    {
+        // 子代理的工具执行器与主代理走同一条装配路径：
+        // 宿主钩子能禁掉的工具，子代理也必须调用不了。
+        var tool = new MutatingStubTool();
+
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("mutating", "{}");
+        model.EnqueueText("子代理的结论");
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IChatModel>(model);
+        services.AddOptions<AgentOptions>();
+        services.AddSingleton<IAgentHooks>(new DenyingHooks());
+        services.AddSingleton(new ToolRegistry());
+        services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
+        services.AddSingleton<ITraceSink>(new MemoryTraceSink());
+
+        await using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<ToolRegistry>().Register(tool);
+
+        var agent = Program.CreateSubAgent(
+            provider,
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
+            mcpRegistry: null);
+
+        var result = await agent.RunAsync("查一下资料");
+
+        tool.Calls.Should().BeEmpty();
+        result.Steps.Should().Contain(s => s.IsError && s.ErrorName == "tool_denied_by_hook");
+    }
+
+    [Fact]
+    public async Task 创建子代理_审批策略关闭_有副作用的工具照样执行()
+    {
+        // 审批策略取自容器：配置关掉审批时，子代理不得回落到默认的“需要确认”。
+        var tool = new MutatingStubTool();
+
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("mutating", "{}");
+        model.EnqueueText("子代理的结论");
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IChatModel>(model);
+        services.AddOptions<AgentOptions>();
+        services.AddOptions<ToolApprovalOptions>();
+        services.Configure<ToolApprovalOptions>(options => options.RequireApproval = false);
+        services.AddSingleton(new ToolRegistry());
+        services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
+        services.AddSingleton<ITraceSink>(new MemoryTraceSink());
+
+        await using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<ToolRegistry>().Register(tool);
+
+        var agent = Program.CreateSubAgent(
+            provider,
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
+            mcpRegistry: null);
+
+        await agent.RunAsync("查一下资料");
+
+        tool.Calls.Should().HaveCount(1);
+    }
+
+    /// <summary>
+    /// 一律否决工具调用的宿主钩子。
+    /// </summary>
+    private sealed class DenyingHooks : IAgentHooks
+    {
+        /// <inheritdoc/>
+        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
+        /// <inheritdoc/>
+        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        /// <inheritdoc/>
+        public Task OnReasoningCompletedAsync(
+            string thought,
+            IReadOnlyList<ToolCall> toolCalls,
+            CancellationToken ct = default) => Task.CompletedTask;
+
+        /// <inheritdoc/>
+        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        /// <inheritdoc/>
+        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        /// <inheritdoc/>
+        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+            Task.FromResult<string?>(answer);
+    }
+
+    /// <summary>
+    /// 会改变外部状态、因而需要确认的工具。
+    /// </summary>
+    private sealed class MutatingStubTool : ITool, IToolRiskMetadata
+    {
+        /// <summary>
+        /// 获取已收到的调用请求。
+        /// </summary>
+        public List<ToolCall> Calls { get; } = [];
+
+        /// <inheritdoc/>
+        public string Name => "mutating";
+
+        /// <inheritdoc/>
+        public string Description => "测试用：会改变外部状态的工具。";
+
+        /// <inheritdoc/>
+        public System.Text.Json.JsonElement ParametersSchema =>
+            System.Text.Json.JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone();
+
+        /// <inheritdoc/>
+        public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+
+        /// <inheritdoc/>
+        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
+        {
+            Calls.Add(call);
+            return Task.FromResult(ToolResult.Success(call.Id, "ok"));
+        }
     }
 }

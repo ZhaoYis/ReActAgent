@@ -179,16 +179,8 @@ public static class ServiceCollectionExtensions
         {
             var registry = provider.GetRequiredService<IToolRegistry>();
             var options = provider.GetRequiredService<IOptions<ToolExecutionOptions>>().Value;
-            var logger = provider.GetService<ILogger<ToolExecutor>>();
-            var collaborators = new ToolExecutionCollaborators(
-                provider.GetService<IAgentHooks>(),
-                provider.GetRequiredService<IOptions<AgentHooksOptions>>().Value,
-                provider.GetService<IConfirmationProvider>(),
-                provider.GetService<IToolGrantStore>());
 
-            var approvalOptions = provider.GetRequiredService<IOptions<ToolApprovalOptions>>().Value;
-
-            return new ToolExecutor(registry, options, logger, collaborators, approvalOptions);
+            return ToolExecutorFactory.Create(provider, registry, options);
         });
 
         services.TryAddSingleton<IReasoningStrategy>(provider =>

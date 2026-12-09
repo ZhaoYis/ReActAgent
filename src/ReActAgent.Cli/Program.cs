@@ -185,16 +185,18 @@ internal static class Program
             new ConsecutiveErrorTerminationStrategy(options.MaxConsecutiveErrors),
         ]);
 
-        var executor = new ToolExecutor(
+        // 工具执行器与主 Agent 走同一条装配路径：
+        // 宿主钩子、审批策略与会话授权对子代理同样生效，
+        // 否则子代理会成为绕过它们的后门。
+        var executor = ToolExecutorFactory.Create(
+            provider,
             tools,
             new ToolExecutionOptions
             {
                 Timeout = options.ToolTimeout,
                 AllowParallel = options.ParallelToolCalls,
                 MaxOutputChars = options.MaxToolOutputChars,
-            },
-            collaborators: new ToolExecutionCollaborators(
-                Confirmation: provider.GetService<IConfirmationProvider>()));
+            });
 
         // 护栏、钩子与费用估算器与主 Agent 同源：
         // 子代理不该成为绕过关键词拦截与输出长度限制的后门。
