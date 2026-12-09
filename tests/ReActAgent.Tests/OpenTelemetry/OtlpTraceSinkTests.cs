@@ -48,7 +48,7 @@ public sealed class OtlpTraceSinkTests
             AgentName = "researcher",
         });
 
-        span.Attributes.Should().Contain(a => a.Key == "agent.name" && a.Value.StringValue == "researcher");
+        span.Attributes.Should().Contain(a => a.Key == "agent_name" && a.Value.StringValue == "researcher");
     }
 
     [Fact]
