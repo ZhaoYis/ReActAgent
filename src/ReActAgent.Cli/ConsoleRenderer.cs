@@ -16,25 +16,34 @@ namespace ReActAgent.Cli;
 /// 让用户看到"正在生成"的效果；收到最终答案时不再重复打印同样的文本。</para>
 /// <para><b>可观测性：</b>除实时输出外，渲染器还收集轨迹事件，
 /// 供任务结束后的时间轴概览使用。</para>
-/// <para><b>多代理：</b>主代理与子代理共用同一个渲染器，因此流式缓冲与轮次状态
-/// 按执行体分桶：子代理的最终答案不会清掉主代理的流式缓冲，
-/// 否则主代理的答案会被重复打印。</para>
+/// <para><b>多代理：</b>主代理与子代理共用同一个渲染器，因此轮次序号按执行体分桶：
+/// 主代理的第 1 轮与子代理的第 1 轮是两件事。</para>
+/// <para><b>内容增量不分桶：</b>增量通道没有执行体标识
+/// （见 <see cref="ITraceSink.OnContentDelta"/>），无法归到某个执行体名下，
+/// 因此渲染器只维护一条活动流。子代理的增量由 <c>FilteringTraceSink</c> 挡在本类之外，
+/// 不会与主代理的输出交错。</para>
 /// <para><b>线程安全：</b>本类用互斥锁保护内部状态，允许并发调用。</para>
 /// </remarks>
 public sealed class ConsoleRenderer : ITraceSink
 {
     private const int MaxDisplayChars = 500;
 
-    /// <summary>
-    /// 未归属执行体的分桶键：内容增量没有执行体标识，只能归到这里。
-    /// </summary>
-    private const string UnattributedKey = "";
-
     private readonly object _gate = new();
     private readonly List<string> _lines = [];
     private readonly List<TraceEvent> _events = [];
-    private readonly Dictionary<string, StreamState> _streams = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _lastIterations = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 活动流：最近一次模型调用已输出的增量文本。
+    /// </summary>
+    /// <remarks>
+    /// 只有一条：增量没有执行体标识，按执行体分桶在数据上不可行。
+    /// </remarks>
+    private readonly StringBuilder _streamed = new();
+
+    /// <summary>
+    /// 是否已输出过流式内容。
+    /// </summary>
     private bool _hasStreamedContent;
 
     /// <summary>
@@ -59,6 +68,10 @@ public sealed class ConsoleRenderer : ITraceSink
                     break;
 
                 case AgentStepPhase.Action:
+                    // 行动步骤意味着这次模型调用产出的是工具调用而不是答案：
+                    // 它的流式文本是中间产物。留着会与下一次调用的文本混在一起，
+                    // 让最终答案的比对失真。
+                    ClearStream();
                     EnsureLineStart();
                     WriteLine(ConsoleColor.Cyan, $"{prefix}  行动  {step.ToolName}({Truncate(step.ArgumentsJson, 200)})");
                     break;
@@ -90,7 +103,7 @@ public sealed class ConsoleRenderer : ITraceSink
     /// <param name="delta">内容增量片段。</param>
     /// <remarks>
     /// 内容增量没有执行体标识（见 <see cref="ITraceSink.OnContentDelta"/>），
-    /// 因此只能归到未归属的那一份缓冲：子代理的流式文本不应转发到宿主，
+    /// 因此只能落进唯一的一条活动流：子代理的流式文本不应转发到宿主，
     /// 否则会与主代理的输出交错。
     /// </remarks>
     public void OnContentDelta(string delta)
@@ -103,7 +116,7 @@ public sealed class ConsoleRenderer : ITraceSink
         lock (_gate)
         {
             _hasStreamedContent = true;
-            GetStream(UnattributedKey).Streamed.Append(delta);
+            _streamed.Append(delta);
             Console.Write(delta);
         }
     }
@@ -149,11 +162,10 @@ public sealed class ConsoleRenderer : ITraceSink
     {
         lock (_gate)
         {
-            _streams.Clear();
             _lastIterations.Clear();
             _lines.Clear();
             _events.Clear();
-            _hasStreamedContent = false;
+            ClearStream();
         }
     }
 
@@ -166,7 +178,7 @@ public sealed class ConsoleRenderer : ITraceSink
         {
             lock (_gate)
             {
-                return _streams.TryGetValue(UnattributedKey, out var state) ? state.Streamed.ToString() : string.Empty;
+                return _streamed.ToString();
             }
         }
     }
@@ -222,26 +234,36 @@ public sealed class ConsoleRenderer : ITraceSink
     /// </remarks>
     private void WriteFinalAnswer(AgentStep step)
     {
-        var state = GetStream(AgentKey(step.AgentName));
         var answer = step.FinalAnswer ?? string.Empty;
-        var streamed = state.Streamed.ToString();
-        state.Streamed.Clear();
-        var wasStreamed = state.HasStreamedContent;
-        state.HasStreamedContent = false;
+        var streamed = _streamed.ToString();
 
         var prefix = FormatSource(step.AgentName);
 
-        if (wasStreamed && string.Equals(streamed.Trim(), answer.Trim(), StringComparison.Ordinal))
+        if (_hasStreamedContent && string.Equals(streamed.Trim(), answer.Trim(), StringComparison.Ordinal))
         {
+            // 答案已经通过流式增量输出过：只补一个换行与提示，避免同一段文本出现两次。
+            // 命中即消费活动流：这段文本属于本执行体。
+            ClearStream();
             Console.WriteLine();
             WriteLine(ConsoleColor.Green, $"{prefix}  结论  已给出最终答案");
         }
         else
         {
+            // 答案没有被流式输出过：完整打印。
+            // 不消费活动流——那是流主人的缓冲，别人的收尾步骤无权清空它。
             WriteLine(ConsoleColor.Green, $"{prefix}  结论  " + answer);
         }
 
         WriteUsageSummary(step, prefix);
+    }
+
+    /// <summary>
+    /// 清空活动流。
+    /// </summary>
+    private void ClearStream()
+    {
+        _streamed.Clear();
+        _hasStreamedContent = false;
     }
 
     /// <summary>
@@ -283,22 +305,6 @@ public sealed class ConsoleRenderer : ITraceSink
     }
 
     /// <summary>
-    /// 取得指定执行体的流式缓冲，不存在时创建。
-    /// </summary>
-    /// <param name="key">分桶键。</param>
-    /// <returns>流式缓冲。</returns>
-    private StreamState GetStream(string key)
-    {
-        if (!_streams.TryGetValue(key, out var state))
-        {
-            state = new StreamState();
-            _streams[key] = state;
-        }
-
-        return state;
-    }
-
-    /// <summary>
     /// 格式化来源前缀；未归属时返回空串。
     /// </summary>
     /// <param name="agentName">执行体名称。</param>
@@ -307,7 +313,7 @@ public sealed class ConsoleRenderer : ITraceSink
         string.IsNullOrWhiteSpace(agentName) ? string.Empty : $"  [{agentName}]";
 
     /// <summary>
-    /// 把执行体名称映射为状态分桶的键。
+    /// 把执行体名称映射为轮次计数的分桶键。
     /// </summary>
     /// <param name="agentName">执行体名称。</param>
     /// <returns>分桶键。</returns>
@@ -379,21 +385,5 @@ public sealed class ConsoleRenderer : ITraceSink
         return normalized.Length <= maxChars
             ? normalized
             : string.Concat(normalized.AsSpan(0, maxChars), "…");
-    }
-
-    /// <summary>
-    /// 单个执行体的流式缓冲。
-    /// </summary>
-    private sealed class StreamState
-    {
-        /// <summary>
-        /// 获取已流式输出的文本。
-        /// </summary>
-        public StringBuilder Streamed { get; } = new();
-
-        /// <summary>
-        /// 获取当前是否已输出过流式内容。
-        /// </summary>
-        public bool HasStreamedContent { get; set; }
     }
 }

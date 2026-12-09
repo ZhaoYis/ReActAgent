@@ -176,10 +176,10 @@ public sealed class ConsoleRendererTests
     }
 
     [Fact]
-    public void OnStep_子代理给出最终答案_不影响主代理的流式去重()
+    public void OnStep_子代理给出最终答案_不消费主代理的活动流()
     {
-        // 子代理的收尾步骤会清掉流式缓冲：不分桶的话，
-        // 主代理已经流式输出的答案会被判定为“未输出过”而重复打印。
+        // 子代理的收尾步骤无权清空主代理的活动流：
+        // 清掉的话，主代理已经流式输出的答案会被判定为“未输出过”而重复打印。
         var renderer = new ConsoleRenderer();
 
         renderer.OnContentDelta("主代理的答案");
@@ -193,6 +193,88 @@ public sealed class ConsoleRendererTests
 
         renderer.HasStreamedContent.Should().BeTrue();
         renderer.StreamedContent.Should().Be("主代理的答案");
+    }
+
+    [Fact]
+    public void OnStep_最终答案与流式内容相同_不重复打印答案正文()
+    {
+        // 流式输出过的答案再打印一遍正文，用户会看到同一段文本出现两次。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnContentDelta("答案");
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.FinalAnswer,
+            FinalAnswer = "答案",
+        });
+
+        renderer.Lines.Should().ContainSingle(l => l.Contains("结论")).Which.Should().Contain("已给出最终答案");
+    }
+
+    [Fact]
+    public void OnStep_命名主代理的最终答案与流式内容相同_不重复打印答案正文()
+    {
+        // 主代理被显式命名时同样要去重：归属不影响增量通道的判定。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnContentDelta("答案");
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.FinalAnswer,
+            FinalAnswer = "答案",
+            AgentName = "main",
+        });
+
+        renderer.Lines.Should().ContainSingle(l => l.Contains("结论")).Which.Should().Contain("已给出最终答案");
+    }
+
+    [Fact]
+    public void OnStep_子代理给出最终答案后_主代理的最终答案仍能去重()
+    {
+        // 这是子代理接入共享轨迹后最容易回归的一处：
+        // 子代理先收尾，主代理随后收尾；两者共用一条活动流。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnContentDelta("主代理的答案");
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.FinalAnswer,
+            FinalAnswer = "子代理的答案",
+            AgentName = "researcher",
+        });
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.FinalAnswer,
+            FinalAnswer = "主代理的答案",
+        });
+
+        // 子代理的答案完整打印（它的增量没有转发到渲染器），主代理的答案只补提示。
+        renderer.Lines.Should().ContainSingle(l => l.Contains("结论") && l.Contains("子代理的答案"));
+        renderer.Lines.Should().ContainSingle(l => l.Contains("结论") && l.Contains("已给出最终答案"));
+    }
+
+    [Fact]
+    public void OnStep_行动步骤_清空上一次的中间流式内容()
+    {
+        // 模型调用产出工具调用时，流式文本是中间产物：
+        // 留着会与下一次调用的文本混在一起，让最终答案的比对失真。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnContentDelta("让我查一下");
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.Action,
+            ToolName = "web_search",
+            ArgumentsJson = "{}",
+        });
+
+        renderer.HasStreamedContent.Should().BeFalse();
+        renderer.StreamedContent.Should().BeEmpty();
     }
 
     [Fact]
