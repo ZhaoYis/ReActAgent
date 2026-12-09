@@ -885,7 +885,7 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 | 端点实现方式 | `[ApiController]` + 特性路由，**不使用 Minimal API** |
 | `HttpApiAgentFactory` | 按请求创建 Agent（原 `HostingAgentFactory` 迁入并改名） |
 | `ReActApiJson` | 同步响应与 SSE 结束事件共用同一套序列化约定 |
-| `AddReActSwagger` / `UseReActSwaggerUi` | Swagger 文档与 UI；默认关闭，`Swagger:Enabled` 显式开启，开发环境默认开启 |
+| `AddReActSwagger` / `UseReActSwaggerUi` | Swagger 文档与 UI；只在 Development 环境挂载，判定依据是运行环境而非配置项 |
 | `Swashbuckle.AspNetCore` 11.0.1 | 本次新增的**唯一**第三方包（MIT） |
 
 ### 25.1 设计取舍
@@ -897,8 +897,9 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 - **序列化约定集中一处**：MVC 的默认选项（保留 null、枚举转数字）与 SSE 的选项不同，
   同一份执行结果会出现两种字段形态。`ReActApiJson` 让两条路径共用一份约定，
   并由一条用例逐字段比对二者是否一致。
-- **Swagger 默认关闭**：文档会暴露接口结构；开发环境默认开启，其余环境需显式配置
-  `Swagger:Enabled`。未启用时文档地址返回 404，而不是暴露一个空页面。
+- **Swagger 按环境挂载**：文档会暴露接口结构，因此只在 Development 环境提供，
+  判定依据是运行环境而不是配置项——少一个配置键，也少一种"以为开了其实没开"的可能。
+  未挂载时文档地址返回 404，启动日志会说明原因。
 - **引入第三方包的代价**：Swagger UI 没有内置实现，必须引入 `Swashbuckle.AspNetCore`（MIT）；
   内置 `Microsoft.AspNetCore.OpenApi` 只产出文档、不含 UI。
 
@@ -916,5 +917,5 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
   原宿主端点用例 11 条被对应替换）。集成测试 8 条全绿。
 - 手工验证：宿主启动后 `GET /health` 返回 200；`/swagger/v1/swagger.json` 与 `/swagger/index.html`
   可访问且文档含中文注释；模型鉴权失败时 `POST /chat` 返回 502 + ProblemDetails；
-  `POST /chat/stream` 返回 `text/event-stream` 并逐帧下发；生产环境（未设 `Swagger:Enabled`）
-  文档地址返回 404。
+  `POST /chat/stream` 返回 `text/event-stream` 并逐帧下发；Production 环境下文档地址返回 404，
+  且启动日志给出未挂载的原因。

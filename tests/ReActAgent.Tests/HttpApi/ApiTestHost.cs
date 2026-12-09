@@ -2,8 +2,8 @@ namespace ReActAgent.Tests.HttpApi;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions;
 using ReActAgent.Core.Extensions;
@@ -37,33 +37,29 @@ internal sealed class ApiTestHost : IAsyncDisposable
     /// 启动测试宿主。
     /// </summary>
     /// <param name="model">模型替身。</param>
-    /// <param name="configuration">额外的配置项；用于覆盖开关类配置。</param>
+    /// <param name="environmentName">运行环境名；Swagger 只在 Development 环境挂载。</param>
     /// <returns>宿主句柄；释放时关闭应用。</returns>
     public static async Task<ApiTestHost> StartAsync(
         IChatModel model,
-        IDictionary<string, string?>? configuration = null)
+        string? environmentName = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             // 内容根固定在应用目录：默认取当前工作目录，
             // 而其它用例可能临时改动进程级的工作目录，会让本用例偶发失败。
             ContentRootPath = AppContext.BaseDirectory,
+            EnvironmentName = environmentName ?? Environments.Development,
         });
 
         // 只绑定回环地址与随机端口：不占用固定端口，也不触达外部网络。
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
 
-        if (configuration is not null)
-        {
-            builder.Configuration.AddInMemoryCollection(configuration);
-        }
-
         builder.Services.AddSingleton(model);
         builder.Services.AddSingleton<IToolRegistry>(new ToolRegistry());
         builder.Services.AddReActAgent();
         builder.Services.AddReActHttpApi();
-        builder.Services.AddReActSwagger(builder.Configuration, false);
+        builder.Services.AddReActSwagger();
 
         var app = builder.Build();
         app.UseReActSwaggerUi();

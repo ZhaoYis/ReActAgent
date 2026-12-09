@@ -1022,20 +1022,16 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
 | `OPENAI_MODEL` | `OpenAI:Model` |
 
 `Agent` 段控制 ReAct 循环参数（`MaxIterations`、`Stream`、`TaskTimeout` 等）；
-`Tools` 段控制文件与网络工具的沙箱范围与白名单，取值含义见第 4 章的 `Tools 段`；
-`Swagger` 段见下节。
+`Tools` 段控制文件与网络工具的沙箱范围与白名单，取值含义见第 4 章的 `Tools 段`。
 
 ### 9.6.2 Swagger 文档
 
-Swagger 由 `Swashbuckle.AspNetCore`（MIT）生成，**默认关闭**：文档会暴露接口结构，
-生产环境需显式开启。
+Swagger 由 `Swashbuckle.AspNetCore`（MIT）生成，**只在 Development 环境挂载**：
+文档会暴露接口结构，非开发环境一律不提供——文档地址返回 404，而不是暴露一个空页面。
 
 ```bash
-# 开发环境默认开启（启动档已把环境设为 Development）
+# 启动档已把环境设为 Development，直接启动即可
 dotnet run --project src/ReActAgent.Hosting
-
-# 任意环境显式开启
-Swagger__Enabled=true dotnet run --project src/ReActAgent.Hosting
 ```
 
 | 地址 | 说明 |
@@ -1043,14 +1039,14 @@ Swagger__Enabled=true dotnet run --project src/ReActAgent.Hosting
 | `http://localhost:5000/swagger` | Swagger UI |
 | `http://localhost:5000/swagger/v1/swagger.json` | OpenAPI 文档 |
 
-| 配置键 | 默认 | 说明 |
-|---|---|---|
-| `Swagger:Enabled` | `false`（Development 环境默认 `true`） | 是否挂载文档与 UI |
-| `Swagger:DocumentTitle` | `ReActAgent HTTP API` | 文档标题 |
-| `Swagger:DocumentDescription` | `把 Agent 暴露为 HTTP + SSE 接口。` | 文档描述 |
-| `Swagger:DocumentVersion` | `v1` | 文档中的接口版本号 |
+判定依据是运行环境，不是配置项：`ASPNETCORE_ENVIRONMENT=Development` 即开启，
+其余环境一律不挂载（启动日志会说明未挂载的原因）。
+若启动方式绕过了启动档（例如直接运行 `bin/Debug/net10.0/ReActAgent.Hosting`），
+需自行带上环境变量：
 
-未启用时文档地址返回 404，而不是暴露一个空页面。
+```bash
+ASPNETCORE_ENVIRONMENT=Development ./bin/Debug/net10.0/ReActAgent.Hosting
+```
 
 ## 9.7 可观测导出（OTLP）
 

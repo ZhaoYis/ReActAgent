@@ -76,8 +76,8 @@ internal static class Program
 
         builder.Services.AddReActHttpApi();
 
-        // Swagger 默认关闭：开发环境默认开启，其余环境需显式配置 Swagger:Enabled。
-        builder.Services.AddReActSwagger(builder.Configuration, builder.Environment.IsDevelopment());
+        // Swagger 文档生成器始终注册；是否挂载由 UseReActSwaggerUi 按环境判断。
+        builder.Services.AddReActSwagger();
 
         var app = builder.Build();
 

@@ -149,8 +149,10 @@ OPENAI_API_KEY=... OPENAI_MODEL=... \
 - `GET /swagger` 返回 Swagger UI 页面。
 
 ```bash
-# 默认关闭：未显式配置 Swagger:Enabled 时文档地址返回 404
-curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/swagger/v1/swagger.json
+# 非 Development 环境不挂载文档：文档地址返回 404
+ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://localhost:5001 \
+  dotnet run --project src/ReActAgent.Hosting --no-launch-profile &
+curl -s -o /dev/null -w "%{http_code}" http://localhost:5001/swagger/v1/swagger.json
 ```
 
 期望：`404`。

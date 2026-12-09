@@ -2,19 +2,21 @@ namespace ReActAgent.Tests.HttpApi;
 
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Hosting;
 using ReActAgent.Tests.Fakes;
 
 /// <summary>
-/// 验证 Swagger 文档与 UI 的开关行为。
+/// 验证 Swagger 文档与 UI 的挂载条件。
 /// </summary>
+/// <remarks>
+/// 文档只在 Development 环境挂载：它会暴露接口结构，非开发环境一律不提供。
+/// </remarks>
 public sealed class SwaggerDocumentTests
 {
     [Fact]
-    public async Task 文档端点_启用时_返回包含全部端点的OpenAPI文档()
+    public async Task 文档端点_开发环境_返回包含全部端点的OpenAPI文档()
     {
-        await using var host = await ApiTestHost.StartAsync(
-            new ScriptedChatModel(),
-            new Dictionary<string, string?> { ["Swagger:Enabled"] = "true" });
+        await using var host = await ApiTestHost.StartAsync(new ScriptedChatModel());
 
         var response = await host.Client.GetAsync("/swagger/v1/swagger.json");
 
@@ -28,11 +30,9 @@ public sealed class SwaggerDocumentTests
     }
 
     [Fact]
-    public async Task 文档端点_启用时_声明各端点的响应类型()
+    public async Task 文档端点_开发环境_声明各端点的响应类型()
     {
-        await using var host = await ApiTestHost.StartAsync(
-            new ScriptedChatModel(),
-            new Dictionary<string, string?> { ["Swagger:Enabled"] = "true" });
+        await using var host = await ApiTestHost.StartAsync(new ScriptedChatModel());
 
         var response = await host.Client.GetAsync("/swagger/v1/swagger.json");
 
@@ -54,9 +54,11 @@ public sealed class SwaggerDocumentTests
     }
 
     [Fact]
-    public async Task 文档端点_未启用时_返回404()
+    public async Task 文档端点_非开发环境_返回404()
     {
-        await using var host = await ApiTestHost.StartAsync(new ScriptedChatModel());
+        await using var host = await ApiTestHost.StartAsync(
+            new ScriptedChatModel(),
+            Environments.Production);
 
         var response = await host.Client.GetAsync("/swagger/v1/swagger.json");
 
@@ -64,11 +66,9 @@ public sealed class SwaggerDocumentTests
     }
 
     [Fact]
-    public async Task 文档界面_启用时_可访问()
+    public async Task 文档界面_开发环境_可访问()
     {
-        await using var host = await ApiTestHost.StartAsync(
-            new ScriptedChatModel(),
-            new Dictionary<string, string?> { ["Swagger:Enabled"] = "true" });
+        await using var host = await ApiTestHost.StartAsync(new ScriptedChatModel());
 
         var response = await host.Client.GetAsync("/swagger/index.html");
 
