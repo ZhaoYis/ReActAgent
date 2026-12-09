@@ -250,5 +250,5 @@ bash scripts/check-secrets.sh           # 无密钥
 
 | 项 | 说明 |
 |---|---|
-| 子代理的轨迹不落盘 | `TraceEvent` / `AgentStep` 没有"来源代理"字段，子代理事件与主代理事件无法区分，因此子代理暂不接入轨迹输出。要支持需要给轨迹模型加判别字段（Abstractions 的公开契约变更） |
+| 子代理的轨迹不落盘 | `TraceEvent` / `AgentStep` 没有"来源代理"字段，子代理事件与主代理事件无法区分，因此子代理暂不接入轨迹输出。**已出方案**：[TRACE_SOURCE_PLAN.md](TRACE_SOURCE_PLAN.md)（需给轨迹模型加判别字段，属 Abstractions 的公开契约变更） |
 | `SessionOptions` 的 `SummarizeAfterMessages` 等摘要相关项 | 与本轮无关，现状正常 |
