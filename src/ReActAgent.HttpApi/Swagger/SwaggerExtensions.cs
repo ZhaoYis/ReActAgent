@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using ReActAgent.HttpApi.Options;
@@ -71,6 +72,12 @@ public static class SwaggerExtensions
 
         if (!options.Enabled)
         {
+            // 未启用时说明开启方式：否则调用方只会看到 404 而不知原因。
+            var logger = app.Services.GetService<ILoggerFactory>()?.CreateLogger(typeof(SwaggerExtensions));
+
+            logger?.LogInformation(
+                "Swagger 未挂载：文档与 UI 地址返回 404。把运行环境设为 Development 或配置 Swagger:Enabled=true 即可开启。");
+
             return app;
         }
 
