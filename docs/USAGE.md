@@ -176,6 +176,26 @@ dotnet run --project src/ReActAgent.Cli
 `type` 的取值：`step.*`（步骤）、`turn.start` / `turn.end`（轮次）、`model.call` / `model.retry`（模型调用与重试）、
 `tool.call` / `tool.result`（工具调用与结果，按 `toolCallId` 配对）、`content.delta`（内容增量）、`error`（结构化错误）。
 
+#### 多代理的来源标注
+
+配置了 `SubAgents` 时，子代理的轨迹与主代理进入**同一条流**，记录上带 `agentName` 字段标明来源：
+
+```json
+{"schemaVersion":1,"seq":12,"timestamp":"...","type":"model.call","iteration":0,"agentName":"researcher","name":"gpt-4o-mini"}
+```
+
+- `agentName` 为空表示未归属：主代理默认不命名，既有轨迹文件的形态因此完全不变；
+- 工具调用与结果的配对键是（`agentName`，`toolCallId`）：主代理与子代理各自可能产生 `call_1`，
+  只按调用标识配对会跨代理串台；
+- 内容增量不参与归属——增量通道没有执行体标识，子代理的流式文本不转发给宿主；
+- 子代理的 token 用量记在它自己的记录里，不计入主代理的 `AgentResult.Usage`。
+
+按来源过滤：
+
+```bash
+jq -c 'select(.agentName == "researcher")' trace.jsonl
+```
+
 可直接用 `jq` 离线分析，例如提取最终答案：
 
 ```bash
@@ -388,6 +408,8 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
   输出长度上限（`Agent:MaxOutputChars`）对子代理同样生效；
   子代理只单独覆盖 `SystemPrompt`（留空时沿用主 Agent 的提示词）。
   子代理同样**不拥有**委派与转交工具。
+- **子代理的轨迹可查**：子代理的步骤与事件进入同一条轨迹流，带 `agentName` 标明来源；
+  控制台上子代理的行带 `[名字]` 前缀。详见「Tracing 段」的「多代理的来源标注」。
 
 ### Search 配置（搜索工具）
 
