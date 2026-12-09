@@ -169,6 +169,37 @@ public sealed class ModelTests
     }
 
     [Fact]
+    public void 轨迹记录_新增来源字段_默认为空且不影响既有构造()
+    {
+        // 来源字段用于区分多代理的记录：默认为空表示“未归属”，
+        // 既有轨迹文件的形态因此完全不变。
+        var step = new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning };
+        var traceEvent = new TraceEvent
+        {
+            Type = TraceEventType.TurnStart,
+            Timestamp = DateTimeOffset.UtcNow,
+        };
+
+        step.AgentName.Should().BeNull();
+        traceEvent.AgentName.Should().BeNull();
+    }
+
+    [Fact]
+    public void 轨迹记录_显式指定来源_被保留()
+    {
+        var step = new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, AgentName = "researcher" };
+        var traceEvent = new TraceEvent
+        {
+            Type = TraceEventType.TurnStart,
+            Timestamp = DateTimeOffset.UtcNow,
+            AgentName = "researcher",
+        };
+
+        step.AgentName.Should().Be("researcher");
+        traceEvent.AgentName.Should().Be("researcher");
+    }
+
+    [Fact]
     public void ToolResult_新增执行元数据_默认为空()
     {
         var result = ToolResult.Success("call_1", "内容");

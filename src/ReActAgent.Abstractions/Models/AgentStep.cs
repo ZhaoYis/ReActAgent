@@ -16,6 +16,17 @@ public sealed record AgentStep
     public required AgentStepPhase Phase { get; init; }
 
     /// <summary>
+    /// 获取产生该步骤的执行体名称（主代理、子代理名等）。
+    /// </summary>
+    /// <remarks>
+    /// <para>多代理场景下，同一条流里既有主代理的步骤也有子代理的步骤，
+    /// 没有这个字段就无法区分归属。</para>
+    /// <para>未归属时为 <see langword="null"/>：主代理默认不命名，
+    /// 这样既有轨迹文件的形态不变。</para>
+    /// </remarks>
+    public string? AgentName { get; init; }
+
+    /// <summary>
     /// 获取该步骤的推理文本；模型未产出可见思考时为 <see langword="null"/>。
     /// </summary>
     public string? Thought { get; init; }
