@@ -53,7 +53,7 @@
   "resume"目前只是接口名，不是可用能力。
 - **做什么**：Core 新增 `FileSystemSessionStore`（JSON 落盘 `REACT_SESSION_DIR`，**零第三方包**），
   实现 `SaveAsync/LoadAsync`；注意并发写入（同会话）与文件原子替换。
-- **不做**：SQLite / 向量库（AGENTS.md §3 依赖规则，第三方包只能放新实现层项目）。
+- **不做**：外部存储组件（关系库 / 向量库，AGENTS.md §3 依赖规则，第三方包只能放新实现层项目）。
 - **验收**：进程重启后 `ResumeAsync` 可续接；单测覆盖并发写入与损坏文件容错。
 
 ### M2-a 结构化输出（B1）
