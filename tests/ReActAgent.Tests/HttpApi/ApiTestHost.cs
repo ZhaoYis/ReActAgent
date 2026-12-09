@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using ReActAgent.Abstractions;
 using ReActAgent.Core.Extensions;
 using ReActAgent.HttpApi.Extensions;
+using ReActAgent.HttpApi.Swagger;
 using ReActAgent.Tools;
 
 /// <summary>
@@ -62,8 +63,10 @@ internal sealed class ApiTestHost : IAsyncDisposable
         builder.Services.AddSingleton<IToolRegistry>(new ToolRegistry());
         builder.Services.AddReActAgent();
         builder.Services.AddReActHttpApi();
+        builder.Services.AddReActSwagger(builder.Configuration, false);
 
         var app = builder.Build();
+        app.UseReActSwaggerUi();
         app.MapReActHttpApi();
 
         await app.StartAsync();

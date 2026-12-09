@@ -21,6 +21,7 @@ THRESHOLDS = {
     "ReActAgent.OpenAI": 80.0,
     "ReActAgent.Tools": 80.0,
     "ReActAgent.Mcp": 60.0,
+    "ReActAgent.HttpApi": 80.0,
 }
 
 

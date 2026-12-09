@@ -20,4 +20,8 @@
     <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
 </Project>

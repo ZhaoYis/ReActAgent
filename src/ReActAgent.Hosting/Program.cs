@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ReActAgent.Core.Extensions;
 using ReActAgent.HttpApi.Extensions;
+using ReActAgent.HttpApi.Swagger;
 using ReActAgent.OpenAI;
 using ReActAgent.OpenAI.Extensions;
 using ReActAgent.Tools;
@@ -64,8 +65,12 @@ internal static class Program
         builder.Services.AddReActAgent();
         builder.Services.AddReActHttpApi();
 
+        // Swagger 默认关闭：开发环境默认开启，其余环境需显式配置 Swagger:Enabled。
+        builder.Services.AddReActSwagger(builder.Configuration, builder.Environment.IsDevelopment());
+
         var app = builder.Build();
 
+        app.UseReActSwaggerUi();
         app.MapReActHttpApi();
 
         await app.RunAsync().ConfigureAwait(false);
