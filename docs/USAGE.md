@@ -971,8 +971,12 @@ HTTP 接口集中在 `src/ReActAgent.HttpApi`（Controller + DTO + SSE + Swagger
 
 ```bash
 OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
-  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+  dotnet run --project src/ReActAgent.Hosting
 ```
+
+启动档（`Properties/launchSettings.json`）已固定监听 `http://localhost:5000`
+并把运行环境设为 `Development`——本地直接启动即可用上 Swagger，无需再加环境变量。
+需要换端口时追加 `--urls` 即可。
 
 | 端点 | 说明 |
 |---|---|
@@ -1027,19 +1031,17 @@ Swagger 由 `Swashbuckle.AspNetCore`（MIT）生成，**默认关闭**：文档�
 生产环境需显式开启。
 
 ```bash
-# 开发环境默认开启
-ASPNETCORE_ENVIRONMENT=Development \
-  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+# 开发环境默认开启（启动档已把环境设为 Development）
+dotnet run --project src/ReActAgent.Hosting
 
 # 任意环境显式开启
-Swagger__Enabled=true \
-  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+Swagger__Enabled=true dotnet run --project src/ReActAgent.Hosting
 ```
 
 | 地址 | 说明 |
 |---|---|
-| `http://127.0.0.1:8080/swagger` | Swagger UI |
-| `http://127.0.0.1:8080/swagger/v1/swagger.json` | OpenAPI 文档 |
+| `http://localhost:5000/swagger` | Swagger UI |
+| `http://localhost:5000/swagger/v1/swagger.json` | OpenAPI 文档 |
 
 | 配置键 | 默认 | 说明 |
 |---|---|---|

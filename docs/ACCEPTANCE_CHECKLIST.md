@@ -138,8 +138,8 @@ dotnet run --project src/ReActAgent.Cli -- --list-tools
 ## 8. 服务宿主与 Swagger 文档
 
 ```bash
-ASPNETCORE_ENVIRONMENT=Development OPENAI_API_KEY=... OPENAI_MODEL=... \
-  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+OPENAI_API_KEY=... OPENAI_MODEL=... \
+  dotnet run --project src/ReActAgent.Hosting
 ```
 
 期望：
@@ -150,7 +150,7 @@ ASPNETCORE_ENVIRONMENT=Development OPENAI_API_KEY=... OPENAI_MODEL=... \
 
 ```bash
 # 默认关闭：未显式配置 Swagger:Enabled 时文档地址返回 404
-curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/swagger/v1/swagger.json
+curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/swagger/v1/swagger.json
 ```
 
 期望：`404`。

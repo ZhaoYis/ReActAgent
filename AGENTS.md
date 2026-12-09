@@ -38,8 +38,8 @@ dotnet test --filter "Category!=Integration"    # 排除需要真实密钥的集
 dotnet run --project src/ReActAgent.Cli -- --help
 dotnet run --project src/ReActAgent.Cli -- --mode textual --input "1+1等于几"
 
-# 运行服务宿主（Swagger 默认关闭，开发环境默认开启）
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+# 运行服务宿主（启动档已固定 Development 环境与 5000 端口，Swagger 随之开启）
+dotnet run --project src/ReActAgent.Hosting
 
 # 格式与静态检查（提交前必须执行）
 dotnet format --verify-no-changes
