@@ -142,11 +142,15 @@ private static readonly Dictionary<(string? Agent, string ToolCallId), int> pend
 
 | 现状 | 多代理下的后果 | 修法 |
 |---|---|---|
-| `_streamed` / `_hasStreamedContent` 是单份状态 | 子代理的最终答案步骤会清掉主代理的流式缓冲 → **主代理的最终答案被重复打印** | 状态改为按代理名分桶的字典 |
-| `_lastIteration` 是单个整数 | 主代理第 1 轮与子代理第 1 轮被当成同一轮 → 轮次分隔线错乱 | 同样按代理名分桶 |
+| `_streamed` / `_hasStreamedContent` 是单份状态 | 子代理的最终答案步骤会清掉主代理的流式缓冲 → **主代理的最终答案被重复打印** | 活动流保持单一，改为**只有比对成功才消费**——别人的收尾步骤无权清空流主人的缓冲（见 §6.2） |
+| `_lastIteration` 是单个整数 | 主代理第 1 轮与子代理第 1 轮被当成同一轮 → 轮次分隔线错乱 | 按代理名分桶 |
 | 行首没有来源标识 | 子代理的"行动/观测"与主代理混排，无法分辨 | 有来源名时加 `[名字]` 前缀 |
 
 **改动位置**：`src/ReActAgent.Cli/ConsoleRenderer.cs`。
+
+> **实施后的修正**：流式缓冲最初按代理名分了桶，但内容增量通道没有执行体标识
+> （§3.2 已确定不改 `ITraceSink` 签名），增量无法归桶——“写”与“读”对不上，
+> 去重因此恒不成立。增量不分桶，改为"活动流唯一 + 消费规则"。
 
 ### 4.4 Cli：子代理接线
 
@@ -165,7 +169,7 @@ private static readonly Dictionary<(string? Agent, string ToolCallId), int> pend
 | 改动 | 位置 | 说明 |
 |---|---|---|
 | 写 `agentName` 字段 | `src/ReActAgent.Core/Observability/JsonlTraceSink.cs` | `OnStep` 与 `OnEvent` 两处；空值不写（与既有字段一致） |
-| 加 `agent.name` 属性 | `src/ReActAgent.OpenTelemetry/OtlpEventMapper.cs` | 键名用点号分隔，与既有 `tool_call_id` 风格一致 |
+| 加 `agent_name` 属性 | `src/ReActAgent.OpenTelemetry/OtlpEventMapper.cs` | 键名用下划线分隔，与同一映射器里其余属性（`tool_call_id`、`duration_ms` 等）风格一致 |
 | SSE 自动携带 | `src/ReActAgent.Hosting/SseEventFormatter.cs` | 整个 `TraceEvent` 被序列化，**无需改代码**，补一条用例即可 |
 
 ### 4.6 Hosting
@@ -206,16 +210,18 @@ private static readonly Dictionary<(string? Agent, string ToolCallId), int> pend
 | T4 | 投影配对键改为 `(AgentName, ToolCallId)` | 实现 | `src/ReActAgent.Core/Observability/TrajectoryProjection.cs`、`TrajectorySegment.cs` | ✅ 两个代理用了同一个调用标识时配对不串台 |
 | T5 | 控制台渲染器多代理化：状态分桶 + 来源前缀 | 实现 | `src/ReActAgent.Cli/ConsoleRenderer.cs` | ✅ 子代理步骤带前缀；子代理的最终答案不导致主代理答案重复打印 |
 | T6 | 子代理接线：命名 + 共享轨迹 sink | 实现 | `src/ReActAgent.Cli/Program.cs`、`src/ReActAgent.Core/Observability/FilteringTraceSink.cs` | ✅ 委派后子代理的模型调用事件出现在轨迹中且带子代理名 |
-| T7 | 落盘与导出携带来源 | 实现 | `JsonlTraceSink.cs`、`OtlpEventMapper.cs`、`SseEventFormatter.cs`（测试） | ✅ JSONL 有 `agentName`；OTLP 有 `agent.name` |
+| T7 | 落盘与导出携带来源 | 实现 | `JsonlTraceSink.cs`、`OtlpEventMapper.cs`、`SseEventFormatter.cs`（测试） | ✅ JSONL 有 `agentName`；OTLP 有 `agent_name` |
 | T8 | 文档同步 | 文档 | `AGENTS.md`（变更记录）、`docs/USAGE.md`、`docs/ARCHITECTURE.md`、`docs/DEVELOPMENT_PLAN-STATUS.md` | ✅ 纯文档 |
 | T9 | 全量回归与门禁 | 门禁 | — | ✅ 见 §7 |
 
-### 6.2 实施中的两处偏离
+### 6.2 实施中的四处偏离
 
 | 偏离 | 原因 |
 |---|---|
 | 新增 `FilteringTraceSink`（计划外） | 内容增量通道没有执行体标识。子代理的增量若转发，会让主代理的“流式内容与最终答案去重”判定失真，主代理的答案被重复打印。用通道过滤装饰器在装配层解决，不改 `ITraceSink` 接口 |
 | `ConsoleRenderer` 补上互斥锁（计划外） | `ITraceSink` 的契约要求实现允许并发调用，原实现未满足；多代理共用渲染器后并发调用更有可能发生 |
+| OTLP 属性键名用 `agent_name` 而非 `agent.name`（计划外） | 同一映射器里其余九个键全是下划线风格（`iteration` / `name` / `tool_call_id` / `duration_ms` / `error_name` / `termination_reason` / `prompt_tokens` / `completion_tokens` / `total_tokens`）。用点号分隔会让这一个属性成为唯一的例外，属性字典风格分裂。OTLP 属性键允许下划线 |
+| 控制台的流式缓冲不分桶（§4.3 的修正） | 内容增量通道没有执行体标识，增量无法归桶：按代理名分桶只对**轮次序号**可行。改为“活动流唯一 + 消费规则”——只有最终答案与活动流文本相等时才消费它，相等即判定已流式输出过；不等则完整打印且不动活动流。子代理的收尾步骤因此无权清空流主人的缓冲，§4.3 想要的保护照样成立 |
 
 ### 6.1 关键用例清单
 
@@ -226,10 +232,10 @@ private static readonly Dictionary<(string? Agent, string ToolCallId), int> pend
 | `AgentBase_未配置代理名_不写来源字段` | 同上 | 未命名时保持原样 |
 | `投影_两个代理用了同一个调用标识_配对不串台` | `tests/.../Core/TrajectoryProjectionTests.cs` | 各自的调用与结果配对正确 |
 | `控制台_子代理步骤_带来源前缀` | `tests/.../Cli/ConsoleRendererTests.cs` | 行首含 `[名字]` |
-| `控制台_子代理给出最终答案_主代理答案不重复打印` | 同上 | 去重判定按代理分桶 |
+| `控制台_子代理给出最终答案_主代理答案不重复打印` | 同上 | 去重判定不消费他人的活动流 |
 | `委派_子代理的模型调用进入轨迹_带子代理名` | `tests/.../Core/SubAgentTests.cs` | 事件存在且归属正确 |
 | `JSONL_写入来源字段` | `tests/.../Core/JsonlTraceSinkTests.cs` | 载荷含 `agentName` |
-| `OTLP_映射来源属性` | `tests/.../OpenTelemetry/OtlpTraceSinkTests.cs` | 属性含 `agent.name` |
+| `OTLP_映射来源属性` | `tests/.../OpenTelemetry/OtlpTraceSinkTests.cs` | 属性含 `agent_name` |
 
 ---
 

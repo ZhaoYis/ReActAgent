@@ -1028,6 +1028,9 @@ services.AddOtlpTraceExport(options =>
 - **只覆盖 span 导出**：不含 metrics、logs 与 gRPC 传输。
 - **导出失败不影响主流程**：失败只记日志。
 - **以 `TurnStart` 划分轨迹**：并发执行时建议为每次执行使用独立的输出目标。
+- **来源标注**：跨度带 `agent_name` 属性，值为产生该记录的 Agent 名；
+  未命名时不写该属性。键名用下划线分隔，与同一属性字典里的其余键
+  （`tool_call_id`、`duration_ms` 等）风格一致。
 
 ## 10. 排查
 
