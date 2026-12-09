@@ -133,6 +133,69 @@ public sealed class ConsoleRendererTests
     }
 
     [Fact]
+    public void OnStep_子代理的步骤_带来源前缀()
+    {
+        // 主代理与子代理共用同一个渲染器：没有前缀就无法分辨哪一行是谁产生的。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.Action,
+            ToolName = "web_search",
+            ArgumentsJson = "{}",
+            AgentName = "researcher",
+        });
+
+        renderer.Lines.Should().ContainSingle(l => l.Contains("[researcher]") && l.Contains("行动"));
+    }
+
+    [Fact]
+    public void OnStep_主代理的步骤_不带来源前缀()
+    {
+        // 主代理默认不命名：既有控制台输出的形态因此完全不变。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Action, ToolName = "read_file" });
+
+        renderer.Lines.Should().ContainSingle(l => l.Contains("行动"));
+        renderer.Lines.Should().NotContain(l => l.Contains("["));
+    }
+
+    [Fact]
+    public void OnStep_两个代理的轮次_各自计数()
+    {
+        // 主代理的第 1 轮与子代理的第 1 轮是两件事，不能合并。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "主" });
+        renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "子", AgentName = "researcher" });
+
+        renderer.Lines.Should().ContainSingle(l => l.Contains("第 1 轮") && !l.Contains("researcher"));
+        renderer.Lines.Should().ContainSingle(l => l.Contains("第 1 轮") && l.Contains("researcher"));
+    }
+
+    [Fact]
+    public void OnStep_子代理给出最终答案_不影响主代理的流式去重()
+    {
+        // 子代理的收尾步骤会清掉流式缓冲：不分桶的话，
+        // 主代理已经流式输出的答案会被判定为“未输出过”而重复打印。
+        var renderer = new ConsoleRenderer();
+
+        renderer.OnContentDelta("主代理的答案");
+        renderer.OnStep(new AgentStep
+        {
+            Iteration = 0,
+            Phase = AgentStepPhase.FinalAnswer,
+            FinalAnswer = "子代理的答案",
+            AgentName = "researcher",
+        });
+
+        renderer.HasStreamedContent.Should().BeTrue();
+        renderer.StreamedContent.Should().Be("主代理的答案");
+    }
+
+    [Fact]
     public void OnEvent_重试事件_实时提示并收集事件()
     {
         var renderer = new ConsoleRenderer();
