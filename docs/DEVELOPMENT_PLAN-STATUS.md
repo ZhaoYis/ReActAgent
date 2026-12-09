@@ -864,7 +864,7 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 | F5 | `HostAllowlist` 的 XML 文档排版 | `fix(tools): 修正 HostAllowlist 的 XML 文档排版` |
 | F6 | 三处用例未覆盖计划要求的断言 | `test(core): 补后台任务登记失败时进程已回收的断言`、`test(cli): 补子代理继承规划开关与输出长度上限的断言` |
 | F7 | 提交 `0c412b0` 的信息不合 Conventional Commits | 不改写历史（已推送到 `origin/dev`）；补进评审清单的自检项 |
-| F8 | 三处坏味道 | 两处随 F1 消除；`AgentBase.Stamp<T>` 保留并说明理由 |
+| F8 | 三处坏味道 | 两处随 F1 消除；`WebSearchTool` 的公开构造器登记为已知限制（USAGE.md 的「Search 配置」）；`AgentBase.Stamp<T>` 保留并说明理由 |
 
 ### 24.2 两处根因
 
