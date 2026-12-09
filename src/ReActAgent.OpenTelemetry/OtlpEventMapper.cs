@@ -129,6 +129,7 @@ public sealed class OtlpEventMapper
         }
 
         AddInt("iteration", traceEvent.Iteration);
+        AddString("agent.name", traceEvent.AgentName);
         AddString("name", traceEvent.Name);
         AddString("tool_call_id", traceEvent.ToolCallId);
         AddInt("duration_ms", traceEvent.DurationMs is { } duration ? (int)duration : null);

@@ -35,6 +35,23 @@ public sealed class OtlpTraceSinkTests
     }
 
     [Fact]
+    public void Map_带执行体名称_产出agent_name属性()
+    {
+        // 多代理的跨度落在同一个后端里，来源名是唯一的区分手段。
+        var mapper = new OtlpEventMapper();
+
+        var span = mapper.Map(new TraceEvent
+        {
+            Type = TraceEventType.ToolCall,
+            Name = "echo",
+            Timestamp = DateTimeOffset.UtcNow,
+            AgentName = "researcher",
+        });
+
+        span.Attributes.Should().Contain(a => a.Key == "agent.name" && a.Value.StringValue == "researcher");
+    }
+
+    [Fact]
     public void Map_轮次开始_开启新的轨迹并作为父跨度()
     {
         var mapper = new OtlpEventMapper();

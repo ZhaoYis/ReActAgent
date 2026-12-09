@@ -87,6 +87,7 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
         payload["iteration"] = step.Iteration;
         payload["phase"] = step.Phase.ToString();
 
+        AddText(payload, "agentName", step.AgentName);
         AddText(payload, "thought", step.Thought);
         AddText(payload, "toolName", step.ToolName);
         AddText(payload, "argumentsJson", step.ArgumentsJson);
@@ -161,6 +162,7 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
             payload["attempt"] = traceEvent.Attempt.Value;
         }
 
+        AddText(payload, "agentName", traceEvent.AgentName);
         AddText(payload, "name", traceEvent.Name);
         AddText(payload, "toolCallId", traceEvent.ToolCallId);
         AddText(payload, "argumentsJson", traceEvent.ArgumentsJson);

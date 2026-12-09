@@ -38,6 +38,70 @@ public sealed class JsonlTraceSinkTests
     }
 
     [Fact]
+    public void OnStep与OnEvent_带执行体名称_写入agentName字段()
+    {
+        // 多代理场景下同一条文件里混有各代理的记录，来源名是唯一的区分手段。
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path))
+            {
+                sink.OnStep(new AgentStep
+                {
+                    Iteration = 0,
+                    Phase = AgentStepPhase.Action,
+                    ToolName = "web_search",
+                    AgentName = "researcher",
+                });
+
+                sink.OnEvent(new TraceEvent
+                {
+                    Type = TraceEventType.ToolCall,
+                    Name = "web_search",
+                    Timestamp = DateTimeOffset.UtcNow,
+                    AgentName = "researcher",
+                });
+            }
+
+            var lines = File.ReadAllLines(path);
+            lines.Should().HaveCount(2);
+
+            foreach (var line in lines)
+            {
+                using var document = JsonDocument.Parse(line);
+                document.RootElement.GetProperty("agentName").GetString().Should().Be("researcher");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void OnStep与OnEvent_未归属_不写agentName字段()
+    {
+        // 空值不写：主代理默认不命名，既有轨迹文件的形态因此不变。
+        var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");
+
+        try
+        {
+            using (var sink = new JsonlTraceSink(path))
+            {
+                sink.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Action, ToolName = "read_file" });
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllLines(path).Single());
+            document.RootElement.TryGetProperty("agentName", out _).Should().BeFalse();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void OnContentDelta_写入增量_字段名为delta()
     {
         var path = Path.Combine(Path.GetTempPath(), $"trace-{Guid.NewGuid():N}.jsonl");

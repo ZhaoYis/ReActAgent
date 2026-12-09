@@ -51,6 +51,22 @@ public sealed class HostingEndpointTests
     }
 
     [Fact]
+    public void Event_轨迹事件_包含执行体名称()
+    {
+        // 整个事件被序列化，来源名自动随帧下发。
+        var payload = SseEventFormatter.Event(new TraceEvent
+        {
+            Type = TraceEventType.ToolCall,
+            Name = "echo",
+            Timestamp = DateTimeOffset.UtcNow,
+            AgentName = "researcher",
+        }).Data;
+
+        payload.Should().Contain("researcher");
+        payload.Should().Contain("agentName");
+    }
+
+    [Fact]
     public void Done_执行结果_携带状态与答案()
     {
         var payload = SseEventFormatter.Done(new AgentResult { Content = "答案" }).Data;
