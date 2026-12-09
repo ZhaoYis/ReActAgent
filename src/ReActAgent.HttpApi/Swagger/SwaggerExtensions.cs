@@ -1,11 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.OpenApi;
-using Swashbuckle.AspNetCore.Swagger;
 using Swashbuckle.AspNetCore.SwaggerGen;
-using Swashbuckle.AspNetCore.SwaggerUI;
 
 namespace ReActAgent.HttpApi.Swagger;
 
@@ -72,27 +68,7 @@ public static class SwaggerExtensions
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        var logger = app.Services.GetService<ILoggerFactory>()?.CreateLogger(typeof(SwaggerExtensions));
-
-        if (!app.Environment.IsDevelopment())
-        {
-            // 未挂载时说明原因：否则调用方只会看到 404 而不知原因。
-            logger?.LogInformation(
-                "Swagger 未挂载：仅在 Development 环境提供文档与 UI。当前环境：{Environment}。",
-                app.Environment.EnvironmentName);
-
-            return app;
-        }
-
-        if (app.Services.GetService<ISwaggerProvider>() is null)
-        {
-            logger?.LogWarning("未注册 Swagger 文档生成器：宿主需先调用 AddReActSwagger()。");
-
-            return app;
-        }
-
         app.UseSwagger();
-
         app.UseSwaggerUI(ui =>
         {
             ui.DocumentTitle = DocumentTitle;

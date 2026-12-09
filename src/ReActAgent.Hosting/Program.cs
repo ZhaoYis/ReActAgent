@@ -45,25 +45,6 @@ internal static class Program
         builder.Services.AddOpenAiChatModel(options =>
         {
             builder.Configuration.GetSection(OpenAiOptions.SectionName).Bind(options);
-
-            var apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
-            var baseUrl = Environment.GetEnvironmentVariable("OPENAI_BASE_URL");
-            var model = Environment.GetEnvironmentVariable("OPENAI_MODEL");
-
-            if (!string.IsNullOrWhiteSpace(apiKey))
-            {
-                options.ApiKey = apiKey;
-            }
-
-            if (!string.IsNullOrWhiteSpace(baseUrl))
-            {
-                options.BaseUrl = baseUrl;
-            }
-
-            if (!string.IsNullOrWhiteSpace(model))
-            {
-                options.Model = model;
-            }
         });
 
         builder.Services.AddBuiltInTools(options =>
@@ -76,7 +57,6 @@ internal static class Program
 
         builder.Services.AddReActHttpApi();
 
-        // Swagger 文档生成器始终注册；是否挂载由 UseReActSwaggerUi 按环境判断。
         builder.Services.AddReActSwagger();
 
         var app = builder.Build();
