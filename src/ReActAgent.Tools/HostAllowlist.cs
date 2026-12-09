@@ -18,7 +18,8 @@ internal static class HostAllowlist
     /// </summary>
     /// <param name="patterns">允许列表；支持精确域名与 <c>*.</c> 前缀的子域通配。</param>
     /// <param name="host">待判断的主机名。</param>
-    /// <returns>命中返回 <see langword="true"/>。</returns>    /// <remarks>
+    /// <returns>命中返回 <see langword="true"/>。</returns>
+    /// <remarks>
     /// <para>匹配规则：</para>
     /// <list type="bullet">
     /// <item><description>精确域名：忽略大小写全等；</description></item>
