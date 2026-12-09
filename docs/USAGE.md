@@ -997,7 +997,31 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
 - **挂起状态会透出**：模型反问时 `state` 为 `suspended` 且带 `pendingQuestion`，
   宿主收集到回答后带 `sessionId` 再次调用即可续跑。
 
-### 9.6.1 Swagger 文档
+### 9.6.1 配置文件
+
+| 文件 | 是否入库 | 说明 |
+|---|---|---|
+| `src/ReActAgent.Hosting/appsettings.json` | 是 | 基线配置：`OpenAI` / `Agent` / `Tools` / `Swagger` 四段 |
+| `src/ReActAgent.Hosting/appsettings.Development.json` | 否（`.gitignore` 排除） | 本机私有覆盖：模型服务地址、密钥、Swagger 开关等 |
+
+配置从**程序目录**读取（内容根固定为 `AppContext.BaseDirectory`），
+因此从任意工作目录执行 `dotnet run --project src/ReActAgent.Hosting` 都能读到配置；
+若沿用默认的内容根（当前工作目录），从仓库根启动时配置文件会被静默忽略。
+
+优先级：`环境变量 > appsettings.{Environment}.json > appsettings.json`。
+模型服务的三项配置可由环境变量覆盖：
+
+| 环境变量 | 对应配置键 |
+|---|---|
+| `OPENAI_API_KEY` | `OpenAI:ApiKey`（配置文件里必须留空，密钥只从环境变量读取） |
+| `OPENAI_BASE_URL` | `OpenAI:BaseUrl` |
+| `OPENAI_MODEL` | `OpenAI:Model` |
+
+`Agent` 段控制 ReAct 循环参数（`MaxIterations`、`Stream`、`TaskTimeout` 等）；
+`Tools` 段控制文件与网络工具的沙箱范围与白名单，取值含义见第 4 章的 `Tools 段`；
+`Swagger` 段见下节。
+
+### 9.6.2 Swagger 文档
 
 Swagger 由 `Swashbuckle.AspNetCore`（MIT）生成，**默认关闭**：文档会暴露接口结构，
 生产环境需显式开启。
