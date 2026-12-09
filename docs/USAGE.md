@@ -440,25 +440,13 @@ MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__cr
 白名单外的目标连一次请求都收不到——搜索凭据挂在请求头上，自动跟随重定向会让它被带到白名单之外。
 超过 5 跳的重定向不再跟随，最后一个 3xx 响应按原样返回。
 
-### SQL 与长时任务
-
-`sql_query` 默认不注册：宿主必须提供只读查询执行器，仓库不绑定任何数据库驱动。
-
-```csharp
-// 用 ADO.NET 通用接口接入任意数据库；驱动由宿主提供。
-services.AddAdoNetSqlQuery(() => new SqliteConnection("Data Source=app.db"));
-```
-
-只读性由三道防线共同保证：语句校验（只允许 `SELECT` / `WITH` 开头、不含分号、
-不含写入类关键字）、只读事务，以及**数据库侧的只读账号**——最后一条是必须的，
-词法校验挡不住"SELECT 调函数写库"这类间接写入。
+### 长时任务
 
 `run_shell` 支持后台执行：加 `"background": true` 会立即返回任务号，
 之后用 `get_job_status` 查询进度与结果。
 
 | 工具 | 参数 | 说明 |
 |---|---|---|
-| `sql_query` | `sql` | 只读查询，返回制表符分隔的结果表 |
 | `get_job_status` | `jobId` | 查询后台任务的状态与输出 |
 
 ### Skills 段
@@ -727,8 +715,7 @@ services.AddSingleton<ISoulProvider>(new SoulProvider(
 | `delegate_to_agent` | `agent`, `task` | 把任务委派给子代理，返回其结论；仅在配置了 `SubAgents` 时注册；按有副作用处理（需确认） |
 | `handoff_to_agent` | `target`, `message` | 把后续对话转交给子代理；仅在配置了 `SubAgents` 时注册 |
 | `web_search` | `query` | 检索外部资料；仅在配置了 `Tools:SearchEndpoint` 且域名命中白名单时注册（见「Search 配置」） |
-| `sql_query` | `sql` | 只读查询；仅在宿主提供 `ISqlQueryExecutor` 时注册（见「SQL 与长时任务」） |
-| `get_job_status` | `jobId` | 查询后台任务的状态与输出；仅在宿主提供 `IJobRegistry` 时注册（见「SQL 与长时任务」） |
+| `get_job_status` | `jobId` | 查询后台任务的状态与输出；仅在宿主提供 `IJobRegistry` 时注册（见「长时任务」） |
 
 ## 8. 接入不同的服务商
 

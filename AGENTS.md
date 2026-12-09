@@ -559,7 +559,6 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的子代理委派 | `ISubAgentRegistry` + `delegate_to_agent` / `handoff_to_agent` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Tools/` |
 | 新的多代理编排 | `IWorkflow` + `Sequential` / `Concurrent` / `Conditional` | `src/ReActAgent.Core/Workflows/` |
 | 新的服务化宿主 | `HostingAgentFactory` + 对话端点 | `src/ReActAgent.Hosting/` |
-| 新的只读数据查询 | `ISqlQueryExecutor` + `sql_query` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
 | 新的上下文压缩方式 | `IMessageSummarizer` | `src/ReActAgent.Abstractions/IMessageSummarizer.cs` |
