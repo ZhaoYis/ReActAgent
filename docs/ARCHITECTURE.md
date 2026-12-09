@@ -7,6 +7,9 @@
 ```
 ┌────────────────────────────────────────────────────────────┐
 │  ReActAgent.Cli         装配、渲染、交互                    │
+│  ReActAgent.Hosting     服务宿主：进程装配与启动             │
+├────────────────────────────────────────────────────────────┤
+│  ReActAgent.HttpApi     HTTP API 层（Controller / Swagger）  │
 ├────────────────────────────────────────────────────────────┤
 │  ReActAgent.Mcp         MCP 客户端（官方 SDK 适配层）        │
 │  ReActAgent.Tools       内置工具 + 注册表 + Schema          │
@@ -25,8 +28,12 @@
 - `Core` 不知道 HTTP 的存在，因此整个 ReAct 循环可以只用假模型做单元测试——
   仓库里 280+ 个单元测试全部离线运行。
 - 协议适配独立成项目，使得"换厂商"不需要碰引擎代码。
+- `HttpApi` 只依赖 `Core` 与 `Abstractions`，不引用 `OpenAI` / `Tools`：HTTP 契约与模型协议、
+  工具实现彼此独立，换协议或换工具不动接口层。
+- `Hosting` 只做装配与启动，不持有端点定义：部署形态可以整体替换，API 契约不受影响。
 - `Tools` 只额外引入 `YamlDotNet`（MIT、零传递依赖）用于解析技能包的 frontmatter；
-  `Mcp` 只额外引入官方 MCP C# SDK 的 `ModelContextProtocol.Core`（Apache-2.0），协议细节由 SDK 承担。
+  `Mcp` 只额外引入官方 MCP C# SDK 的 `ModelContextProtocol.Core`（Apache-2.0），协议细节由 SDK 承担；
+  `HttpApi` 只额外引入 `Swashbuckle.AspNetCore`（MIT）生成 OpenAPI 文档与 Swagger UI。
 
 ## 2. 端口与适配器
 

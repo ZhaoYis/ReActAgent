@@ -42,6 +42,9 @@
 ```
 ┌────────────────────────────────────────────────────────────┐
 │  ReActAgent.Cli            演示宿主：REPL / 单次问答          │
+│  ReActAgent.Hosting        服务宿主：进程装配与启动           │
+├────────────────────────────────────────────────────────────┤
+│  ReActAgent.HttpApi        HTTP API 层：Controller / Swagger  │
 ├────────────────────────────────────────────────────────────┤
 │  ReActAgent.Mcp            MCP 客户端（官方 SDK 适配层）      │
 ├────────────────────────────────────────────────────────────┤
@@ -62,7 +65,8 @@
 - `OpenAI` 只依赖 `Abstractions` + `Microsoft.Extensions.Http`。
 - `Tools` 只依赖 `Abstractions`。
 - `Mcp` 只依赖 `Abstractions`。
-- `Cli` 依赖全部实现层。
+- `HttpApi` 只依赖 `Abstractions` + `Core`（不引用 `OpenAI` / `Tools` / `Mcp`）。
+- `Cli` 与 `Hosting` 是组合根，依赖全部实现层。
 - 禁止反向依赖；禁止 `Core → OpenAI`。
 
 ---
@@ -139,13 +143,24 @@ ReActAgent/
 │   │   ├── McpOptions.cs  McpServerOptions.cs  McpServerEntry.cs
 │   │   ├── McpOAuthOptions.cs  McpTransportMode.cs  McpException.cs
 │   │   └── Extensions/                 # DI 装配入口
+│   ├── ReActAgent.HttpApi/            # HTTP API 层（Controller / DTO / SSE / Swagger）
+│   │   ├── Controllers/                # ChatController / HealthController
+│   │   ├── Contracts/                  # 请求与响应 DTO
+│   │   ├── Sse/                        # SSE 帧格式化与轨迹输出
+│   │   ├── Agents/                     # 按请求创建 Agent 的工厂
+│   │   ├── Serialization/              # 统一的 JSON 序列化约定
+│   │   ├── Swagger/                    # OpenAPI 文档与 UI（默认关闭）
+│   │   ├── Extensions/                 # DI 装配入口
+│   │   └── Options/                    # Swagger 配置
+│   ├── ReActAgent.Hosting/            # 服务宿主（只装配与启动）
+│   │   └── Program.cs
 │   └── ReActAgent.Cli/                # 演示宿主（唯一允许写控制台的项目）
 │       ├── Program.cs  CommandLineOptions.cs  ConsoleRenderer.cs
 │       ├── ConsoleTimelineRenderer.cs  ConsoleConfirmationProvider.cs
 │       └── appsettings.json
 └── tests/
     ├── ReActAgent.Tests/              # 单元测试（零网络）
-    │   ├── Cli/  Core/  Domain/  Fakes/  Mcp/  OpenAI/  Tools/
+    │   ├── Cli/  Core/  Domain/  Fakes/  HttpApi/  Mcp/  OpenAI/  Tools/
     ├── ReActAgent.Tests.Integration/   # 集成测试（需环境变量，缺失时自动跳过）
     │   ├── LiveEnvironment.cs  LiveModelTests.cs  McpLiveTests.cs
     └── ReActAgent.SessionProbe/        # 跨进程锁竞争探针（测试辅助程序，非测试项目）

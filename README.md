@@ -65,6 +65,8 @@ src/
 ├── ReActAgent.OpenAI          OpenAI 协议适配器（DTO、映射、HTTP、SSE）
 ├── ReActAgent.Tools           工具实现、注册表、JSON Schema 生成、技能装载
 ├── ReActAgent.Mcp             MCP 客户端（官方 MCP C# SDK 适配层）
+├── ReActAgent.HttpApi         HTTP API 层（Controller、请求/响应契约、SSE、Swagger）
+├── ReActAgent.Hosting         服务宿主（只做进程装配与启动）
 └── ReActAgent.Cli             演示宿主（唯一允许写控制台的项目）
 tests/
 ├── ReActAgent.Tests           单元测试（零网络）
@@ -79,10 +81,12 @@ scripts/
 └── check_coverage.py          覆盖率汇总与阈值判定
 ```
 
-依赖方向严格单向内：`Cli → (Core | OpenAI | Tools | Mcp) → Abstractions`。
+依赖方向严格单向内：`Cli / Hosting → (HttpApi | Core | OpenAI | Tools | Mcp) → Abstractions`，
+其中 `HttpApi` 只依赖 `Core` 与 `Abstractions`。
 
 第三方依赖：`Tools` 引入 `YamlDotNet`（MIT）解析技能包 frontmatter；
-`Mcp` 引入官方 MCP C# SDK 的 `ModelContextProtocol.Core` 2.4.0（Apache-2.0），协议实现由 SDK 承担。
+`Mcp` 引入官方 MCP C# SDK 的 `ModelContextProtocol.Core` 2.4.0（Apache-2.0），协议实现由 SDK 承担；
+`HttpApi` 引入 `Swashbuckle.AspNetCore` 11.0.1（MIT）生成 OpenAPI 文档与 Swagger UI。
 
 ## 开发
 

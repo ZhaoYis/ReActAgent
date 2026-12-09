@@ -37,21 +37,26 @@
 
 ### 落点
 
-新项目 `src/ReActAgent.Hosting`（实现层，允许依赖 Core / OpenAI / Tools）。
+新项目 `src/ReActAgent.HttpApi`（HTTP API 层：Controller / DTO / SSE / Swagger，
+允许依赖 Core / Abstractions）+ `src/ReActAgent.Hosting`（服务宿主：只做装配与启动）。
+端点实现方式为 `[ApiController]` + 特性路由，**不使用 Minimal API**。
 
 ### 改动清单
 
 | 文件 | 内容 |
 |---|---|
-| `src/ReActAgent.Hosting/ReActAgent.Hosting.csproj` | `FrameworkReference` 指向 ASP.NET Core 共享框架 |
-| `src/ReActAgent.Hosting/ChatContracts.cs` | 请求/响应 DTO：输入、会话标识、是否流式 |
-| `src/ReActAgent.Hosting/SseEventFormatter.cs` | 轨迹事件与内容增量 → SSE 帧（纯函数，可单测） |
-| `src/ReActAgent.Hosting/ChatEndpoints.cs` | 端点映射：`/chat`、`/chat/stream`、`/health` |
-| `src/ReActAgent.Hosting/HostingExtensions.cs` | 装配入口：注册 Agent、轨迹 sink、端点 |
+| `src/ReActAgent.HttpApi/Controllers/ChatController.cs` | 对话端点：`POST /chat`、`POST /chat/stream` |
+| `src/ReActAgent.HttpApi/Controllers/HealthController.cs` | 存活检查：`GET /health` |
+| `src/ReActAgent.HttpApi/Contracts/` | 请求/响应 DTO 与 SSE 事件 |
+| `src/ReActAgent.HttpApi/Sse/SseEventFormatter.cs` | 轨迹事件与内容增量 → SSE 帧（纯函数，可单测） |
+| `src/ReActAgent.HttpApi/Sse/SseTraceSink.cs` | 把同步的轨迹回调写入 SSE 通道（后台任务统一写出） |
+| `src/ReActAgent.HttpApi/Agents/HttpApiAgentFactory.cs` | 按请求创建 Agent（流式需按请求隔离轨迹输出目标） |
+| `src/ReActAgent.HttpApi/Serialization/ReActApiJson.cs` | 同步响应与 SSE 共用的序列化约定 |
+| `src/ReActAgent.HttpApi/Swagger/SwaggerExtensions.cs` | Swagger 文档与 UI（默认关闭） |
+| `src/ReActAgent.HttpApi/Extensions/` | 装配入口：`AddReActHttpApi` / `MapReActHttpApi` |
 | `src/ReActAgent.Hosting/Program.cs` | 进程入口（仅供 `dotnet run` 演示） |
-| `src/ReActAgent.Hosting/SseTraceSink.cs` | 把同步的轨迹回调写入 SSE 通道（后台任务统一写出） |
 | `ReActAgent.slnx` | 加入新项目 |
-| `docs/USAGE.md` | 服务化用法与端点说明 |
+| `docs/USAGE.md` | 服务化用法、端点与 Swagger 说明 |
 
 ### 验收
 

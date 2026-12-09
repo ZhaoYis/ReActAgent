@@ -170,11 +170,11 @@ private static readonly Dictionary<(string? Agent, string ToolCallId), int> pend
 |---|---|---|
 | 写 `agentName` 字段 | `src/ReActAgent.Core/Observability/JsonlTraceSink.cs` | `OnStep` 与 `OnEvent` 两处；空值不写（与既有字段一致） |
 | 加 `agent_name` 属性 | `src/ReActAgent.OpenTelemetry/OtlpEventMapper.cs` | 键名用下划线分隔，与同一映射器里其余属性（`tool_call_id`、`duration_ms` 等）风格一致 |
-| SSE 自动携带 | `src/ReActAgent.Hosting/SseEventFormatter.cs` | 整个 `TraceEvent` 被序列化，**无需改代码**，补一条用例即可 |
+| SSE 自动携带 | `src/ReActAgent.HttpApi/Sse/SseEventFormatter.cs` | 整个 `TraceEvent` 被序列化，**无需改代码**，补一条用例即可 |
 
-### 4.6 Hosting
+### 4.6 HTTP API 层
 
-`HostingAgentFactory` 每个请求创建一个 Agent，走的是 `IOptions<AgentOptions>`。
+`HttpApiAgentFactory` 每个请求创建一个 Agent，走的是 `IOptions<AgentOptions>`。
 托管场景下主代理的名字由配置 `Agent:AgentName` 决定；托管侧未接子代理，本轮不涉及。
 
 ---

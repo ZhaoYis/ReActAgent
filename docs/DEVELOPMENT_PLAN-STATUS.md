@@ -875,3 +875,46 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
   后台任务回收 1、子代理参数继承 1）。集成测试 8 条全绿。
 - 三条新用例逐条验证过“去掉修复就失败”：子代理的工具执行器、
   后台任务的进程回收、子代理的参数继承。
+
+## 25. HTTP API 层与 Swagger（2026-12 第 5 轮）
+
+| 内容 | 说明 |
+|---|---|
+| 新项目 `src/ReActAgent.HttpApi` | HTTP API 层：Controller、请求/响应契约、SSE 输出、Swagger；只依赖 Core + Abstractions |
+| `src/ReActAgent.Hosting` 退化为纯宿主 | 只做进程装配与启动，不再持有任何端点定义 |
+| 端点实现方式 | `[ApiController]` + 特性路由，**不使用 Minimal API** |
+| `HttpApiAgentFactory` | 按请求创建 Agent（原 `HostingAgentFactory` 迁入并改名） |
+| `ReActApiJson` | 同步响应与 SSE 结束事件共用同一套序列化约定 |
+| `AddReActSwagger` / `UseReActSwaggerUi` | Swagger 文档与 UI；默认关闭，`Swagger:Enabled` 显式开启，开发环境默认开启 |
+| `Swashbuckle.AspNetCore` 11.0.1 | 本次新增的**唯一**第三方包（MIT） |
+
+### 25.1 设计取舍
+
+- **拆包的边界**：API 层定义契约（端点、DTO、文档），宿主只回答"用什么模型、什么工具、怎么启动"。
+  宿主不再持有端点定义，部署形态可以整体替换而不动接口契约。
+- **为什么不用 Minimal API**：委托式端点难以挂出规范的 OpenAPI 描述；Controller 的特性路由
+  配合 `ProducesResponseType` 能把状态码与响应类型写进契约本身，Swagger 文档才有意义。
+- **序列化约定集中一处**：MVC 的默认选项（保留 null、枚举转数字）与 SSE 的选项不同，
+  同一份执行结果会出现两种字段形态。`ReActApiJson` 让两条路径共用一份约定，
+  并由一条用例逐字段比对二者是否一致。
+- **Swagger 默认关闭**：文档会暴露接口结构；开发环境默认开启，其余环境需显式配置
+  `Swagger:Enabled`。未启用时文档地址返回 404，而不是暴露一个空页面。
+- **引入第三方包的代价**：Swagger UI 没有内置实现，必须引入 `Swashbuckle.AspNetCore`（MIT）；
+  内置 `Microsoft.AspNetCore.OpenApi` 只产出文档、不含 UI。
+
+### 25.2 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| SSE 端点无法在 Swagger UI 里试跑 | UI 只会把流式响应一次性展示；流式验证仍需用 curl |
+| 无鉴权 | 端点默认匿名开放，且 Swagger 文档会暴露接口结构；接入外部前必须由宿主加一层鉴权 |
+
+### 25.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 通过；密钥扫描无命中。
+- 单元测试由 725 增至 733（HTTP API 层新增 19 条：控制器 8、SSE 帧 6、健康检查 1、Swagger 文档 4；
+  原宿主端点用例 11 条被对应替换）。集成测试 8 条全绿。
+- 手工验证：宿主启动后 `GET /health` 返回 200；`/swagger/v1/swagger.json` 与 `/swagger/index.html`
+  可访问且文档含中文注释；模型鉴权失败时 `POST /chat` 返回 502 + ProblemDetails；
+  `POST /chat/stream` 返回 `text/event-stream` 并逐帧下发；生产环境（未设 `Swagger:Enabled`）
+  文档地址返回 404。

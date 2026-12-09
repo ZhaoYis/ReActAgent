@@ -965,8 +965,9 @@ public sealed class RedactHooks : IAgentHooks
 
 ## 9.6 服务化宿主（HTTP + SSE）
 
-`src/ReActAgent.Hosting` 把 Agent 暴露成 HTTP 接口，只依赖 ASP.NET Core 共享框架，
-不引入任何第三方 NuGet 包。
+HTTP 接口集中在 `src/ReActAgent.HttpApi`（Controller + DTO + SSE + Swagger），
+`src/ReActAgent.Hosting` 只做进程装配与启动。两者的边界：**API 层定义契约，宿主只回答
+"用什么模型、什么工具、怎么启动"**。
 
 ```bash
 OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
@@ -989,9 +990,41 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
 
 - **每个请求一个 Agent 实例**：流式响应需要按请求隔离的轨迹输出目标，
   否则并发请求的事件会互相串台。
-- **失败不返回空成功**：输入为空返回 400，模型调用失败返回 502 并附原因。
+- **失败不返回空成功**：输入为空返回 400，模型调用失败返回 502；
+  失败一律用 ProblemDetails 描述原因。
+- **两条路径字段形态一致**：同步响应与 SSE 结束事件共用同一套序列化约定
+  （camelCase、不写 null 字段、枚举按名称输出），同一份结果不会出现两种表示。
 - **挂起状态会透出**：模型反问时 `state` 为 `suspended` 且带 `pendingQuestion`，
   宿主收集到回答后带 `sessionId` 再次调用即可续跑。
+
+### 9.6.1 Swagger 文档
+
+Swagger 由 `Swashbuckle.AspNetCore`（MIT）生成，**默认关闭**：文档会暴露接口结构，
+生产环境需显式开启。
+
+```bash
+# 开发环境默认开启
+ASPNETCORE_ENVIRONMENT=Development \
+  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+
+# 任意环境显式开启
+Swagger__Enabled=true \
+  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+```
+
+| 地址 | 说明 |
+|---|---|
+| `http://127.0.0.1:8080/swagger` | Swagger UI |
+| `http://127.0.0.1:8080/swagger/v1/swagger.json` | OpenAPI 文档 |
+
+| 配置键 | 默认 | 说明 |
+|---|---|---|
+| `Swagger:Enabled` | `false`（Development 环境默认 `true`） | 是否挂载文档与 UI |
+| `Swagger:DocumentTitle` | `ReActAgent HTTP API` | 文档标题 |
+| `Swagger:DocumentDescription` | `把 Agent 暴露为 HTTP + SSE 接口。` | 文档描述 |
+| `Swagger:DocumentVersion` | `v1` | 文档中的接口版本号 |
+
+未启用时文档地址返回 404，而不是暴露一个空页面。
 
 ## 9.7 可观测导出（OTLP）
 

@@ -38,6 +38,9 @@ dotnet test --filter "Category!=Integration"    # 排除需要真实密钥的集
 dotnet run --project src/ReActAgent.Cli -- --help
 dotnet run --project src/ReActAgent.Cli -- --mode textual --input "1+1等于几"
 
+# 运行服务宿主（Swagger 默认关闭，开发环境默认开启）
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+
 # 格式与静态检查（提交前必须执行）
 dotnet format --verify-no-changes
 dotnet format analyzers --verify-no-changes
@@ -50,7 +53,8 @@ dotnet format analyzers --verify-no-changes
 ## 3. 分层与依赖规则（硬性）
 
 ```
-ReActAgent.Cli
+ReActAgent.Cli / ReActAgent.Hosting   宿主：配置装配与启动
+  ├── ReActAgent.HttpApi              HTTP API 层：Controller / SSE / Swagger
   ├── ReActAgent.Mcp
   ├── ReActAgent.Tools
   ├── ReActAgent.Core
@@ -65,10 +69,13 @@ ReActAgent.Cli
 | `ReActAgent.OpenAI` | OpenAI 协议适配器（DTO、映射、HTTP、SSE） | Abstractions |
 | `ReActAgent.Tools` | 工具实现、注册表、JSON Schema 生成、技能装载 | Abstractions |
 | `ReActAgent.Mcp` | MCP 客户端与 MCP 工具注册表（基于官方 `ModelContextProtocol` SDK） | Abstractions |
+| `ReActAgent.HttpApi` | HTTP API 层：Controller、请求/响应契约、SSE 输出、Swagger 文档 | Abstractions / Core |
 | `ReActAgent.Cli` | 演示宿主、配置装配 | 全部实现层 |
+| `ReActAgent.Hosting` | 服务宿主：进程装配与启动，不持有端点定义 | 全部实现层 |
 
 > 第三方包只允许出现在实现层：`Tools` 引入 `YamlDotNet`（MIT、零传递依赖）解析技能包
 > 的 frontmatter；`Mcp` 引入官方 MCP C# SDK（`ModelContextProtocol.Core`，Apache-2.0）承担协议实现；
+> `HttpApi` 引入 `Swashbuckle.AspNetCore`（MIT）生成 OpenAPI 文档与 Swagger UI；
 > 其余协议适配仍全部手写，不引入任何模型厂商 SDK。
 
 **禁止项（违反即需重构）**
@@ -76,6 +83,8 @@ ReActAgent.Cli
 - ❌ `Core` 引用 `OpenAI` / `Tools` / `Mcp` / `Cli`。
 - ❌ `Abstractions` 引用任何第三方 NuGet 包。
 - ❌ 任何实现层之间互相引用（`Tools` ↔ `OpenAI` 也不行）。
+- ❌ `HttpApi` 引用 `OpenAI` / `Tools` / `Mcp`——API 层只依赖 `Core` 与 `Abstractions`，不绑定协议与工具实现。
+- ✅ 宿主项目（`Cli` / `Hosting`）是组合根，允许依赖实现层；依赖方向仍单向，宿主不得被实现层反向引用。
 - ❌ 在 `Abstractions` 中出现 HTTP / 文件系统 / 进程等基础设施细节。
 - ❌ 引入任何模型厂商 SDK（OpenAI / Azure / DeepSeek / Qwen 等）——协议必须手写，保持可扩展。
 - ❌ 引入官方 `ModelContextProtocol` 之外的任何 MCP 实现（含第三方 MCP SDK 或厂商自研的 MCP 客户端）——
@@ -558,7 +567,8 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的挂起/恢复语义 | `AgentSessionState` / `AgentRunState` / `AgentSession.PendingToolCall` | `src/ReActAgent.Abstractions/Models/` |
 | 新的子代理委派 | `ISubAgentRegistry` + `delegate_to_agent` / `handoff_to_agent` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Tools/` |
 | 新的多代理编排 | `IWorkflow` + `Sequential` / `Concurrent` / `Conditional` | `src/ReActAgent.Core/Workflows/` |
-| 新的服务化宿主 | `HostingAgentFactory` + 对话端点 | `src/ReActAgent.Hosting/` |
+| 新的服务化宿主 | `Program` 装配 + `AddReActHttpApi` / `MapReActHttpApi` | `src/ReActAgent.Hosting/` |
+| 新的 HTTP 端点 | Controller + DTO（`[ApiController]` + 特性路由，**禁用 Minimal API**） | `src/ReActAgent.HttpApi/Controllers/` |
 | 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
 | 新的上下文压缩方式 | `IMessageSummarizer` | `src/ReActAgent.Abstractions/IMessageSummarizer.cs` |
@@ -594,6 +604,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | 新增实现层项目 `src/ReActAgent.HttpApi`（HTTP API 层：Controller / DTO / SSE / Swagger，依赖 Core + Abstractions）；`src/ReActAgent.Hosting` 退化为纯宿主（只装配与启动）；端点从 Minimal API 改为 `[ApiController]` + 特性路由；新增 `Swashbuckle.AspNetCore`（MIT）为唯一新增第三方包；AGENTS.md §3 明确"宿主是组合根，允许依赖实现层，实现层之间仍禁止互相引用" | 宿主与 API 层混在一个包里时，端点定义、DTO 与装配入口互相缠绕，宿主无法被复用为纯组合根；Minimal API 的委托式端点也难以挂出规范的 OpenAPI 描述。拆层后：HTTP 契约集中在 `HttpApi`，宿主只回答"用什么模型、什么工具、怎么启动"。Swagger 引入第三方包是必要代价——内置 `Microsoft.AspNetCore.OpenApi` 只产出文档，不含 UI |
 | 2026-12 | Abstractions 的 `TraceEvent` 与 `AgentStep` 各新增可选的 `AgentName`（**公开契约变更**）；Core 的 `AgentOptions` 新增 `AgentName`，`AgentBase` 新增 `EmitStep` 并在发出口统一打标；Core 新增 `FilteringTraceSink`；`TrajectoryProjection` 的配对键改为（执行体名称，工具调用标识） | 子代理的轨迹此前完全不可见：主代理只能看到一条委派调用与最终答案，看不到子代理调了哪些工具、重试了几次、耗时在哪里——而委派恰是成本最容易失控的地方。归属必须在**产生处**打标（`AgentOptions.AgentName`），而不是在 sink 里包一层：后者只要某条装配路径漏包一层，归属就静默丢失。配对键必须含执行体名称：各代理各自可能产生 `call_1`，只按调用标识配对会跨代理串台。`ITraceSink` 接口**未改**：内容增量不参与归属（增量通道没有执行体标识，改接口签名的代价高于收益） |
 | 2026-12 | Abstractions 新增 `IJobRegistry` / `JobInfo` / `JobStatus`；Core 新增 `InMemoryJobRegistry`；Tools 新增 `get_job_status`，`run_shell` 增加 `background` 参数 | 补上"Agent 跑长任务"这处缺口。长时任务以任务号跨轮次查询，登记项进程内保存 |
 | 2026-12 | 新增实现层项目 `src/ReActAgent.OpenTelemetry`：手写 OTLP/HTTP + JSON 的 span 导出（`OtlpTraceSink` / `OtlpEventMapper` / `OtlpTraceOptions`），零第三方依赖 | 可观测导出需要把轨迹发到标准后端，但为一处导出引入整套 OpenTelemetry SDK 不划算：协议只用到 span 导出这一小段，手写即可。边界明确写进文档——只支持 OTLP/HTTP + JSON，不含 metrics、logs 与 gRPC |

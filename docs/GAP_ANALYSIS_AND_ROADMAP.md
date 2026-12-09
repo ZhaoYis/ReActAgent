@@ -194,7 +194,7 @@ A2A 协议互操作、完整 LLMOps。
 
 | 任务 | 落点 | 改动 | 验收 |
 |---|---|---|---|
-| H1 `ReActAgent.Hosting` 新项目 | HTTP + SSE 输出端点（`/chat` 流式），复用 `IAgent` | 把 `TraceEvent` 转 SSE 事件外发 | 流式 curl 可验证；无密钥可跑桩 |
+| H1 `ReActAgent.HttpApi` 新项目 | HTTP + SSE 输出端点（`/chat` 流式），复用 `IAgent` | 把 `TraceEvent` 转 SSE 事件外发 | 流式 curl 可验证；无密钥可跑桩 |
 | H2 OpenTelemetry 导出 | Core 新增 `OtelTraceSink`（`ITraceSink` 装饰器实现） | 事件 → OTel span；对齐 MAF/Claude 的 OTel | 本地 OTLP 端点可见 span 树 |
 | H3 成本估算 | Core `TokenUsage` → 单价换算（可配单价表） | 轨迹与结果携带成本 | 单测覆盖多模型单价 |
 | H4 评测体系（MiniEval） | 新 `tests/ReActAgent.Eval`：JSONL 数据集（input/golden）→ 跑批 → 打分（精确/LLM-judge 可选）→ 回归报告 | 对齐 LangSmith evals 的离线版 | 数据集可跑；失败用例可定位 |

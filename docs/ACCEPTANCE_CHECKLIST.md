@@ -135,7 +135,29 @@ dotnet run --project src/ReActAgent.Cli -- --list-tools
 
 - [ ] 通过
 
-## 8. 智能体灵魂生效
+## 8. 服务宿主与 Swagger 文档
+
+```bash
+ASPNETCORE_ENVIRONMENT=Development OPENAI_API_KEY=... OPENAI_MODEL=... \
+  dotnet run --project src/ReActAgent.Hosting -- --urls http://127.0.0.1:8080
+```
+
+期望：
+
+- `GET /health` 返回 200 与 `{"status":"ok"}`。
+- `GET /swagger/v1/swagger.json` 返回 200，文档中包含 `/chat`、`/chat/stream`、`/health`。
+- `GET /swagger` 返回 Swagger UI 页面。
+
+```bash
+# 默认关闭：未显式配置 Swagger:Enabled 时文档地址返回 404
+curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/swagger/v1/swagger.json
+```
+
+期望：`404`。
+
+- [ ] 通过
+
+## 9. 智能体灵魂生效
 
 ```bash
 # 默认：系统提示词含内置人设（名字「小艺」）
@@ -153,7 +175,7 @@ Soul__Path=./soul/SOUL.md dotnet run --project src/ReActAgent.Cli -- --input "�
 
 - [ ] 通过
 
-## 9. 仓库中无任何密钥
+## 10. 仓库中无任何密钥
 
 ```bash
 bash scripts/check-secrets.sh
@@ -164,7 +186,7 @@ git grep -nE "sk-[A-Za-z0-9_-]{20,}" -- .   # 应无输出
 
 - [ ] 通过
 
-## 10. 离线评测骨架可用
+## 11. 离线评测骨架可用
 
 ```bash
 dotnet run --project tests/ReActAgent.Eval -- selfcheck

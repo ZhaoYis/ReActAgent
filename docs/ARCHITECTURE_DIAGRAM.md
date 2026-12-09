@@ -21,6 +21,20 @@ flowchart TB
         CCP["ConsoleConfirmationProvider<br/>: IConfirmationProvider"]
     end
 
+    subgraph HOSTING["ReActAgent.Hosting — 服务宿主"]
+        HPROG["Program<br/>进程装配与启动"]
+    end
+
+    subgraph HTTPAPI["ReActAgent.HttpApi — HTTP API 层"]
+        CHAT["ChatController<br/>POST /chat · POST /chat/stream"]
+        HEALTH["HealthController<br/>GET /health"]
+        DTOAPI["请求/响应契约<br/>ChatRequestDto / ChatResponseDto"]
+        SSF["SseEventFormatter<br/>轨迹/增量 → SSE 帧"]
+        STS["SseTraceSink<br/>轨迹回调 → SSE 通道"]
+        AF["HttpApiAgentFactory<br/>按请求创建 Agent"]
+        SWG["Swagger 文档与 UI<br/>默认关闭"]
+    end
+
     subgraph MCP["ReActAgent.Mcp — MCP 适配层（官方 SDK）"]
         MC["McpClient<br/>握手 / 列工具 / 调工具"]
         MCF["SdkMcpClientFactory<br/>: IMcpClientFactory"]
@@ -77,6 +91,11 @@ flowchart TB
     CLI --> TOOLS
     CLI --> MCP
     CLI --> OAI
+    HOSTING --> HTTPAPI
+    HOSTING --> CORE
+    HOSTING --> TOOLS
+    HOSTING --> OAI
+    HTTPAPI --> CORE
     CORE --> ABS
     TOOLS --> ABS
     MCP --> ABS
