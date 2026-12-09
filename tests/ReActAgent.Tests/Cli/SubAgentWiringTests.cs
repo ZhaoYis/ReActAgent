@@ -8,6 +8,7 @@ using ReActAgent.Cli;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
+using ReActAgent.Core.Reasoning;
 using ReActAgent.Tools;
 using ReActAgent.Tools.Skills;
 
@@ -149,6 +150,43 @@ public sealed class SubAgentWiringTests
         await agent.RunAsync("查一下资料");
 
         tool.Calls.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task 创建子代理_继承主代理的规划开关与输出长度上限()
+    {
+        // 规划开关：首轮请求的系统提示词里应带上“先给计划”的要求。
+        // 输出长度上限：超过上限的最终答案被护栏拒绝。
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("mutating", "{}");
+        model.EnqueueText(new string('长', 200));
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IChatModel>(model);
+        services.AddOptions<AgentOptions>();
+        services.Configure<AgentOptions>(options =>
+        {
+            options.EnablePlanning = true;
+            options.MaxOutputChars = 128;
+        });
+        services.AddSingleton(new ToolRegistry());
+        services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
+        services.AddSingleton<ITraceSink>(new MemoryTraceSink());
+
+        await using var provider = services.BuildServiceProvider();
+
+        var agent = Program.CreateSubAgent(
+            provider,
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
+            mcpRegistry: null);
+
+        var act = async () => await agent.RunAsync("查一下资料");
+
+        // 输出长度上限随主 Agent 的配置一同继承。
+        await act.Should().ThrowAsync<GuardrailViolationException>();
+
+        // 规划开关同样继承。
+        model.Requests[0].Messages[0].Content.Should().Contain(PlanAndExecuteStrategy.PlanMarker);
     }
 
     /// <summary>
