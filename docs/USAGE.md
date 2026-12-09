@@ -96,8 +96,8 @@ dotnet run --project src/ReActAgent.Cli
 | `ApiKey` | 空 | 留空则读 `OPENAI_API_KEY` 环境变量 |
 | `Model` | `gpt-4o-mini` | 留空则读 `OPENAI_MODEL` |
 | `TimeoutSeconds` | `120` | 单次请求超时 |
-| `Temperature` | `0.2` | 采样温度 |
-| `MaxTokens` | 空 | 单次回复上限 |
+| `Temperature` | `0.2` | 采样温度；`Agent:Temperature` 非空时以那个为准 |
+| `MaxTokens` | 空 | 单次回复上限；`Agent:MaxTokens` 非空时以那个为准 |
 | `IncludeUsageInStream` | `true` | 流式末尾附带 token 用量 |
 | `Fallbacks` | 空 | 备用模型列表（数组），按顺序在主模型不可用时接管；每项含 `BaseUrl`、`ApiKey`、`Model`。只有限流（429）与服务端错误（5xx）触发切换，鉴权与参数错误不切换 |
 
@@ -131,6 +131,8 @@ dotnet run --project src/ReActAgent.Cli
 | `MaxConsecutiveErrors` | `3` | 连续工具错误达该次数即终止 |
 | `ToolTimeout` | `00:00:30` | 单次工具调用超时 |
 | `MaxToolOutputChars` | `4000` | 工具输出截断长度 |
+| `Temperature` | 空 | 采样温度；留空则沿用 `OpenAI:Temperature`。本键优先于 OpenAI 段 |
+| `MaxTokens` | 空 | 单次回复上限；留空则沿用 `OpenAI:MaxTokens`。本键优先于 OpenAI 段 |
 | `AgentName` | 空 | 本 Agent 的执行体名称，写入轨迹记录（`agentName` 字段）以区分归属；留空表示不命名，既有轨迹文件与控制台输出的形态因此不变。子代理自动取自己的注册名 |
 | `SystemPrompt` | 空 | 自定义系统提示词（覆盖默认模板） |
 | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
