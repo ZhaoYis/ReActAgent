@@ -919,3 +919,80 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
   可访问且文档含中文注释；模型鉴权失败时 `POST /chat` 返回 502 + ProblemDetails；
   `POST /chat/stream` 返回 `text/event-stream` 并逐帧下发；Production 环境下文档地址返回 404，
   且启动日志给出未挂载的原因。
+
+## 26. 服务宿主的依赖注入漏装（2026-12 第 6 轮）
+
+### 26.1 现象与根因
+
+`ReActAgent.Hosting` 里配置了 `Mcp:Enabled=true` 与 MCP 服务器地址，
+但运行期模型看不到任何 MCP 工具；`ReActAgent.Cli` 用同一份配置则完全正常。
+
+根因**不在配置，而在装配**，共四处叠加：
+
+| # | 缺陷 | 位置 |
+|---|---|---|
+| 1 | 宿主没有引用 `ReActAgent.Mcp` 项目 | `ReActAgent.Hosting.csproj` 的 ProjectReference 列表 |
+| 2 | 宿主没有绑定 `McpOptions`，也没有建立 MCP 连接与工具发现 | `Program.cs` 的装配段 |
+| 3 | 宿主的 `IToolRegistry` 只有内置工具 | `AddBuiltInTools` 内部是 `TryAddSingleton`，无法并入其它来源 |
+| 4 | `AddMcp()` 这个名字有误导性 | 它只做 `AddOptions<McpOptions>()`，不接任何工具 |
+
+第 3 点是最容易踩的一处：**补上 `AddMcp()` 也不会让 MCP 生效**——
+`TryAddSingleton<IToolRegistry>` 已被 `AddBuiltInTools` 占位，
+必须用 `Replace` 显式覆盖才能把 MCP 注册表并进去。
+
+顺带查出宿主还漏装了一批内容，与 MCP 同源（都是"装配缺失导致配置静默失效"）：
+
+| 配置段 | 原状 | 后果 |
+|---|---|---|
+| `Skills` | 未调用 `AddSkills` | 无 `load_skill` 工具，技能清单不出现 |
+| `Session` / `Soul` / `Pricing` / `Hooks` / `Approval` / `Tracing` | 未绑定配置源 | 配置值被静默忽略 |
+| `OpenAi:Fallbacks` | 未展开备用项 | 故障转移不生效 |
+| `OPENAI_API_KEY` 等环境变量 | 未覆盖配置文件 | 密钥只能写进配置文件 |
+| `Agent:BlockedInputKeywords` / `MaxOutputChars` | `HttpApiAgentFactory` 未装配护栏 | API 层成了绕过护栏的后门 |
+
+### 26.2 变更内容
+
+| 位置 | 变更 |
+|---|---|
+| `ReActAgent.Hosting.csproj` | 引用 `ReActAgent.Mcp`；随包分发 `samples` 的人设与技能示例 |
+| `Program.cs`（宿主） | 拆出可测试的 `AddHostServices`；MCP 注册表在容器构建前建立并并入 `IToolRegistry`；补齐全部配置段绑定、故障转移、环境变量覆盖、护栏与轨迹输出 |
+| `Program.cs`（宿主） | 环境名显式解析：未指定时调试构建回落 Development、发布构建回落 Production |
+| `OpenAiModelClientFactory`（新增，OpenAI 层） | 把"配置 → 客户端列表"的展开逻辑从宿主里抽出来，两个宿主共用一份 |
+| `HttpApiServiceCollectionExtensions` | API 层创建的 Agent 与主 Agent 同源装配护栏 |
+| `SwaggerExtensions.UseReActSwaggerUi` | 真正按运行环境判定是否挂载，并在未挂载时说明原因 |
+
+### 26.3 设计取舍
+
+- **MCP 注册表在容器构建之前建立**：工具发现要先建立连接（异步），
+  而容器解析是同步的。注册表因此由 `Program` 持有并随进程退出释放，
+  不进容器——避免"容器里有一份半初始化的注册表"。
+- **示例数据随包分发**：人设与技能的相对路径会回退到应用目录查找，
+  文件不随包分发，配置项就永远落空。
+- **故障转移逻辑上移到 OpenAI 层**：`FallbackChatModel` 在 Core，
+  `OpenAiOptions` 在 OpenAI，两层不能互相引用；
+  因此 OpenAI 层只负责"配置 → 客户端列表"，组合方式留给宿主。
+- **不放松审批默认值**：服务宿主没有人工确认通道，
+  未声明风险等级的工具按有副作用处理并被拒绝是既有设计，
+  两个宿主行为一致。宿主改为在启动日志里把这条规则说清楚。
+
+### 26.4 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 服务宿主没有人工确认通道 | `Approval:RequireApproval=true`（默认）时，有副作用的工具（含 MCP 工具）会被直接拒绝；无人值守场景需显式设为 `false` |
+| 相对路径按当前工作目录解析 | `Session:StoragePath`、`Tools:SandboxRoot` 等相对路径以进程工作目录为基准，从别处启动会指向不同位置 |
+
+### 26.5 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 与
+  `dotnet format analyzers --verify-no-changes` 均通过；密钥扫描无命中。
+- 单元测试由 733 增至 754（宿主装配 12、API 层护栏 3、模型客户端工厂 6）。
+  集成测试 8 条全绿。
+- 三组新用例逐条验证过"去掉修复就失败"：MCP 与技能工具并入 `IToolRegistry`、
+  配置段绑定、API 层护栏装配。
+- 手工验证：宿主启动后模型可见 15 个工具（含 6 个 `mcp__weather-query__*`
+  与 `load_skill`）；`Approval:RequireApproval=false` 时 MCP 天气工具可真实调用并返回结果；
+  `Agent:MaxOutputChars` 与 `Agent:BlockedInputKeywords` 在 API 层生效并返回 502 + ProblemDetails。
+- 顺带修复一处**先前就存在**的失败用例：`SwaggerDocumentTests.文档端点_非开发环境_返回404`
+  在本次改动之前即失败——`UseReActSwaggerUi` 从未真正判定运行环境，
+  文档在 Production 下同样对外暴露。

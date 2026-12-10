@@ -1005,8 +1005,8 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
 
 | 文件 | 是否入库 | 说明 |
 |---|---|---|
-| `src/ReActAgent.Hosting/appsettings.json` | 是 | 基线配置：`OpenAI` / `Agent` / `Tools` / `Swagger` 四段 |
-| `src/ReActAgent.Hosting/appsettings.Development.json` | 否（`.gitignore` 排除） | 本机私有覆盖：模型服务地址、密钥、Swagger 开关等 |
+| `src/ReActAgent.Hosting/appsettings.json` | 是 | 基线配置：`OpenAI` / `Agent` / `Soul` / `Session` / `Approval` / `Hooks` / `Pricing` / `Tools` / `Skills` / `Mcp` / `Tracing` 各段 |
+| `src/ReActAgent.Hosting/appsettings.Development.json` | 否（`.gitignore` 排除） | 本机私有覆盖：模型服务地址、密钥、MCP 服务器等 |
 
 配置从**程序目录**读取（内容根固定为 `AppContext.BaseDirectory`），
 因此从任意工作目录执行 `dotnet run --project src/ReActAgent.Hosting` 都能读到配置；
@@ -1022,7 +1022,16 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
 | `OPENAI_MODEL` | `OpenAI:Model` |
 
 `Agent` 段控制 ReAct 循环参数（`MaxIterations`、`Stream`、`TaskTimeout` 等）；
-`Tools` 段控制文件与网络工具的沙箱范围与白名单，取值含义见第 4 章的 `Tools 段`。
+`Tools` 段控制文件与网络工具的沙箱范围与白名单，取值含义见第 4 章的 `Tools 段`；
+`Mcp` / `Skills` 段接入外部工具来源，取值含义见第 4 章的对应小节。
+
+服务宿主与演示宿主共用同一套配置段：**配置里写了什么，宿主就会装配什么**。
+只有两处差异：宿主没有控制台渲染器（轨迹改由 SSE 通道与 `Tracing:JsonlPath` 承担），
+也没有人工确认通道（见下方审批提示）。
+
+> **审批提示**：服务宿主没有交互终端，`Approval:RequireApproval` 为 `true`（默认）时，
+> 有副作用的工具调用会被直接拒绝——未声明风险等级的 MCP 工具也按有副作用处理。
+> 启动日志会显式提示这一点。无人值守场景需把 `Approval:RequireApproval` 设为 `false`。
 
 ### 9.6.2 Swagger 文档
 
@@ -1094,5 +1103,7 @@ services.AddOtlpTraceExport(options =>
 | HTTP 工具被拒绝 | 目标域名需在 `Tools:AllowedHosts` 白名单内 |
 | 迭代超限 | 调大 `MaxIterations`；或检查工具是否一直失败导致自我纠正循环 |
 | 模型提示"当前没有可用技能" | `Skills:Enabled` 是否为 true；目录下的子目录是否含 `SKILL.md` |
+| 模型看不到 MCP 工具 | `Mcp:Enabled` 是否为 true；`Mcp:Servers` 是否为空；服务宿主还需确认进程环境已加载 `appsettings.Development.json` |
+| 工具调用被拒绝（`tool_denied_by_approval`） | 服务宿主没有人工确认通道，把 `Approval:RequireApproval` 设为 `false`，或注册自己的 `IConfirmationProvider` |
 | 技能没出现在提示词里 | 检查 `SKILL.md` 是否有 `name` 与 `description`，缺任一项会被跳过 |
 | 环境变量配目录不生效 | 列表要用索引语法：`Skills__Directories__0=路径` |
