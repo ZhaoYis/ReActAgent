@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -64,9 +66,26 @@ public static class SwaggerExtensions
     /// <param name="app">应用实例。</param>
     /// <returns>同一应用实例，便于链式调用。</returns>
     /// <exception cref="ArgumentNullException"><paramref name="app"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <remarks>
+    /// 非开发环境直接返回：文档会暴露接口结构，
+    /// 非开发环境一律不挂载——文档地址返回 404，而不是暴露一个空页面。
+    /// </remarks>
     public static WebApplication UseReActSwaggerUi(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        if (!app.Environment.IsDevelopment())
+        {
+            // 未挂载时给出原因：否则调用方只会看到 404，
+            // 分不清是环境判定还是路由问题。
+            app.Services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(typeof(SwaggerExtensions))
+                .LogInformation(
+                    "当前环境为 {Environment}，未挂载 Swagger 文档与 UI。",
+                    app.Environment.EnvironmentName);
+
+            return app;
+        }
 
         app.UseSwagger();
         app.UseSwaggerUI(ui =>
