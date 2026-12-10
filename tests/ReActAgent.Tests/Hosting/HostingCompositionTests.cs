@@ -1,0 +1,246 @@
+namespace ReActAgent.Tests.Hosting;
+
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using ReActAgent.Abstractions;
+using ReActAgent.Core;
+using ReActAgent.Core.Execution;
+using ReActAgent.Core.Observability;
+using ReActAgent.Core.Sessions;
+using ReActAgent.Core.Soul;
+using ReActAgent.Hosting;
+using ReActAgent.Mcp;
+using ReActAgent.OpenAI;
+using ReActAgent.Tests.Mcp;
+using ReActAgent.Tools;
+
+/// <summary>
+/// 验证服务宿主的依赖注入装配。
+/// </summary>
+/// <remarks>
+/// 装配层的缺陷不会报错，只会"配置写了却不生效"：
+/// 工具来源没并进来、配置段没绑定，两种情况在运行期都表现为能力缺失。
+/// 因此这里逐项断言装配结果，而不是断言某个服务能否解析出来。
+/// </remarks>
+public sealed class HostingCompositionTests
+{
+    [Fact]
+    public async Task 装配工具注册表_同时包含内置工具与MCP工具()
+    {
+        // 回归：MCP 注册表原先没有并入 IToolRegistry，
+        // 模型看不到任何远端工具，配置里的 Mcp 段形同虚设。
+        var registry = BuildToolRegistry(await CreateMcpRegistryAsync());
+
+        registry.Should().Contain(definition => definition.Function.Name == "calculator");
+        registry.Should().Contain(definition => definition.Function.Name == "mcp__demo__echo");
+    }
+
+    [Fact]
+    public void 装配工具注册表_同时包含技能工具()
+    {
+        // 回归：AddSkills 原先没有被调用，技能工具与技能清单都不会出现。
+        var registry = BuildToolRegistry(mcpRegistry: null, "Skills:Enabled", "true");
+
+        registry.Should().Contain(definition => definition.Function.Name == "load_skill");
+    }
+
+    [Fact]
+    public void 装配工具注册表_未启用MCP时仍然包含内置工具()
+    {
+        var registry = BuildToolRegistry(mcpRegistry: null);
+
+        registry.Should().Contain(definition => definition.Function.Name == "calculator");
+        registry.Should().NotContain(definition => definition.Function.Name.StartsWith("mcp__", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void 装配配置段_会话存储方式取自配置()
+    {
+        // 回归：Session 段原先没有绑定，配置值被静默忽略。
+        var provider = BuildProvider("Session:Storage", "FileSystem");
+
+        provider.GetRequiredService<IOptions<SessionOptions>>()
+            .Value.Storage.Should().Be(SessionStorageMode.FileSystem);
+    }
+
+    [Fact]
+    public void 装配配置段_人设路径取自配置()
+    {
+        var provider = BuildProvider("Soul:Path", "./soul/custom.md");
+
+        provider.GetRequiredService<IOptions<SoulOptions>>()
+            .Value.Path.Should().Be("./soul/custom.md");
+    }
+
+    [Fact]
+    public void 装配配置段_审批开关取自配置()
+    {
+        var provider = BuildProvider("Approval:RequireApproval", "false");
+
+        provider.GetRequiredService<IOptions<ToolApprovalOptions>>()
+            .Value.RequireApproval.Should().BeFalse();
+    }
+
+    [Fact]
+    public void 装配配置段_轨迹文件路径取自配置()
+    {
+        var provider = BuildProvider("Tracing:JsonlPath", "./trace.jsonl");
+
+        provider.GetRequiredService<IOptions<TracingOptions>>()
+            .Value.JsonlPath.Should().Be("./trace.jsonl");
+    }
+
+    [Fact]
+    public void 装配配置段_模型名取自配置()
+    {
+        var provider = BuildProvider("OpenAI:Model", "test-model");
+
+        provider.GetRequiredService<IOptions<OpenAiOptions>>()
+            .Value.Model.Should().Be("test-model");
+    }
+
+    [Fact]
+    public void 绑定模型配置_环境变量覆盖配置文件()
+    {
+        // 密钥不入库：部署时由环境变量注入，优先级必须高于配置文件。
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["OpenAI:Model"] = "from-file",
+                ["OpenAI:BaseUrl"] = "https://from-file/v1",
+            })
+            .Build();
+
+        var options = new OpenAiOptions();
+
+        Environment.SetEnvironmentVariable("OPENAI_MODEL", "from-env");
+        Environment.SetEnvironmentVariable("OPENAI_BASE_URL", "https://from-env/v1");
+        Environment.SetEnvironmentVariable("OPENAI_API_KEY", "env-key");
+
+        try
+        {
+            Program.BindOpenAiOptions(configuration, options);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("OPENAI_MODEL", null);
+            Environment.SetEnvironmentVariable("OPENAI_BASE_URL", null);
+            Environment.SetEnvironmentVariable("OPENAI_API_KEY", null);
+        }
+
+        options.Model.Should().Be("from-env");
+        options.BaseUrl.Should().Be("https://from-env/v1");
+        options.ApiKey.Should().Be("env-key");
+    }
+
+    [Fact]
+    public async Task 建立MCP注册表_未启用时返回空()
+    {
+        var options = new McpOptions { Enabled = false };
+
+        var registry = await Program.CreateMcpRegistryAsync(options, NullLoggerFactory.Instance);
+
+        registry.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task 建立MCP注册表_未配置服务器时返回空()
+    {
+        var options = new McpOptions { Enabled = true };
+
+        var registry = await Program.CreateMcpRegistryAsync(options, NullLoggerFactory.Instance);
+
+        registry.Should().BeNull();
+    }
+
+    [Fact]
+    public void 解析环境名_显式设置的环境变量优先()
+    {
+        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Staging");
+
+        try
+        {
+            Program.ResolveEnvironment().Should().Be("Staging");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", null);
+        }
+    }
+
+    /// <summary>
+    /// 装配服务并构建容器。
+    /// </summary>
+    /// <param name="key">要覆盖的配置项。</param>
+    /// <param name="value">配置项的值。</param>
+    /// <returns>已构建的服务容器。</returns>
+    private static ServiceProvider BuildProvider(string key, string value)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })
+            .Build();
+
+        var services = new ServiceCollection();
+
+        Program.AddHostServices(services, configuration, mcpRegistry: null);
+
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// 装配服务并取出工具定义清单。
+    /// </summary>
+    /// <param name="mcpRegistry">MCP 工具注册表。</param>
+    /// <param name="key">要覆盖的配置项。</param>
+    /// <param name="value">配置项的值。</param>
+    /// <returns>合并后的工具定义清单。</returns>
+    private static IReadOnlyList<Abstractions.Models.ToolDefinition> BuildToolRegistry(
+        McpToolRegistry? mcpRegistry,
+        string? key = null,
+        string? value = null)
+    {
+        var entries = key is null
+            ? new Dictionary<string, string?>()
+            : new Dictionary<string, string?> { [key] = value };
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(entries)
+            .Build();
+
+        var services = new ServiceCollection();
+
+        Program.AddHostServices(services, configuration, mcpRegistry);
+
+        using var provider = services.BuildServiceProvider();
+
+        return provider.GetRequiredService<IToolRegistry>().Definitions;
+    }
+
+    /// <summary>
+    /// 创建一个带有单个工具的 MCP 注册表。
+    /// </summary>
+    /// <returns>已完成工具发现的注册表。</returns>
+    private static async Task<McpToolRegistry> CreateMcpRegistryAsync()
+    {
+        var transport = new FakeMcpTransport
+        {
+            Responder = (method, _) => method switch
+            {
+                "server/discover" => null,
+                "initialize" => FakeMcpTransport.InitializeResult(),
+                "tools/list" => FakeMcpTransport.ToolsResult(FakeMcpTransport.Tool("echo", "回显")),
+                _ => null,
+            },
+        };
+
+        var client = new McpClient(transport, "demo");
+
+        var registry = new McpToolRegistry([new McpServerEntry(client)]);
+
+        await registry.InitializeAsync();
+
+        return registry;
+    }
+}

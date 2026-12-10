@@ -20,6 +20,7 @@
     <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
     <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
     <ProjectReference Include="..\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj" />
+    <ProjectReference Include="..\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
     <ProjectReference Include="..\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
     <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
   </ItemGroup>
@@ -38,6 +39,22 @@
       存在时一并复制到输出目录，方便本地直接运行。
     -->
     <AppConfiguration Include="appsettings.Development.json" Condition="Exists('appsettings.Development.json')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      示例数据的唯一来源是仓库的 samples 目录；
+      这里用 Link 把它们挂到输出目录的固定位置，供随应用分发。
+      不用复制副本：两份内容相同的示例文件迟早会各自漂移。
+      人设与技能目录在配置里写的是相对路径，
+      解析器会回退到应用目录——文件不随包分发，配置项就永远落空。
+    -->
+    <None Include="..\..\samples\soul\SOUL.md" Link="soul\SOUL.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\skills\demo-skill\SKILL.md" Link="skills\demo-skill\SKILL.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <Target Name="CopyAppConfigurationToOutput" AfterTargets="Build">

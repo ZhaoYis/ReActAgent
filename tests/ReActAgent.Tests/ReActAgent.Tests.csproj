@@ -28,6 +28,12 @@
     <ProjectReference Include="..\..\src\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj" />
 
     <!--
+      服务宿主：其装配逻辑（MCP 注入、工具来源合并、配置段绑定）是本项目的核心装配路径，
+      漏掉任何一处都会让配置静默失效，因此纳入单元测试覆盖。
+    -->
+    <ProjectReference Include="..\..\src\ReActAgent.Hosting\ReActAgent.Hosting.csproj" />
+
+    <!--
       OTLP 导出：验证事件映射与批量发送的请求体结构。
     -->
     <ProjectReference Include="..\..\src\ReActAgent.OpenTelemetry\ReActAgent.OpenTelemetry.csproj" />
@@ -60,6 +66,8 @@
     -->
     <None Remove="../../src/ReActAgent.Cli/appsettings.json" />
     <None Remove="../../src/ReActAgent.Cli/appsettings.Development.json" />
+    <None Remove="../../src/ReActAgent.Hosting/appsettings.json" />
+    <None Remove="../../src/ReActAgent.Hosting/appsettings.Development.json" />
   </ItemGroup>
 
 </Project>
