@@ -349,38 +349,10 @@ internal static class Program
         // 放在 AddOpenAiChatModel 之后——同类型多次注册时，最后一次生效。
         services.AddSingleton<IChatModel>(provider =>
         {
-            var factory = provider.GetRequiredService<IHttpClientFactory>();
-            var options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
-            var logger = provider.GetRequiredService<ILogger<OpenAiChatModel>>();
-
-            var models = new List<IChatModel>
-            {
-                new OpenAiChatModel(factory.CreateClient(OpenAiChatModel.HttpClientName), options, logger),
-            };
-
-            foreach (var fallback in options.Fallbacks)
-            {
-                var fallbackOptions = new OpenAiOptions
-                {
-                    BaseUrl = fallback.BaseUrl,
-                    ApiKey = string.IsNullOrWhiteSpace(fallback.ApiKey) ? options.ApiKey : fallback.ApiKey,
-                    Model = fallback.Model,
-                    TimeoutSeconds = options.TimeoutSeconds,
-                    Temperature = options.Temperature,
-                    MaxTokens = options.MaxTokens,
-                    IncludeUsageInStream = options.IncludeUsageInStream,
-                };
-
-                foreach (var header in options.ExtraHeaders)
-                {
-                    fallbackOptions.ExtraHeaders[header.Key] = header.Value;
-                }
-
-                models.Add(new OpenAiChatModel(
-                    factory.CreateClient(OpenAiChatModel.HttpClientName),
-                    fallbackOptions,
-                    logger));
-            }
+            var models = OpenAiModelClientFactory.CreateModels(
+                provider.GetRequiredService<IHttpClientFactory>(),
+                provider.GetRequiredService<IOptions<OpenAiOptions>>().Value,
+                provider.GetRequiredService<ILoggerFactory>());
 
             if (models.Count == 1)
             {
