@@ -40,20 +40,35 @@ public static class HttpApiServiceCollectionExtensions
             .AddApplicationPart(typeof(ChatController).Assembly)
             .AddJsonOptions(options => ReActApiJson.Apply(options.JsonSerializerOptions));
 
-        services.TryAddSingleton<HttpApiAgentFactory>(provider => new HttpApiAgentFactory(
-            provider.GetRequiredService<IReasoningStrategy>(),
-            provider.GetRequiredService<IToolRegistry>(),
-            provider.GetRequiredService<ITerminationStrategy>(),
-            provider.GetRequiredService<ToolExecutor>(),
-            provider.GetRequiredService<IPromptBuilder>(),
-            provider.GetRequiredService<IRetryPolicy>(),
-            provider.GetRequiredService<IOptions<AgentOptions>>(),
-            provider.GetService<ISessionStore>(),
-            new AgentCollaborators(
-                provider.GetService<IAgentHooks>(),
-                provider.GetService<CostEstimator>(),
-                provider.GetService<ISoulProvider>()),
-            provider.GetRequiredService<ILoggerFactory>()));
+        services.TryAddSingleton<HttpApiAgentFactory>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
+
+            var inputGuardrails = provider.GetServices<IInputGuardrail>().ToArray();
+            var outputGuardrails = provider.GetServices<IOutputGuardrail>().ToArray();
+
+            // 配置驱动的默认护栏与主 Agent 同源：
+            // API 层不能成为绕过关键词拦截与输出长度限制的后门。
+            inputGuardrails = [.. inputGuardrails, .. GuardrailFactory.CreateInputGuardrails(options)];
+            outputGuardrails = [.. outputGuardrails, .. GuardrailFactory.CreateOutputGuardrails(options)];
+
+            return new HttpApiAgentFactory(
+                provider.GetRequiredService<IReasoningStrategy>(),
+                provider.GetRequiredService<IToolRegistry>(),
+                provider.GetRequiredService<ITerminationStrategy>(),
+                provider.GetRequiredService<ToolExecutor>(),
+                provider.GetRequiredService<IPromptBuilder>(),
+                provider.GetRequiredService<IRetryPolicy>(),
+                provider.GetRequiredService<IOptions<AgentOptions>>(),
+                provider.GetService<ISessionStore>(),
+                new AgentCollaborators(
+                    provider.GetService<IAgentHooks>(),
+                    provider.GetService<CostEstimator>(),
+                    provider.GetService<ISoulProvider>(),
+                    inputGuardrails,
+                    outputGuardrails),
+                provider.GetRequiredService<ILoggerFactory>());
+        });
 
         return services;
     }
