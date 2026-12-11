@@ -996,3 +996,69 @@ Agent 支持注入稳定人设：决定"以什么姿态回答"，
 - 顺带修复一处**先前就存在**的失败用例：`SwaggerDocumentTests.文档端点_非开发环境_返回404`
   在本次改动之前即失败——`UseReActSwaggerUi` 从未真正判定运行环境，
   文档在 Production 下同样对外暴露。
+
+## 27. 宿主共用装配库（2026-12 第 7 轮）
+
+### 27.1 现象与根因
+
+CLI 与服务宿主跑的是同一套 Agent 能力，装配却曾各写一份。逐块比对后发现
+**9 块重复、约 90 行**，其中 6 块逐字相同：
+
+| # | 装配块 | 重复行数 | 覆盖语义 |
+|---|---|---|---|
+| 1 | OpenAI 配置 + 环境变量覆盖 | ~25 | `Configure` |
+| 2 | 故障转移模型展开 | 14 | `AddSingleton`（后者胜） |
+| 3 | `AddBuiltInTools` | 3 | `TryAdd`（先者胜） |
+| 4 | `AddSkills` | 3 | `TryAdd` |
+| 5 | 组合 `IToolRegistry` | ~18 | `Replace` |
+| 6 | `AddReActAgent` | ~20 | `Configure` |
+| 7 | 配置段绑定 | ~18 | `Configure` |
+| 8 | MCP 建连与工具发现 | ~20 | — |
+| 9 | 技能感知提示词装饰器 | 11 | `Replace`（**仅 CLI**） |
+
+第 5 块正是第 26 节"MCP 配了却不生效"的根因位置：两种覆盖语义并存，
+装配顺序一变就会静默回退到内置实现。
+
+第 9 块只在 CLI 注册 → **服务宿主的模型看不到技能清单**：
+`load_skill` 工具在，但提示词里没有"可用技能："段，
+模型只能靠工具报错信息反推技能名（实测需 2 轮，修后 1 轮）。
+
+### 27.2 变更内容
+
+| 位置 | 变更 |
+|---|---|
+| `src/ReActAgent.Hosting.Shared`（新增） | 宿主共用装配库：模型、工具来源、记忆、护栏、轨迹、配置段绑定、MCP 建连、子代理 |
+| `src/ReActAgent.Cli/Program.cs` | 887 → 619 行；只保留配置加载、命令行参数、控制台渲染与人工确认 |
+| `src/ReActAgent.Hosting/Program.cs` | 303 → 131 行；只保留 Web 装配、环境名解析、HTTP 接口与审批提示 |
+| `src/ReActAgent.Cli/CliConfiguration.cs` | 删除，职责由 `ConfigurationSectionBinder` 接走 |
+| `src/ReActAgent.Cli/SubAgentOptions.cs` | 迁入共用装配库（`SubAgents` 配置段名不变） |
+
+### 27.3 设计取舍
+
+- **覆盖语义统一为 `Replace`**：容器里只留一个实现。
+  用 `TryAdd` 时先注册者胜，装配顺序一变就会静默回退——
+  这正是上一轮那个 bug 的形态。
+- **共用装配层不引用 `HttpApi`**：`FrameworkReference` 会经项目引用传递到运行时配置，
+  拉进来会让只装了 .NET 运行时的机器上 `Cli` 起不来（已实测）。
+  HTTP API 是契约层，本就不属"能力装配"。
+- **子代理迁入共用装配**：两个宿主因此都能委派；
+  `SubAgentConfig` 的命名空间从 `ReActAgent.Cli` 变为 `ReActAgent.Hosting.Shared`
+  （项目未发布，外部影响为零；`SubAgents` 配置段名不变，配置文件不受影响）。
+- **进程入口逻辑永远留在宿主**：共用装配库不碰端点定义、控制台渲染与启动流程。
+
+### 27.4 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 子代理的提示词不含技能清单 | 子代理沿用主 Agent 的运行参数，但提示词构建器仍是基础实现——与改造前一致，未借本次重构顺带变更 |
+
+### 27.5 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 与
+  `dotnet format analyzers --verify-no-changes` 均通过；密钥扫描无命中。
+- 单元测试由 754 增至 762（共用装配 13、配置段绑定 4、宿主入口 2；原宿主装配 12 条合并改写）。
+  集成测试 8 条全绿。
+- `ReActAgent.Hosting.Shared` 覆盖率 86.74%。
+- 手工验证：两个宿主的工具清单完全一致（内置 + `load_skill` + 6 个 `mcp__weather-query__*`）；
+  服务宿主问"有哪些技能"由 2 轮降为 1 轮（技能清单已直接可见）；
+  `Cli` 的运行时配置仍只有 `Microsoft.NETCore.App`，输出目录无 ASP.NET 相关程序集。

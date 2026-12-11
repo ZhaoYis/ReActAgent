@@ -969,6 +969,10 @@ HTTP 接口集中在 `src/ReActAgent.HttpApi`（Controller + DTO + SSE + Swagger
 `src/ReActAgent.Hosting` 只做进程装配与启动。两者的边界：**API 层定义契约，宿主只回答
 "用什么模型、什么工具、怎么启动"**。
 
+模型、工具来源、记忆、护栏、轨迹与配置段绑定的装配集中在
+`src/ReActAgent.Hosting.Shared`，由 CLI 与服务宿主**共用一份**——
+两个宿主跑的是同一套 Agent 能力，装配只写一次，新增配置项不会漏绑。
+
 ```bash
 OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
   dotnet run --project src/ReActAgent.Hosting
