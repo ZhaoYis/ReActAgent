@@ -15,8 +15,13 @@ export default function App() {
   const [notice, setNotice] = useState<string>();
   const { messages, onRequest, isRequesting, abort, setMessages } = useXChat({
     provider,
-    requestPlaceholder: { role: 'assistant', content: '' },
-    requestFallback: { role: 'assistant', content: '这次回复没有完成，请重试。' },
+    requestPlaceholder: { role: 'assistant', content: '', time: new Date().toISOString(), status: 'success' },
+    requestFallback: {
+      role: 'assistant',
+      content: '这次回复没有完成，请重试。',
+      time: new Date().toISOString(),
+      status: 'error',
+    },
   });
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Typography } from 'antd';
+import { Alert, Button, Tag, Typography } from 'antd';
 import { Bubble } from '@ant-design/x';
 import { XMarkdown } from '@ant-design/x-markdown';
 import type { ChatMessage } from '../types/chat';
@@ -13,6 +13,21 @@ const role = {
 interface MessageListProps {
   messages: Array<{ id: string | number; message: ChatMessage; status: string }>;
 }
+
+function displayValue(value: unknown): string {
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value, null, 2) ?? '';
+  } catch {
+    return String(value);
+  }
+}
+
+const toolStatus: Record<string, { label: string; color: string }> = {
+  running: { label: '执行中', color: 'processing' },
+  success: { label: '已完成', color: 'success' },
+  error: { label: '失败', color: 'error' },
+};
 
 export function MessageList({ messages }: MessageListProps) {
   const [copied, setCopied] = useState(false);
@@ -37,20 +52,57 @@ export function MessageList({ messages }: MessageListProps) {
         content: message.content,
         loading: status === 'loading' && !message.content,
         typing: status === 'updating' && message.role === 'assistant',
-        footer: message.pendingQuestion ? <Alert type="info" showIcon message={message.pendingQuestion} /> : undefined,
-        extra: message.role === 'assistant' && status === 'done' && message.content ? (
-          <Button
-            type="text"
-            size="small"
-            onClick={async () => {
-              await navigator.clipboard.writeText(message.content);
-              setCopied(true);
-              window.setTimeout(() => setCopied(false), 1400);
-            }}
-          >
-            {copied ? '已复制' : '复制'}
-          </Button>
-        ) : undefined,
+        footer: (
+          <div className="message-meta">
+            {message.pendingQuestion && <Alert type="info" showIcon message={message.pendingQuestion} />}
+            {message.tools && message.tools.length > 0 && (
+              <div className="tool-list">
+                {message.tools.map((tool) => {
+                  const badge = toolStatus[tool.status];
+                  return (
+                    <details className="tool-card" key={`${tool.agentName || 'main'}:${tool.id}`}>
+                      <summary>
+                        <span className="tool-name">{tool.name}</span>
+                        <Tag color={badge.color}>{badge.label}</Tag>
+                        {tool.agentName && <Typography.Text type="secondary">{tool.agentName}</Typography.Text>}
+                      </summary>
+                      <div className="tool-detail">
+                        <Typography.Text type="secondary">参数</Typography.Text>
+                        <pre>{tool.code}</pre>
+                        {tool.error && <Alert type="error" showIcon message={tool.error} />}
+                        {tool.output !== undefined && (
+                          <>
+                            <Typography.Text type="secondary">输出</Typography.Text>
+                            <pre>{displayValue(tool.output)}</pre>
+                          </>
+                        )}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            )}
+            <div className="message-time-row">
+              {message.status === 'error' && <Tag color="error">回复异常</Tag>}
+              <Typography.Text className="message-time" type="secondary">
+                {new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }).format(new Date(message.time))}
+              </Typography.Text>
+              {message.role === 'assistant' && status === 'done' && message.content && (
+                <Button
+                  type="text"
+                  size="small"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(message.content);
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1400);
+                  }}
+                >
+                  {copied ? '已复制' : '复制'}
+                </Button>
+              )}
+            </div>
+          </div>
+        ),
       }))}
     />
   );
