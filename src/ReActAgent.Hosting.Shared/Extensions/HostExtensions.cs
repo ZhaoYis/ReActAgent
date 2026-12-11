@@ -1,5 +1,3 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -8,7 +6,8 @@ using ReActAgent.Abstractions;
 using ReActAgent.Core;
 using ReActAgent.Core.Extensions;
 using ReActAgent.Mcp;
-using ReActAgent.OpenAI;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 /// <summary>
 /// 提供宿主共用的能力装配入口。

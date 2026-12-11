@@ -1,3 +1,5 @@
+using ReActAgent.Hosting.Shared.Extensions;
+
 namespace ReActAgent.Tests.Hosting.Shared;
 
 using Microsoft.Extensions.Configuration;

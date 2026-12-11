@@ -1,12 +1,11 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Soul;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 /// <summary>
 /// 提供配置段绑定的装配入口。

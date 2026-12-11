@@ -1,5 +1,3 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -9,6 +7,8 @@ using ReActAgent.Tools;
 using ReActAgent.Tools.Extensions;
 using ReActAgent.Tools.Options;
 using ReActAgent.Tools.Skills;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 /// <summary>
 /// 提供工具来源的装配入口。

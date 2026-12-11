@@ -1,11 +1,11 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Core.Observability;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 /// <summary>
 /// 提供轨迹输出目标的装配入口。

@@ -1,3 +1,5 @@
+using ReActAgent.Hosting.Shared.Extensions;
+
 namespace ReActAgent.Tests.Hosting.Shared;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +42,7 @@ public sealed class SubAgentWiringTests
 
         var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
+            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
 
@@ -75,7 +77,7 @@ public sealed class SubAgentWiringTests
 
         var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
+            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         // 关键词拦截随主 Agent 的配置一同继承：子代理不该成为绕过后门。
         var act = async () => await agent.RunAsync("这个请求包含违禁词");
@@ -108,7 +110,7 @@ public sealed class SubAgentWiringTests
 
         var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
+            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
 
@@ -141,7 +143,7 @@ public sealed class SubAgentWiringTests
 
         var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
+            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         await agent.RunAsync("查一下资料");
 
@@ -173,7 +175,7 @@ public sealed class SubAgentWiringTests
 
         var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
+            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var act = async () => await agent.RunAsync("查一下资料");
 

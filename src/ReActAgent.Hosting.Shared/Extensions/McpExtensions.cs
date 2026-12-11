@@ -1,10 +1,9 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using ReActAgent.Mcp;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 /// <summary>
 /// 提供 MCP 工具来源的装配入口。

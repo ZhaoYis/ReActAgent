@@ -3,7 +3,7 @@ namespace ReActAgent.Hosting.Shared;
 /// <summary>
 /// 描述一个子代理的配置项。
 /// </summary>
-public sealed class SubAgentConfig
+public sealed class SubAgentOptions
 {
     /// <summary>
     /// 获取子代理配置段名称。

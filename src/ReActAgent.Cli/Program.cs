@@ -11,6 +11,7 @@ using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Hosting.Shared;
+using ReActAgent.Hosting.Shared.Extensions;
 
 namespace ReActAgent.Cli;
 

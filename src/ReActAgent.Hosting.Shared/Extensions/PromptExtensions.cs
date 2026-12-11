@@ -1,5 +1,3 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -7,6 +5,8 @@ using ReActAgent.Abstractions;
 using ReActAgent.Core;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Tools.Skills;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 /// <summary>
 /// 提供提示词构建器的装配入口。

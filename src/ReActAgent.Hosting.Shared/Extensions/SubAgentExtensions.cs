@@ -1,8 +1,5 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Core;
@@ -12,16 +9,15 @@ using ReActAgent.Core.Observability;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
-using ReActAgent.Core.Soul;
 using ReActAgent.Core.Termination;
-using ReActAgent.Mcp;
 using ReActAgent.Tools;
 using ReActAgent.Tools.Extensions;
-using ReActAgent.Tools.Skills;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 // 别名：命名空间 ReActAgent.Hosting.Shared 嵌在 ReActAgent 之下，
 // 直接写 ReActAgent.Core 会先解析成类型名 ReActAgent。
-using CoreReActAgent = ReActAgent.Core.ReActAgent;
+using CoreReActAgent = Core.ReActAgent;
 
 /// <summary>
 /// 提供子代理的装配入口。
@@ -47,8 +43,8 @@ internal static class SubAgentExtensions
 
         // 子代理：配置里声明名称、职责与系统提示词；实例在首次被委派时才创建。
         var configs = configuration
-            .GetSection(SubAgentConfig.SectionName)
-            .Get<List<SubAgentConfig>>() ?? [];
+            .GetSection(SubAgentOptions.SectionName)
+            .Get<List<SubAgentOptions>>() ?? [];
 
         if (configs.Count == 0)
         {
@@ -77,7 +73,7 @@ internal static class SubAgentExtensions
     /// <remarks>
     /// 子代理工具集合不包含委派与转交工具。
     /// </remarks>
-    internal static IAgent CreateSubAgent(IServiceProvider provider, SubAgentConfig config)
+    internal static IAgent CreateSubAgent(IServiceProvider provider, SubAgentOptions config)
     {
         var model = provider.GetRequiredService<IChatModel>();
         var agentOptions = provider.GetRequiredService<IOptions<AgentOptions>>().Value;

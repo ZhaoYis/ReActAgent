@@ -1,5 +1,3 @@
-namespace ReActAgent.Hosting.Shared;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -9,6 +7,8 @@ using ReActAgent.Abstractions;
 using ReActAgent.Core.Resilience;
 using ReActAgent.OpenAI;
 using ReActAgent.OpenAI.Extensions;
+
+namespace ReActAgent.Hosting.Shared.Extensions;
 
 /// <summary>
 /// 提供模型客户端的装配入口。

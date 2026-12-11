@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Core.Execution;
 using ReActAgent.Hosting.Shared;
+using ReActAgent.Hosting.Shared.Extensions;
 using ReActAgent.HttpApi.Extensions;
 using ReActAgent.HttpApi.Swagger;
 
