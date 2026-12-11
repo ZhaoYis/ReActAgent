@@ -39,6 +39,8 @@ appsettings.Development.json
 appsettings.*.local.json
 secrets.json
 
-# ---- 系统文件 ----
-.DS_Store
+# ---- 前端构建产物 ----
+node_modules/
+web/dist/
+
 Thumbs.db
