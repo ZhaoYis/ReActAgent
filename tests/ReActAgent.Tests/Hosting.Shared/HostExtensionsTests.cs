@@ -191,6 +191,27 @@ public sealed class HostExtensionsTests
     }
 
     [Fact]
+    public async Task AddReActHostServicesAsync_统一装配并返回MCP注册表()
+    {
+        var configuration = BuildConfiguration("Mcp:Enabled", "false");
+        var services = new ServiceCollection();
+
+        services.AddLogging();
+
+        var registry = await services.AddReActHostServicesAsync(
+            configuration,
+            NullLoggerFactory.Instance);
+
+        registry.Should().BeNull();
+
+        await using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IToolRegistry>().Should().NotBeNull();
+        provider.GetRequiredService<ISessionStore>().Should().NotBeNull();
+        provider.GetRequiredService<IPromptBuilder>().Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task 注册MCP工具注册表_未启用时返回空且不注册()
     {
         var configuration = new ConfigurationBuilder()

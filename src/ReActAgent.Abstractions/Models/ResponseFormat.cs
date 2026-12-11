@@ -5,10 +5,6 @@ namespace ReActAgent.Abstractions.Models;
 /// <summary>
 /// 描述对模型回复格式的结构化约束。
 /// </summary>
-/// <remarks>
-/// 该类型只是请求侧的声明：它不解析模型输出，
-/// 也不保证服务端一定按约束返回（各厂商实现并不一致）。
-/// </remarks>
 public sealed record ResponseFormat
 {
     /// <summary>

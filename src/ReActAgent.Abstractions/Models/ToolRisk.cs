@@ -3,9 +3,6 @@ namespace ReActAgent.Abstractions.Models;
 /// <summary>
 /// 标识一次工具调用的风险等级。
 /// </summary>
-/// <remarks>
-/// 风险等级只用于决定"是否需要人工确认"，不代表工具本身的安全性结论。
-/// </remarks>
 public enum ToolRisk
 {
     /// <summary>

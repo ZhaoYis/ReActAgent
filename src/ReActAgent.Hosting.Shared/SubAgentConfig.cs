@@ -3,12 +3,13 @@ namespace ReActAgent.Hosting.Shared;
 /// <summary>
 /// 描述一个子代理的配置项。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>SubAgents</c> 段（数组）。每个条目描述一个子代理：
-/// 名称、职责说明与系统提示词。子代理实例在首次被委派时才创建。
-/// </remarks>
 public sealed class SubAgentConfig
 {
+    /// <summary>
+    /// 获取子代理配置段名称。
+    /// </summary>
+    public const string SectionName = "SubAgents";
+
     /// <summary>
     /// 获取或设置子代理名称，全局唯一。
     /// </summary>

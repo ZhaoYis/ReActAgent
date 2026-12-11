@@ -3,11 +3,6 @@ namespace ReActAgent.Core.Termination;
 /// <summary>
 /// 提供 <see cref="TerminationReason"/> 的稳定外部表示。
 /// </summary>
-/// <remarks>
-/// 枚举成员名是 C# 标识符（PascalCase），直接写进轨迹文件会与其它字段的
-/// snake_case 风格不一致，而且枚举重命名会静默改变已落盘数据的含义。
-/// 因此对外一律使用本扩展给出的固定字符串。
-/// </remarks>
 public static class TerminationReasonExtensions
 {
     /// <summary>

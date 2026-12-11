@@ -3,13 +3,6 @@ namespace ReActAgent.Core.Soul;
 /// <summary>
 /// 读取人设文件。
 /// </summary>
-/// <remarks>
-/// <para><b>路径约定：</b>配置项既可以指向具体文件，也可以指向目录——
-/// 指向目录时读取该目录下的 <c>SOUL.md</c>。相对路径按
-/// <see cref="SoulPathResolver"/> 的规则解析（逐级向上 + 应用目录回退）。</para>
-/// <para><b>失败语义：</b>本读取器**不抛异常**：文件缺失、超限或读取失败都通过返回值表达，
-/// 由调用方决定回落到哪一份人设。</para>
-/// </remarks>
 internal static class SoulFileReader
 {
     /// <summary>

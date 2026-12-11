@@ -3,10 +3,6 @@ namespace ReActAgent.OpenTelemetry;
 /// <summary>
 /// 配置 OTLP 导出目标。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>OpenTelemetry</c> 段。默认关闭：
-/// 导出是外部依赖，不应因为装了库就自动把轨迹发出去。
-/// </remarks>
 public sealed class OtlpTraceOptions
 {
     /// <summary>

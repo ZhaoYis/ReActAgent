@@ -5,12 +5,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 对轨迹文本做密钥脱敏。
 /// </summary>
-/// <remarks>
-/// <para>轨迹文件会长期留在磁盘上，工具输出与模型回复里出现的凭据
-/// 会被原样记录下来，因此写入前必须做一次保守的形态匹配。</para>
-/// <para>本实现只做形态匹配，不解析上下文：
-/// 宁可漏掉罕见形态，也不能因为过度匹配把正常内容大面积打码。</para>
-/// </remarks>
 internal static class SecretRedactor
 {
     /// <summary>

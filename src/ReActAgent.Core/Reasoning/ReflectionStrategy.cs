@@ -8,15 +8,6 @@ namespace ReActAgent.Core.Reasoning;
 /// <summary>
 /// 在给出最终答案前做一次自我检查的推理策略。
 /// </summary>
-/// <remarks>
-/// <para><b>作用：</b>模型自认为完成时，先让它用自己的标准复核一遍答案；
-/// 复核发现问题则给出改进后的答案。相当于给"答完就交"加一道自检。</para>
-/// <para><b>代价：</b>每次收敛多一次模型调用。默认关闭，
-/// 只在答案质量比成本更重要的场景开启。</para>
-/// <para><b>提示词格式：</b>自检请求使用固定的两段标记——
-/// <c>## 评审</c> 与 <c>## 改进答案</c>；模型只填评审段时沿用原答案。</para>
-/// <para><b>失败语义：</b>自检请求失败时沿用原答案，不让自检把整次任务带崩。</para>
-/// </remarks>
 public sealed class ReflectionStrategy : IReasoningStrategy
 {
     /// <summary>

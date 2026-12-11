@@ -5,10 +5,6 @@ namespace ReActAgent.Core.Workflows;
 /// <summary>
 /// 工作流中的一个节点。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只描述"由哪个代理执行、输入怎么来"，
-/// 不描述执行顺序——顺序由工作流类型决定。</para>
-/// </remarks>
 public sealed record WorkflowStep
 {
     /// <summary>

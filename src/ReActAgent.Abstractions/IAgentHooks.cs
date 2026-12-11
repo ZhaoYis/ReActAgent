@@ -5,16 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象 Agent 生命周期上的可拦截点。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>本接口只提供"观察"与"拒绝"两类能力：
-/// 宿主可以感知 Agent 的关键节点，也可以拒绝某一次工具调用。
-/// 它刻意不提供"改写消息"的能力——改写消息极易破坏工具调用与工具结果的配对关系，
-/// 造成协议层面的非法序列。</para>
-/// <para><b>契约：</b>实现不应阻塞过久；实现抛出的异常不会中断 Agent，
-/// 由调用方捕获并降级为日志。</para>
-/// <para><b>线程安全：</b>实现必须允许被并发调用。</para>
-/// <para><b>生命周期：</b>实现通常是进程级单例。</para>
-/// </remarks>
 public interface IAgentHooks
 {
     /// <summary>

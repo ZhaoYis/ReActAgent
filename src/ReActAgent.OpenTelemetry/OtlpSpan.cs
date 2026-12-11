@@ -7,10 +7,6 @@ namespace ReActAgent.OpenTelemetry;
 /// <summary>
 /// OTLP 导出用的跨度模型。
 /// </summary>
-/// <remarks>
-/// <para><b>序列化：</b>属性名保持协议原样（camelCase），数值型时间戳用字符串承载，
-/// 避免 JSON 数字精度丢失。</para>
-/// </remarks>
 public sealed record OtlpSpan
 {
     /// <summary>

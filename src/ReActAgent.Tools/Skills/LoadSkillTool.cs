@@ -33,15 +33,6 @@ public sealed record LoadSkillParameters
 /// <summary>
 /// 加载指定技能的完整说明的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>作用：</b>系统提示词只包含技能的名称与用途说明（渐进式披露），
-/// 正文按需通过本工具加载，避免一次性把全部技能正文塞进上下文。</para>
-/// <para><b>副作用：</b>只读。会读取技能包内的文件，但不会修改任何内容。</para>
-/// <para><b>权限与路径约束：</b>只接受**技能名称**，不接受任意路径；
-/// 附带资源必须是相对路径且规范化后仍位于技能目录内，符号链接一律拒绝。</para>
-/// <para><b>失败条件：</b>技能不存在、资源未开放、资源路径越界或读取失败时抛出
-/// <see cref="ToolExecutionException"/>，由执行器转换为错误观测回喂模型。</para>
-/// </remarks>
 [Tool]
 public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObservationTool
 {

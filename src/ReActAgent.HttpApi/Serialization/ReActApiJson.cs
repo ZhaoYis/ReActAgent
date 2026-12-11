@@ -7,10 +7,6 @@ namespace ReActAgent.HttpApi.Serialization;
 /// <summary>
 /// 定义 HTTP API 统一的 JSON 序列化约定。
 /// </summary>
-/// <remarks>
-/// <para><b>约定：</b>camelCase 命名；null 值不写出；枚举按名称写出；非 ASCII 字符不转义。</para>
-/// <para><b>线程安全：</b>本类型只提供纯函数，不持有可变状态。</para>
-/// </remarks>
 public static class ReActApiJson
 {
     /// <summary>

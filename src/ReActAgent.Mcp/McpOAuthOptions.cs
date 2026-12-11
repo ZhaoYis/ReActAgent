@@ -3,10 +3,6 @@ namespace ReActAgent.Mcp;
 /// <summary>
 /// 描述 MCP HTTP 传输使用的 OAuth 客户端参数。
 /// </summary>
-/// <remarks>
-/// 授权服务器地址不由本配置指定：MCP 规范要求客户端从服务端返回的
-/// 受保护资源元数据中发现授权服务器，指定地址会绕过该校验。
-/// </remarks>
 public sealed class McpOAuthOptions
 {
     /// <summary>

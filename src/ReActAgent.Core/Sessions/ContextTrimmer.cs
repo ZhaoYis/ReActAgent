@@ -5,12 +5,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 按字符预算或消息条数裁剪发往模型的消息历史。
 /// </summary>
-/// <remarks>
-/// <para><b>永不裁剪：</b>系统提示词与最后一个回合（当前这一轮）始终保留：
-/// 前者是行为边界，后者是本轮任务的输入。</para>
-/// <para><b>无副作用：</b>裁剪返回新的列表，不修改传入的消息集合，
-/// 因此会话存储里的完整历史不受影响。</para>
-/// </remarks>
 public static class ContextTrimmer
 {
     /// <summary>

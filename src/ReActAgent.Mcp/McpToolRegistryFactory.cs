@@ -67,7 +67,17 @@ public static class McpToolRegistryFactory
         }
 
         var registry = new McpToolRegistry(entries, logger);
-        await registry.InitializeAsync(ct).ConfigureAwait(false);
+
+        try
+        {
+            await registry.InitializeAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await registry.DisposeAsync().ConfigureAwait(false);
+
+            throw;
+        }
 
         return registry;
     }

@@ -3,11 +3,6 @@ namespace ReActAgent.Core.Resilience;
 /// <summary>
 /// 抽象失败重试策略。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现只在判定为"可重试"的异常上重试；
-/// 协议错误、参数错误等确定性失败必须直接上抛。</para>
-/// <para><b>线程安全：</b>实现应允许被并发调用。</para>
-/// </remarks>
 public interface IRetryPolicy
 {
     /// <summary>

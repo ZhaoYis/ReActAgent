@@ -3,9 +3,6 @@ namespace ReActAgent.Core.Termination;
 /// <summary>
 /// 在连续工具错误次数超过阈值时终止循环。
 /// </summary>
-/// <remarks>
-/// 该策略用于防止模型在同一个必然失败的工具上反复重试，空耗预算与时间。
-/// </remarks>
 public sealed class ConsecutiveErrorTerminationStrategy : ITerminationStrategy
 {
     private readonly int _maxConsecutiveErrors;

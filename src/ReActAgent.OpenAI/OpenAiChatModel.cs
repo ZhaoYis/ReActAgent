@@ -15,14 +15,6 @@ namespace ReActAgent.OpenAI;
 /// <summary>
 /// 基于 OpenAI 标准协议（<c>/v1/chat/completions</c>）的模型客户端实现。
 /// </summary>
-/// <remarks>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// <para><b>资源所有权：</b>本类不持有也不释放 <see cref="HttpClient"/>——
-/// 该客户端由 <c>IHttpClientFactory</c> 创建并管理，处理器轮转依赖工厂，
-/// 自行释放会导致后续请求失败。</para>
-/// <para><b>重试：</b>本类不内置重试，失败一律以 <see cref="ModelInvocationException"/>
-/// 抛出并附带 HTTP 状态码，由上层的重试策略统一决策。</para>
-/// </remarks>
 public sealed class OpenAiChatModel : IChatModel
 {
     /// <summary>

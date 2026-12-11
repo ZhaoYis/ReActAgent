@@ -11,7 +11,6 @@ using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Hosting.Shared;
-using ReActAgent.Mcp;
 
 namespace ReActAgent.Cli;
 
@@ -49,14 +48,13 @@ internal static class Program
             options.TimestampFormat = "HH:mm:ss ";
         }));
 
-        // MCP 工具注册表必须在构建服务容器之前建立：
-        // 工具发现需要建立连接，而容器解析是同步的。
-        // 注册表由宿主持有并释放：它持有各服务器的客户端。
+        // MCP 建立、工具发现与其余服务装配共用一个异步入口。
         await using var mcpRegistry = await services
-            .AddMcpToolRegistryAsync(configuration, bootstrapLoggerFactory)
+            .AddReActHostServicesAsync(
+                configuration,
+                bootstrapLoggerFactory,
+                BuildHostServiceOptions(configuration, cli, renderer))
             .ConfigureAwait(false);
-
-        AddHostServices(services, configuration, cli, renderer);
 
         await using var provider = services.BuildServiceProvider();
 
@@ -164,12 +162,11 @@ internal static class Program
     /// <summary>
     /// 组装全部依赖。
     /// </summary>
-    /// <param name="services">服务集合。</param>
     /// <param name="configuration">配置根对象。</param>
     /// <param name="cli">命令行参数。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
-    private static void AddHostServices(
-        IServiceCollection services,
+    /// <returns>演示宿主覆盖的配置。</returns>
+    private static HostServiceOptions BuildHostServiceOptions(
         IConfiguration configuration,
         CommandLineOptions cli,
         ITraceSink renderer)
@@ -201,7 +198,7 @@ internal static class Program
 
         // 能力装配由共用库统一完成：模型、工具来源、记忆、护栏、轨迹与配置段绑定。
         // 演示宿主只提供自己的差异点——命令行覆盖、控制台轨迹与人工确认。
-        services.AddReActHostServices(configuration, new HostServiceOptions
+        return new HostServiceOptions
         {
             ConsoleTraceSink = renderer,
             ConfirmationProvider = confirmation,
@@ -237,7 +234,7 @@ internal static class Program
                     options.BaseUrl = cli.BaseUrl;
                 }
             },
-        });
+        };
     }
 
     /// <summary>

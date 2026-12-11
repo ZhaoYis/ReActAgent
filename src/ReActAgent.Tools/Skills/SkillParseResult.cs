@@ -3,9 +3,6 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// frontmatter 解析的结果。
 /// </summary>
-/// <remarks>
-/// 解析失败不是异常：调用方据此跳过该技能并告警，保证单个坏文件不影响整批装载。
-/// </remarks>
 internal sealed record SkillParseResult
 {
     private SkillParseResult(

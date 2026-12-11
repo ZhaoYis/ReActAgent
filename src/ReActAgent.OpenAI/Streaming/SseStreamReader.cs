@@ -5,12 +5,6 @@ namespace ReActAgent.OpenAI.Streaming;
 /// <summary>
 /// 解析 Server-Sent Events 文本流，产出事件携带的数据负载。
 /// </summary>
-/// <remarks>
-/// <para>该解析器只关心 <c>data:</c> 字段，忽略 <c>event:</c>、<c>id:</c>、<c>retry:</c>
-/// 以及以 <c>:</c> 开头的注释行——它们对 OpenAI 协议没有语义。</para>
-/// <para>协议约定：事件之间以空行分隔，同一事件的多个 <c>data:</c> 行按出现顺序以换行拼接；
-/// 流以 <c>data: [DONE]</c> 结束。</para>
-/// </remarks>
 internal static class SseStreamReader
 {
     /// <summary>

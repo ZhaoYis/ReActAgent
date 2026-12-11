@@ -8,10 +8,6 @@ namespace ReActAgent.OpenAI;
 /// <summary>
 /// 在领域模型与 OpenAI 协议的 wire 格式之间做双向转换。
 /// </summary>
-/// <remarks>
-/// 转换规则刻意保持宽松：服务端可能返回本项目未定义的扩展字段，
-/// 这些字段会被静默忽略，不应因此判定为协议错误。
-/// </remarks>
 internal static class OpenAiProtocolMapper
 {
     /// <summary>

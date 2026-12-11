@@ -10,6 +10,51 @@ namespace ReActAgent.Tests.Mcp;
 public sealed class McpToolRegistryTests
 {
     [Fact]
+    public async Task CreateAsync_初始化取消_释放已创建客户端后继续抛出()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var completedTransport = CreateTransport();
+        var canceledTransport = new FakeMcpTransport
+        {
+            Responder = (method, _) =>
+            {
+                if (method == "initialize")
+                {
+                    cancellation.Cancel();
+                }
+
+                return method switch
+                {
+                    "initialize" => FakeMcpTransport.InitializeResult(),
+                    _ => null,
+                };
+            },
+        };
+        var clientFactory = new StubMcpClientFactory(new Dictionary<string, McpClient>
+        {
+            ["first"] = new McpClient(completedTransport, "first"),
+            ["second"] = new McpClient(canceledTransport, "second"),
+        });
+
+        var act = () => McpToolRegistryFactory.CreateAsync(
+            new McpOptions
+            {
+                Enabled = true,
+                Servers =
+                {
+                    new McpServerOptions { Name = "first" },
+                    new McpServerOptions { Name = "second" },
+                },
+            },
+            clientFactory,
+            ct: cancellation.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        completedTransport.Disposed.Should().BeTrue();
+        canceledTransport.Disposed.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task InitializeAsync_单个服务器失败_其余服务器工具仍可用()
     {
         var working = CreateClient("working", FakeMcpTransport.Tool("list_issues", "列出工单"));
@@ -127,6 +172,14 @@ public sealed class McpToolRegistryTests
 
         var exception = await act.Should().ThrowAsync<ToolExecutionException>();
         exception.Which.Message.Should().Contain("调用 MCP 工具");
+    }
+
+    private sealed class StubMcpClientFactory(IReadOnlyDictionary<string, McpClient> clients) : IMcpClientFactory
+    {
+        public McpClient Create(
+            McpServerOptions options,
+            Microsoft.Extensions.Logging.ILogger? logger = null,
+            Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) => clients[options.Name];
     }
 
     /// <summary>

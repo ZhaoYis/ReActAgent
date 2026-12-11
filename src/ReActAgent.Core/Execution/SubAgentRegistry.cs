@@ -7,13 +7,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 内存实现的子代理注册表。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只做名字到实例的映射，不做编排、不做生命周期管理。</para>
-/// <para><b>延迟创建：</b>子代理实例在第一次被解析时才创建，
-/// 因此宿主可以在容器构建完成后才装配子代理所需的依赖。</para>
-/// <para><b>线程安全：</b>注册表在构造后不可变，允许并发读取；
-/// 子代理自身的并发安全由其实现保证。</para>
-/// </remarks>
 public sealed class SubAgentRegistry : ISubAgentRegistry
 {
     private readonly IServiceProvider _provider;

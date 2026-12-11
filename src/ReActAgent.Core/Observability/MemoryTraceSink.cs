@@ -8,9 +8,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把轨迹保存在内存中的实现。
 /// </summary>
-/// <remarks>
-/// 主要用于测试断言与嵌入式场景；生产环境建议使用文件或外部观测平台。
-/// </remarks>
 public sealed class MemoryTraceSink : ITraceSink
 {
     private readonly ConcurrentQueue<AgentStep> _steps = new();

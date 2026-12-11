@@ -9,10 +9,6 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 由参数类型生成 JSON Schema。
 /// </summary>
-/// <remarks>
-/// 该实现面向"简单参数对象"场景：扁平的对象、标量字段与一维集合。
-/// 复杂类型（嵌套泛型、字典、多态）不被支持，需要复杂结构时应手写 Schema。
-/// </remarks>
 public static class ToolSchemaFactory
 {
     /// <summary>

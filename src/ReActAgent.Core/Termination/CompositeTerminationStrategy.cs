@@ -3,10 +3,6 @@ namespace ReActAgent.Core.Termination;
 /// <summary>
 /// 把多个终止条件组合为一个。
 /// </summary>
-/// <remarks>
-/// 任一子策略判定终止即终止；判定结果取第一个命中的子策略，
-/// 保证终止原因在多次调用之间保持稳定可预测。
-/// </remarks>
 public sealed class CompositeTerminationStrategy : ITerminationStrategy
 {
     private readonly IReadOnlyList<ITerminationStrategy> _strategies;

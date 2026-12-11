@@ -7,11 +7,6 @@ namespace ReActAgent.Core.Prompting;
 /// <summary>
 /// 在默认系统提示词之后追加技能清单的提示词构建器。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>没有可用技能时，返回值与内部构建器**完全一致**，
-/// 保证未启用技能时行为与改造前相同。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发使用。</para>
-/// </remarks>
 public sealed class SkillAwarePromptBuilder : IPromptBuilder
 {
     private readonly IPromptBuilder _inner;

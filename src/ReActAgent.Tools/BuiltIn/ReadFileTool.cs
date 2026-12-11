@@ -29,13 +29,6 @@ public sealed record ReadFileParameters
 /// <summary>
 /// 读取沙箱内文件内容的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>只读。会打开并读取文件，但不会修改任何内容。</para>
-/// <para><b>权限与路径约束：</b>路径必须相对于沙箱根目录，
-/// 规范化后越界或经由符号链接指向沙箱外时一律拒绝。</para>
-/// <para><b>失败条件：</b>文件不存在、超过大小上限或路径越界时抛出
-/// <see cref="ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class ReadFileTool : ToolBase<ReadFileParameters>, IToolRiskMetadata
 {

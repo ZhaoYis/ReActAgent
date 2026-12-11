@@ -9,9 +9,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 负责解析并执行工具调用，把结果与失败统一转换为可回喂模型的观测。
 /// </summary>
-/// <remarks>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发执行多批工具调用。</para>
-/// </remarks>
 public sealed class ToolExecutor
 {
     private readonly IToolRegistry _registry;

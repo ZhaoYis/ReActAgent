@@ -3,10 +3,6 @@ namespace ReActAgent.Tools.Options;
 /// <summary>
 /// 配置内置工具的可用范围与安全约束。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>Tools</c> 段。所有涉及文件、网络与进程的工具都受本段约束，
-/// 默认值取向是"默认关闭、显式开启"。
-/// </remarks>
 public sealed class ToolOptions
 {
     /// <summary>

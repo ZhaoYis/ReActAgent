@@ -6,12 +6,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 按开关过滤轨迹通道的输出目标装饰器。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>把同一个下游轨迹目标按通道裁剪后再交给某个执行体。
-/// 典型场景是子代理：它的步骤与事件要进落盘与时间轴（排查成本与耗时要用），
-/// 但内容增量不转发。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public sealed class FilteringTraceSink : ITraceSink
 {
     private readonly ITraceSink _inner;

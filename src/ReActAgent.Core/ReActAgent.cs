@@ -13,22 +13,6 @@ namespace ReActAgent.Core;
 /// <summary>
 /// 驱动"推理—行动—观测"循环的通用 ReAct 智能体。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>本类只负责循环编排——决定何时推理、何时执行工具、
-/// 何时把观测回喂模型、何时收敛并给出最终答案。
-/// 如何推理由 <see cref="IReasoningStrategy"/> 决定，
-/// 何时终止由 <see cref="ITerminationStrategy"/> 决定，
-/// 工具如何执行由 <see cref="ToolExecutor"/> 决定。
-/// 任务预算、会话读写、消息装配与结果组装由基类 <see cref="AgentBase"/> 提供。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发使用；
-/// 但并发使用同一会话标识时，消息历史可能相互覆盖，
-/// 因此建议每个并发任务使用独立的会话标识。</para>
-/// <para><b>失败语义：</b>工具失败会被降级为错误观测回喂模型，不中断流程；
-/// 模型调用失败在重试耗尽后上抛；迭代超限抛出
-/// <see cref="MaxIterationsExceededException"/>；
-/// 任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算抛出
-/// <see cref="AgentTimeoutException"/>。</para>
-/// </remarks>
 public sealed class ReActAgent : AgentBase
 {
     private readonly IReasoningStrategy _strategy;

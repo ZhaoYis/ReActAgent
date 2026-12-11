@@ -7,13 +7,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 基于对话模型的摘要实现。
 /// </summary>
-/// <remarks>
-/// <para><b>依赖：</b>需要一个可用的 <see cref="IChatModel"/>；
-/// 本实现只做一次普通的对话补全，不依赖任何厂商特有的摘要接口。</para>
-/// <para><b>失败语义：</b>模型不可用时抛出异常，由调用方降级
-/// （改为直接丢弃最早的历史），不让摘要失败拖垮会话。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public sealed class ModelMessageSummarizer : IMessageSummarizer
 {
     /// <summary>

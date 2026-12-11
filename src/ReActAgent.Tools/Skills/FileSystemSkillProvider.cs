@@ -7,15 +7,6 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// 从文件系统目录装载技能包。
 /// </summary>
-/// <remarks>
-/// <para><b>目录约定：</b>每个配置目录的直接子目录即为一个技能包，
-/// 其中必须包含 <c>SKILL.md</c>；<c>SKILL.md</c> 之外的其它文件视为附带资源。</para>
-/// <para><b>容错：</b>单个技能包有问题（缺文件、格式非法、重名）只记录告警并跳过，
-/// 不影响其余技能的装载。</para>
-/// <para><b>线程安全：</b>扫描在构造时完成并缓存，之后只读，可并发使用。</para>
-/// <para><b>信任边界：</b>技能正文属于外部输入。此处只做长度与路径限制，
-/// 不对内容做可信度判断——是否装载由使用者的配置决定。</para>
-/// </remarks>
 public sealed class FileSystemSkillProvider : ISkillProvider
 {
     /// <summary>

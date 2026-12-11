@@ -5,11 +5,6 @@ namespace ReActAgent.Core.Reasoning.Textual;
 /// <summary>
 /// 把模型回复的原始文本切分为协议段落。
 /// </summary>
-/// <remarks>
-/// 解析必须容忍模型的脏输出：关键字大小写不一、行首空白、值换行续写、
-/// JSON 被代码块包裹。因此本扫描器只识别"行首关键字"，
-/// 其余内容一律作为续行保留，交由具体解析器决定如何处理。
-/// </remarks>
 internal static partial class TextualScanner
 {
     /// <summary>

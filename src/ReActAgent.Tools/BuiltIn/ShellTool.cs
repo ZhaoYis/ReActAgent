@@ -30,15 +30,6 @@ public sealed record ShellCommandParameters
 /// <summary>
 /// 执行本机命令的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>有。会启动子进程执行命令，可能修改系统状态。
-/// 该工具默认关闭，必须通过 <see cref="ToolOptions.EnableShellTool"/> 显式开启。</para>
-/// <para><b>权限与路径约束：</b>命令名必须通过允许列表或黑名单校验——
-/// 允许列表非空时只允许名单内的命令，否则命令名不得命中黑名单；
-/// 命令被拆分后直接执行，不经过 shell，因此不支持管道、重定向与通配符展开。</para>
-/// <para><b>失败条件：</b>工具未启用、命令命中黑名单、命令不存在或执行超时时抛出
-/// <see cref="ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetadata
 {

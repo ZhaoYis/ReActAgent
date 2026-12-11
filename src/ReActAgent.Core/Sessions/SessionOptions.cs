@@ -3,11 +3,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 配置会话存储的容量与存活策略。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>Session</c> 段。所有参数只影响默认的
-/// <see cref="InMemorySessionStore"/>；替换为其它 <c>ISessionStore</c> 实现后，
-/// 具体容量语义由该实现自行定义。
-/// </remarks>
 public sealed class SessionOptions
 {
     /// <summary>

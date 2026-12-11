@@ -11,11 +11,6 @@ using ReActAgent.Core.Soul;
 /// <summary>
 /// 提供配置段绑定的装配入口。
 /// </summary>
-/// <remarks>
-/// <para><b>边界：</b>本类型只做"配置 → 选项"的映射，
-/// 不决定各配置项的业务含义。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 internal static class ConfigurationExtensions
 {
     /// <summary>

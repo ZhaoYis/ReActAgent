@@ -6,10 +6,6 @@ namespace ReActAgent.Core.Reasoning;
 /// <summary>
 /// 按推理模式创建对应的推理策略。
 /// </summary>
-/// <remarks>
-/// 模式选择集中在这里，Agent 主循环中不出现任何与模式相关的分支，
-/// 从而保证新增推理方式时无需改动主循环。
-/// </remarks>
 public static class ReasoningStrategyFactory
 {
     /// <summary>

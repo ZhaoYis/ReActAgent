@@ -5,17 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象对话补全能力，屏蔽具体模型厂商的协议差异。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现类必须声明自身是否支持流式；不支持流式时
-/// <see cref="StreamAsync"/> 应抛出 <see cref="NotSupportedException"/>，
-/// 调用方据此降级到 <see cref="CompleteAsync"/>。</para>
-/// <para><b>线程安全：</b>实现必须允许多线程并发调用；同一实例的多次调用之间不得共享可变状态。</para>
-/// <para><b>生命周期：</b>实现持有 <c>HttpClient</c> 时不得自行释放，应交由
-/// <c>IHttpClientFactory</c> 管理，避免释放后被复用。</para>
-/// <para><b>可重试性：</b>实现应将可重试故障（限流、服务端错误）转换为
-/// <see cref="Exceptions.ModelInvocationException"/> 并附带状态码，
-/// 由上层重试策略决定是否重试。</para>
-/// </remarks>
 public interface IChatModel
 {
     /// <summary>

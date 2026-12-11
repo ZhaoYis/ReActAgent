@@ -6,12 +6,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 进程内实现的时任务登记表。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只登记与查询任务，不执行任务。</para>
-/// <para><b>存活期限：</b>登记项在 存活期限（默认 6 小时） 后过期，
-/// 过期任务被清理——任务号不应永久占用内存。</para>
-/// <para><b>线程安全：</b>本实现可被并发登记与查询。</para>
-/// </remarks>
 public sealed class InMemoryJobRegistry : IJobRegistry
 {
     private readonly Dictionary<string, JobInfo> _jobs = new(StringComparer.Ordinal);

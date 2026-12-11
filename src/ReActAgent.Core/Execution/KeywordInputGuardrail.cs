@@ -5,13 +5,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 按关键词清单拒绝用户输入的准入护栏。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只做关键词匹配，不做语义理解；
-/// 适合拦截明显越界的话题（例如宿主不允许讨论的敏感领域）。</para>
-/// <para><b>匹配口径：</b>忽略大小写；命中任意一个关键词即拒绝。</para>
-/// <para><b>失败条件：</b>不抛异常——命中即拒绝，未命中即放行。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public sealed class KeywordInputGuardrail : IInputGuardrail
 {
     private readonly IReadOnlyList<string> _keywords;

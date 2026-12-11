@@ -5,13 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象可被委派的子代理集合。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只负责"按名字找到子代理"与"列出可用子代理"，
-/// 不负责编排，也不负责决定何时委派——那是调用方与模型的事。</para>
-/// <para><b>契约：</b>解析不存在的名字时抛出
-/// <see cref="Exceptions.ToolNotFoundException"/>。</para>
-/// <para><b>线程安全：</b>实现必须允许并发调用。</para>
-/// </remarks>
 public interface ISubAgentRegistry
 {
     /// <summary>

@@ -11,11 +11,6 @@ using ReActAgent.Tools.Skills;
 /// <summary>
 /// 提供提示词构建器的装配入口。
 /// </summary>
-/// <remarks>
-/// <para><b>顺序约定：</b>用 <c>Replace</c> 覆盖默认实现，
-/// 保证容器里只留一个提示词构建器。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 internal static class PromptExtensions
 {
     /// <summary>

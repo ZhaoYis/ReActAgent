@@ -3,17 +3,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象把文本转换为向量的能力。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>本端口只负责\"文本 → 向量\"，
-/// 不包含文档切分、向量存储与相似度检索——那三件事各有独立的抽象，
-/// 混在一起会让端口无法被单独替换与测试。</para>
-/// <para><b>契约：</b>实现必须保证同一模型下的向量维度一致；
-/// 调用方需要自行保证同一个存储里不混用不同模型的向量。</para>
-/// <para><b>幂等性：</b>同一段文本重复调用应得到相同向量。</para>
-/// <para><b>线程安全：</b>实现必须允许并发调用。</para>
-/// <para><b>失败语义：</b>网络或协议异常应抛出
-/// <see cref="Exceptions.ModelInvocationException"/> 或 <see cref="Exceptions.ProtocolException"/>。</para>
-/// </remarks>
 public interface IEmbeddingModel
 {
     /// <summary>

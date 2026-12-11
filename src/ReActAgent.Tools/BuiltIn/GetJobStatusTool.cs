@@ -22,11 +22,6 @@ public sealed record JobStatusParameters
 /// <summary>
 /// 查询长时任务状态的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>作用：</b>让模型在后续轮次里查询后台任务的进度与结果。</para>
-/// <para><b>副作用：</b>无。只读登记表。</para>
-/// <para><b>失败条件：</b>任务号为空或查不到时抛出 <see cref="ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
 {

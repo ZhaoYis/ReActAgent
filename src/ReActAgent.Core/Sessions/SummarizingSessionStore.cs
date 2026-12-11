@@ -8,16 +8,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 在会话写入时把早期对话压缩为摘要的存储装饰器。
 /// </summary>
-/// <remarks>
-/// <para><b>职责：</b>包装另一个 <see cref="ISessionStore"/>，
-/// 在会话消息条数超过阈值时，把最早的一段对话交给
-/// <see cref="IMessageSummarizer"/> 压缩成一条摘要消息后再落盘。</para>
-/// <para><b>边界安全：</b>压缩点必须落在回合边界上，
-/// 否则被保留的后半段会出现"tool 消息找不到对应调用请求"的非法序列。</para>
-/// <para><b>失败降级：</b>摘要失败时退化为"直接丢弃最早的完整回合"，
-/// 会话继续可用，只损失细节，不抛异常中断流程。</para>
-/// <para><b>线程安全：</b>本类无可变状态，委托给内层存储的并发语义。</para>
-/// </remarks>
 public sealed class SummarizingSessionStore : ISessionStore
 {
     /// <summary>

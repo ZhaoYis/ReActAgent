@@ -12,14 +12,6 @@ namespace ReActAgent.OpenAI;
 /// <summary>
 /// 基于 OpenAI 标准协议（<c>/v1/embeddings</c>）的向量化实现。
 /// </summary>
-/// <remarks>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// <para><b>资源所有权：</b>本类不持有也不释放 <see cref="HttpClient"/>，
-/// 该客户端由 <c>IHttpClientFactory</c> 管理。</para>
-/// <para><b>失败语义：</b>服务端返回错误状态码时抛出
-/// <see cref="ModelInvocationException"/> 并附带状态码，
-/// 响应体无法解析时抛出 <see cref="ProtocolException"/>。</para>
-/// </remarks>
 public sealed class OpenAiEmbeddingModel : IEmbeddingModel
 {
     /// <summary>

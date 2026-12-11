@@ -5,12 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象 ReAct 轨迹的输出目标。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现必须是非阻塞的：轨迹输出不应显著拖慢 Agent 主循环。</para>
-/// <para><b>线程安全：</b>实现必须允许被并发调用。</para>
-/// <para><b>失败语义：</b>轨迹输出失败不得影响 Agent 主流程，
-/// 实现应自行吞掉输出异常（或由 Agent 侧兜底捕获）。</para>
-/// </remarks>
 public interface ITraceSink
 {
     /// <summary>

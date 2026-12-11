@@ -3,12 +3,6 @@ namespace ReActAgent.Core.Soul;
 /// <summary>
 /// 配置智能体人设的来源与内容。
 /// </summary>
-/// <remarks>
-/// <para>对应配置文件的 <c>Soul</c> 段。人设是<b>系统级</b>配置：
-/// 同一套配置下的所有会话共享同一份人设，不随会话变化。</para>
-/// <para>取值优先级：<c>Path</c> 指向的文件 &gt; 内置人设。</para>
-/// <para>人设的名字不单独配置：它写在人设正文里，改文件即可换名字。</para>
-/// </remarks>
 public sealed class SoulOptions
 {
     /// <summary>

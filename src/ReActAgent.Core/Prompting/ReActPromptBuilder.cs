@@ -9,13 +9,6 @@ namespace ReActAgent.Core.Prompting;
 /// <summary>
 /// 默认的系统提示词构建器。
 /// </summary>
-/// <remarks>
-/// <para>提示词随推理模式而变：原生工具调用模式下工具清单由协议字段传递，
-/// 提示词只需说明工作准则；文本协议模式下工具清单与调用格式必须写进提示词，
-/// 因为模型只能看到纯文本。</para>
-/// <para>提示词只回答"怎么做事"；智能体是谁由灵魂片段负责，
-/// 二者由 <c>ReActAgent</c> 组装时拼接。</para>
-/// </remarks>
 public sealed class ReActPromptBuilder : IPromptBuilder
 {
     private readonly ReActMode _mode;

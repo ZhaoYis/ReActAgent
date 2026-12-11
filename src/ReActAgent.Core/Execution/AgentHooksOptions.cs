@@ -3,10 +3,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 配置生命周期钩子的异常处理策略。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>Hooks</c> 段。钩子由宿主实现，其异常不应中断 Agent 流程，
-/// 但不同宿主对"宁缺毋滥"的要求不同，因此把策略做成可配置。
-/// </remarks>
 public sealed class AgentHooksOptions
 {
     /// <summary>

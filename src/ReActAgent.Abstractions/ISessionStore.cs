@@ -5,12 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象会话状态的持久化存储。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现必须保证同一 <c>sessionId</c> 的读改写是原子的，
-/// 避免并发续接同一会话时丢失消息。</para>
-/// <para><b>生命周期：</b>实现需自行定义过期与容量淘汰策略。</para>
-/// <para><b>线程安全：</b>实现必须允许并发访问。</para>
-/// </remarks>
 public interface ISessionStore
 {
     /// <summary>

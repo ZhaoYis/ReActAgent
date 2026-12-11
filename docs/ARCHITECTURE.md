@@ -4,24 +4,14 @@
 
 ## 1. 分层与依赖
 
-```
-┌────────────────────────────────────────────────────────────┐
-│  ReActAgent.Cli         演示宿主：渲染、交互、命令行参数       │
-│  ReActAgent.Hosting     服务宿主：进程装配与 HTTP 接口装配     │
-├────────────────────────────────────────────────────────────┤
-│  ReActAgent.Hosting.Shared  宿主共用装配库（能力装配）        │
-├────────────────────────────────────────────────────────────┤
-│  ReActAgent.HttpApi     HTTP API 层（Controller / Swagger）  │
-├────────────────────────────────────────────────────────────┤
-│  ReActAgent.Mcp         MCP 客户端（官方 SDK 适配层）        │
-│  ReActAgent.Tools       内置工具 + 注册表 + Schema          │
-├────────────────────────────────────────────────────────────┤
-│  ReActAgent.Core        ReAct 循环 / 策略 / 终止 / 记忆     │
-├────────────────────────────────────────────────────────────┤
-│  ReActAgent.OpenAI      协议适配（DTO / 映射 / HTTP / SSE）  │
-├────────────────────────────────────────────────────────────┤
-│  ReActAgent.Abstractions 领域模型 + 端口 + 异常（零依赖）     │
-└────────────────────────────────────────────────────────────┘
+```text
+组合根：ReActAgent.Cli ───────┐
+         ReActAgent.Hosting ──┼──> ReActAgent.Hosting.Shared
+                              └──> ReActAgent.HttpApi（仅 Hosting）
+
+ReActAgent.Hosting.Shared ──> Core / OpenAI / Tools / Mcp / Abstractions
+ReActAgent.HttpApi ─────────> Core / Abstractions
+Core / OpenAI / Tools / Mcp ─> Abstractions
 ```
 
 **为什么这样分？**

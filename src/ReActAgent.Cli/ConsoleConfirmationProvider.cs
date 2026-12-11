@@ -6,14 +6,6 @@ namespace ReActAgent.Cli;
 /// <summary>
 /// 基于控制台输入的人工确认器。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>有。会阻塞当前线程读取标准输入，直到用户给出答复。</para>
-/// <para><b>使用前提：</b>只能在交互式终端中注册。
-/// 输入被重定向时读取会立即返回空内容，判定结果不可预期；
-/// 因此宿主在非交互环境下应继续使用默认的拒绝实现。</para>
-/// <para><b>线程安全：</b>确认提示串行化：多个工具并行完成时，
-/// 提示必须依次出现，否则用户无法判断自己在批准哪一次调用。</para>
-/// </remarks>
 public sealed class ConsoleConfirmationProvider : IConfirmationProvider
 {
     private readonly SemaphoreSlim _gate = new(1, 1);

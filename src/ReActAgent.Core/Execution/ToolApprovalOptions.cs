@@ -3,9 +3,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 配置工具执行前的审批策略。
 /// </summary>
-/// <remarks>
-/// <para>对应配置文件的 <c>Approval</c> 段。</para>
-/// </remarks>
 public sealed class ToolApprovalOptions
 {
     /// <summary>

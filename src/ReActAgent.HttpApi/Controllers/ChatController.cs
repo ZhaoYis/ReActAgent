@@ -12,12 +12,6 @@ namespace ReActAgent.HttpApi.Controllers;
 /// <summary>
 /// 提供对话相关的 HTTP 接口。
 /// </summary>
-/// <remarks>
-/// <para><b>端点：</b><c>POST /chat</c> 同步返回；<c>POST /chat/stream</c> 以 SSE 推送。</para>
-/// <para><b>失败语义：</b>输入为空返回 400；模型调用失败返回 502 并附上原因，
-/// 不返回空 200——空成功会让调用方误以为任务已完成。</para>
-/// <para><b>线程安全：</b>控制器为瞬时实例，不持有可变状态，可并发处理请求。</para>
-/// </remarks>
 [ApiController]
 [Route("chat")]
 public sealed class ChatController : ControllerBase

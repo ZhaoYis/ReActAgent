@@ -10,20 +10,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 基于文件系统的会话存储实现。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>让会话在进程退出后依然可续接，弥补
-/// <see cref="InMemorySessionStore"/> 进程退出即丢失的短板。</para>
-/// <para><b>文件名安全：</b>会话标识不直接参与路径拼接——
-/// 文件名由"可读前缀 + 会话标识的 SHA-256 摘要"组成，
-/// 因此标识中的 <c>../</c>、绝对路径等构造无法逃逸存储目录。</para>
-/// <para><b>原子写：</b>先写临时文件再原子替换目标文件，
-/// 进程崩溃时目标文件要么是旧版本、要么是新版本，不会出现半截 JSON。</para>
-/// <para><b>线程与进程安全：</b>同一会话的读改写由进程内锁条带与
-/// 跨进程文件锁共同串行化，满足 <see cref="ISessionStore"/> 的原子性契约。</para>
-/// <para><b>失败语义：</b>文件损坏、版本过新、空间不足等一律抛出
-/// <see cref="SessionStorageException"/>，绝不静默当成空会话——
-/// 静默降级会让用户的整段历史凭空消失。</para>
-/// </remarks>
 public sealed class FileSystemSessionStore : ISessionStore
 {
     private readonly string _rootPath;

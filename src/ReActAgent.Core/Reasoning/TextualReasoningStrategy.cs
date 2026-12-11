@@ -10,14 +10,6 @@ namespace ReActAgent.Core.Reasoning;
 /// <summary>
 /// 基于经典文本协议（Thought/Action/Observation）的推理策略。
 /// </summary>
-/// <remarks>
-/// <para><b>提示词格式：</b>依赖 <c>Thought:</c> / <c>Action:</c> / <c>Action Input:</c> /
-/// <c>Final Answer:</c> 四个关键字，具体格式由 <c>ReActPromptBuilder</c> 在系统提示词中给出。</para>
-/// <para><b>适用模型能力：</b>面向不支持 function calling 的模型；
-/// 参数需要从自然语言中解析，因此对脏输出的容忍度要求更高。</para>
-/// <para><b>解析失败的降级：</b>模型既未给出 Action 也未给出 Final Answer 时，
-/// 返回 <see cref="ReasoningStepKind.Unknown"/>，由 Agent 回填一条格式纠正提示后继续下一轮。</para>
-/// </remarks>
 public sealed class TextualReasoningStrategy : IReasoningStrategy
 {
     private readonly IChatModel _model;

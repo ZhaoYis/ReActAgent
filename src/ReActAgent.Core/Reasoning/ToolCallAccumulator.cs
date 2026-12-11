@@ -5,15 +5,6 @@ namespace ReActAgent.Core.Reasoning;
 /// <summary>
 /// 聚合流式响应中分散的工具调用分片，还原出完整的工具调用。
 /// </summary>
-/// <remarks>
-/// <para><b>协议约定：</b>流式响应会把一次工具调用拆成多个分片下发，
-/// 同一调用的所有分片共享 <see cref="ToolCallDelta.Index"/>：</para>
-/// <list type="bullet">
-///   <item><description><c>id</c> 与 <c>function.name</c> 通常仅首个分片携带；</description></item>
-///   <item><description><c>function.arguments</c> 是增量片段，必须按顺序拼接而非覆盖。</description></item>
-/// </list>
-/// <para>参数未聚合完整就执行工具，会拿到半截 JSON，导致解析失败或参数错位。</para>
-/// </remarks>
 public sealed class ToolCallAccumulator
 {
     private readonly Dictionary<int, MutableToolCall> _calls = [];

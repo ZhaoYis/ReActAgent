@@ -3,11 +3,6 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 域名白名单的匹配规则。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>把"某个主机名是否在允许列表内"集中到一处，
-/// 避免每个联网工具各写一份、各漏一种写法。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 internal static class HostAllowlist
 {
     /// <summary>

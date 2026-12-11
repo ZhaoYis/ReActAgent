@@ -9,17 +9,6 @@ namespace ReActAgent.Core.Resilience;
 /// <summary>
 /// 按顺序在多个模型客户端之间做故障转移的装饰器。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只负责"主模型不可用时换下一个"，
-/// 不改变请求内容，也不改变重试策略——同一模型上的重试仍由
-/// <see cref="IRetryPolicy"/> 负责。</para>
-/// <para><b>切换条件：</b>只对可重试故障切换（限流 429、服务端错误 5xx、
-/// 网络异常）。鉴权失败、参数错误等 4xx 不切换：
-/// 换一台机器大概率得到同样的错误，只会掩盖真实原因。</para>
-/// <para><b>流式约束：</b>流式调用只有在**尚未产出任何分片**时才能切换；
-/// 已经吐出内容后再换模型会把两段回答拼在一起，比失败更糟。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public sealed class FallbackChatModel : IChatModel
 {
     private readonly IReadOnlyList<IChatModel> _models;

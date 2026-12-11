@@ -7,11 +7,6 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 把多个工具注册表合并为一个。
 /// </summary>
-/// <remarks>
-/// 合并后的查找按注册顺序进行：先命中者胜出。
-/// 当多个来源注册了同名工具时，先注册的来源优先——
-/// 这样本地内置工具可以覆盖远端 MCP 服务器的同名工具。
-/// </remarks>
 public sealed class CompositeToolRegistry : IToolRegistry
 {
     private readonly IReadOnlyList<IToolRegistry> _registries;

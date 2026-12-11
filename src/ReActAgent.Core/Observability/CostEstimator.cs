@@ -5,14 +5,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把 token 用量换算成估算费用。
 /// </summary>
-/// <remarks>
-/// <para>本实现只做估算：单价表来自配置或内置默认值，
-/// 厂商计费规则（阶梯价、缓存命中折扣、批处理折扣）并未纳入，
-/// 因此结果只能用于量级判断，不能当作账单。</para>
-/// <para>查不到单价时返回 <see langword="null"/> 而不是 0：
-/// "免费"与"未知"是两件完全不同的事，混为一谈会让成本报告失去意义。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public sealed class CostEstimator
 {
     /// <summary>

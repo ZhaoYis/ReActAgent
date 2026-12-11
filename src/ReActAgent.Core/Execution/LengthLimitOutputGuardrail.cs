@@ -5,11 +5,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 限制模型输出长度的校验护栏。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只检查长度，不判断内容质量。</para>
-/// <para><b>失败条件：</b>不抛异常——超长即拒绝，未超长即放行。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public sealed class LengthLimitOutputGuardrail : IOutputGuardrail
 {
     /// <summary>

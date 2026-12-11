@@ -5,10 +5,6 @@ namespace ReActAgent.Core;
 /// <summary>
 /// 配置 ReAct 循环的运行参数。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>Agent</c> 段。所有参数均可通过配置覆盖，
-/// 代码内默认值面向"稳定、低成本、不产生副作用"的通用场景。
-/// </remarks>
 public sealed class AgentOptions
 {
     /// <summary>

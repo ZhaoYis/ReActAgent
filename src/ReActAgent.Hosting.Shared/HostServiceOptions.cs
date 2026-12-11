@@ -7,11 +7,6 @@ using ReActAgent.OpenAI;
 /// <summary>
 /// 描述宿主与共用装配之间的差异点。
 /// </summary>
-/// <remarks>
-/// <para><b>边界：</b>本类型只承载"由宿主自己决定"的部分；
-/// 公共部分（工具来源、记忆、护栏、配置段绑定）由共用装配统一负责。</para>
-/// <para><b>线程安全：</b>本类型在装配期使用一次，之后不再修改。</para>
-/// </remarks>
 public sealed class HostServiceOptions
 {
     /// <summary>

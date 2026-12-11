@@ -19,10 +19,6 @@ public sealed record DateTimeParameters
 /// <summary>
 /// 查询当前时间的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>无。只读取系统时钟，不写任何外部资源。</para>
-/// <para><b>失败条件：</b>时区标识非法时抛出 <see cref="Abstractions.Exceptions.ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class DateTimeTool : ToolBase<DateTimeParameters>, IToolRiskMetadata
 {

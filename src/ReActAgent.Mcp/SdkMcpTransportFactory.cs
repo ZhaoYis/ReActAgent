@@ -6,13 +6,6 @@ namespace ReActAgent.Mcp;
 /// <summary>
 /// 基于官方 MCP SDK 的传输工厂。
 /// </summary>
-/// <remarks>
-/// <para>stdio 走 <see cref="StdioClientTransport"/>，HTTP 走 <see cref="HttpClientTransport"/>：
-/// 后者默认自动探测（优先 Streamable HTTP，服务端不支持时回退 SSE），
-/// 并支持会话恢复、附加请求头与 OAuth。</para>
-/// <para>子进程的 stderr 由 SDK 持续读取并保留最近若干行，
-/// 不会出现"服务端写日志把管道写满导致进程卡死"的问题。</para>
-/// </remarks>
 internal sealed class SdkMcpTransportFactory : IMcpTransportFactory
 {
     /// <summary>

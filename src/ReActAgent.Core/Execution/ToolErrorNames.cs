@@ -3,12 +3,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 工具执行失败的稳定错误身份。
 /// </summary>
-/// <remarks>
-/// <para>这些标识会写入轨迹，用于统计与告警；
-/// 一旦发布即视为对外契约，不随文案调整而改变。</para>
-/// <para>面向用户的说明在工具结果正文里，与本标识分离：
-/// 标识供机器消费，说明供人和模型阅读。</para>
-/// </remarks>
 public static class ToolErrorNames
 {
     /// <summary>

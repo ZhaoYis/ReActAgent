@@ -6,10 +6,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 把授权记录存放在会话元数据中的实现。
 /// </summary>
-/// <remarks>
-/// <para><b>并发：</b>授权记录的读写通过会话存储的原子更新接口完成，
-/// 并发授权不会互相覆盖。</para>
-/// </remarks>
 public sealed class SessionMetadataGrantStore : IToolGrantStore
 {
     /// <summary>

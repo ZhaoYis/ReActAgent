@@ -5,9 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象系统提示词的构建方式。
 /// </summary>
-/// <remarks>
-/// <b>契约：</b>实现必须返回非空文本；返回的提示词会被作为消息历史的第一条系统消息注入。
-/// </remarks>
 public interface IPromptBuilder
 {
     /// <summary>

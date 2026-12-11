@@ -3,10 +3,6 @@ namespace ReActAgent.Abstractions.Models;
 /// <summary>
 /// 表示一条对话消息。
 /// </summary>
-/// <remarks>
-/// 该类型是不可变值对象：所有属性均为 <c>init</c> 只读，
-/// 集合属性对外暴露为只读视图，外部无法篡改已构造的消息。
-/// </remarks>
 public sealed record ChatMessage
 {
     /// <summary>

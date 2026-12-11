@@ -13,15 +13,51 @@ using ReActAgent.OpenAI;
 /// <summary>
 /// 提供宿主共用的能力装配入口。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>本类型只负责"能力怎么装进容器"，
-/// 不负责进程入口、日志呈现与端点定义。</para>
-/// <para><b>顺序约定：</b>覆盖型注册（工具注册表、提示词构建器、模型客户端）
-/// 一律用 <c>Replace</c>，保证容器里只留一个实现。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 public static class HostExtensions
 {
+    /// <summary>
+    /// 异步建立 MCP 工具来源并装配宿主共用的全部能力。
+    /// </summary>
+    /// <param name="services">待装配的服务集合。</param>
+    /// <param name="configuration">配置根对象。</param>
+    /// <param name="loggerFactory">MCP 连接使用的日志工厂。</param>
+    /// <param name="options">宿主差异点；为 <see langword="null"/> 时全部取默认值。</param>
+    /// <param name="ct">用于取消 MCP 连接与工具发现的令牌。</param>
+    /// <returns>已建立并由调用方负责异步释放的 MCP 工具注册表；未启用或未发现工具时为 <see langword="null"/>。</returns>
+    /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="OperationCanceledException">MCP 建立或工具发现期间收到取消请求时抛出。</exception>
+    public static async Task<McpToolRegistry?> AddReActHostServicesAsync(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        ILoggerFactory loggerFactory,
+        HostServiceOptions? options = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        var mcpRegistry = await services
+            .AddMcpToolRegistryAsync(configuration, loggerFactory, ct)
+            .ConfigureAwait(false);
+
+        try
+        {
+            services.AddReActHostServices(configuration, options);
+
+            return mcpRegistry;
+        }
+        catch
+        {
+            if (mcpRegistry is not null)
+            {
+                await mcpRegistry.DisposeAsync().ConfigureAwait(false);
+            }
+
+            throw;
+        }
+    }
+
     /// <summary>
     /// 按配置装配宿主共用的全部能力。
     /// </summary>
@@ -30,7 +66,7 @@ public static class HostExtensions
     /// <param name="options">宿主差异点；为 <see langword="null"/> 时全部取默认值。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <exception cref="ArgumentNullException">任一必填参数为 <see langword="null"/> 时抛出。</exception>
-    public static IServiceCollection AddReActHostServices(
+    internal static IServiceCollection AddReActHostServices(
         this IServiceCollection services,
         IConfiguration configuration,
         HostServiceOptions? options = null)

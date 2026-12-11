@@ -13,10 +13,6 @@ public sealed record SearchResult(string Title, string Url, string Snippet);
 /// <summary>
 /// 解析搜索接口返回的 JSON。
 /// </summary>
-/// <remarks>
-/// <para><b>失败语义：</b>不是合法 JSON 时返回空集合，由工具转成错误观测。</para>
-/// <para><b>线程安全：</b>本类型不可变，静态方法无状态。</para>
-/// </remarks>
 public static class SearchResponseParser
 {
     /// <summary>

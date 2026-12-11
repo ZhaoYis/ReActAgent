@@ -3,10 +3,6 @@ namespace ReActAgent.Abstractions.Exceptions;
 /// <summary>
 /// 表示任务因护栏判定而被拒绝。
 /// </summary>
-/// <remarks>
-/// 护栏命中不是程序错误：输入被准入检查拒绝，或输出被校验拒绝。
-/// 异常中携带判定原因，便于宿主向用户解释"为什么没有结果"。
-/// </remarks>
 public sealed class GuardrailViolationException : ReActException
 {
     /// <summary>

@@ -4,12 +4,6 @@ namespace ReActAgent.Abstractions.Models;
 /// <summary>
 /// 标识轨迹事件的类型。
 /// </summary>
-/// <remarks>
-/// <para>事件类型构成轨迹的封闭词表：落盘与投影都以它为准，
-/// 未在词表内的事实不会出现在轨迹里。</para>
-/// <para>词表一旦发布即视为对外契约：新增类型向后兼容，
-/// 既有类型的语义不允许改变。</para>
-/// </remarks>
 public enum TraceEventType
 {
     /// <summary>
@@ -77,13 +71,6 @@ public enum TraceEventType
 /// <summary>
 /// 表示轨迹中的一条事件。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>事件通道承载步骤无法表达的跨阶段事实——
-/// 轮次边界、模型调用跨度、工具调用与结果的配对、重试尝试与结构化错误。</para>
-/// <para><b>与步骤的关系：</b><see cref="ITraceSink.OnStep"/> 面向"人读的阶段视图"，
-/// 本事件面向"机器读的链路视图"；两者可同时产出，不互相替代。</para>
-/// <para><b>线程安全：</b>本类型是不可变记录，实例一旦创建即不可修改，可安全跨线程传递。</para>
-/// </remarks>
 public sealed record TraceEvent
 {
     /// <summary>

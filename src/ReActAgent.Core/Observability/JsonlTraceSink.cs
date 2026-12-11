@@ -9,16 +9,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把轨迹以 JSON Lines 格式追加写入文件的实现。
 /// </summary>
-/// <remarks>
-/// <para><b>行格式：</b>每行一个 JSON 对象，包含 <c>schemaVersion</c>、<c>seq</c>、
-/// <c>timestamp</c>、<c>type</c> 四个公共字段，其余字段随事件类型变化。
-/// <c>seq</c> 由本写入器分配，保证同一文件内连续递增。</para>
-/// <para><b>写入策略：</b>内容增量频率很高（每个分片一行），若逐行落盘会产生大量写系统调用。
-/// 因此内容增量默认不落盘，步骤与事件记录在写入后立即刷新。</para>
-/// <para><b>安全：</b>写入前按 <see cref="TracingOptions.MaxEventChars"/> 截断文本，
-/// 并按 <see cref="TracingOptions.RedactSecrets"/> 脱敏疑似密钥。</para>
-/// <para>该实现持有文件句柄，需要释放；未释放时数据可能仍停留在缓冲区。</para>
-/// </remarks>
 public sealed class JsonlTraceSink : ITraceSink, IDisposable
 {
     /// <summary>

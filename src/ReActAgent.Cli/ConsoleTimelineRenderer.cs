@@ -7,14 +7,6 @@ namespace ReActAgent.Cli;
 /// <summary>
 /// 把轨迹片段渲染成控制台时间轴。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>回答"这段时间里时间花到哪儿去了"——
-/// 模型在等首字还是在解码、工具占了多久、有没有在重试。</para>
-/// <para><b>诚实性约束：</b>时长未知的片段只画起点标记，不补长度；
-/// 没有数据的维度显示"—"，不用零代替。</para>
-/// <para><b>呈现方式：</b>按类别分泳道，同一泳道内重叠的片段（并行工具）
-/// 自动换行堆叠，保证不互相遮挡。</para>
-/// </remarks>
 internal static class ConsoleTimelineRenderer
 {
     /// <summary>

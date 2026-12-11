@@ -5,13 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象长时任务登记与查询能力。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只负责登记任务与查询状态；
-/// 任务本身怎么执行由工具负责。</para>
-/// <para><b>生命周期：</b>登记项通常有存活期限，
-/// 过期后由实现清理——任务号不应永久占用内存。</para>
-/// <para><b>线程安全：</b>实现必须允许并发登记与查询。</para>
-/// </remarks>
 public interface IJobRegistry
 {
     /// <summary>

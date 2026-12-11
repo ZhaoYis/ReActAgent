@@ -5,12 +5,6 @@ namespace ReActAgent.Core.Workflows;
 /// <summary>
 /// 条件编排：按顺序检查节点条件，执行第一个满足条件的节点。
 /// </summary>
-/// <remarks>
-/// <para><b>适用场景：</b>分诊——先判断问题类型，再交给对应的处理路径。</para>
-/// <para><b>失败语义：</b>没有任何节点满足条件时正常返回空输出，
-/// 不视为错误：分诊结果就是"没有匹配项"。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发执行。</para>
-/// </remarks>
 public sealed class ConditionalWorkflow : IWorkflow
 {
     /// <summary>

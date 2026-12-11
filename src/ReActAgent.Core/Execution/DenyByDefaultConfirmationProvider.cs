@@ -6,11 +6,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 一律拒绝的确认器，用作库的默认实现。
 /// </summary>
-/// <remarks>
-/// <para>存在的理由：审批环节缺失时必须"宁缺毋滥"。
-/// 若默认放行，一次配置遗漏就会让危险工具在无人知晓的情况下执行。</para>
-/// <para>宿主可注册自己的 <see cref="IConfirmationProvider"/> 覆盖本实现。</para>
-/// </remarks>
 public sealed class DenyByDefaultConfirmationProvider : IConfirmationProvider
 {
     /// <summary>

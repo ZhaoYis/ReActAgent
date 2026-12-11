@@ -26,13 +26,6 @@ using CoreReActAgent = ReActAgent.Core.ReActAgent;
 /// <summary>
 /// 提供子代理的装配入口。
 /// </summary>
-/// <remarks>
-/// <para><b>只允许一层：</b>子代理的工具集合**不含委派与转交工具**。
-/// 两个代理互相委派会让成本无界，因此委派只允许一层。</para>
-/// <para><b>同源管控：</b>子代理的工具执行器、护栏、钩子与费用估算器
-/// 都与主 Agent 走同一条装配路径，否则子代理会成为绕过它们的后门。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 internal static class SubAgentExtensions
 {
     /// <summary>
@@ -54,7 +47,7 @@ internal static class SubAgentExtensions
 
         // 子代理：配置里声明名称、职责与系统提示词；实例在首次被委派时才创建。
         var configs = configuration
-            .GetSection(SubAgentOptions.SectionName)
+            .GetSection(SubAgentConfig.SectionName)
             .Get<List<SubAgentConfig>>() ?? [];
 
         if (configs.Count == 0)
@@ -82,31 +75,16 @@ internal static class SubAgentExtensions
     /// <param name="config">子代理配置。</param>
     /// <returns>构造好的子代理。</returns>
     /// <remarks>
-    /// 子代理的工具集合**不含委派与转交工具**：
-    /// 两个代理互相委派会让成本无界，因此委派只允许一层。
+    /// 子代理工具集合不包含委派与转交工具。
     /// </remarks>
     internal static IAgent CreateSubAgent(IServiceProvider provider, SubAgentConfig config)
     {
         var model = provider.GetRequiredService<IChatModel>();
         var agentOptions = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
 
-        var toolRegistries = new List<IToolRegistry>
-        {
-            provider.GetRequiredService<ToolRegistry>(),
-            provider.GetRequiredService<SkillToolRegistry>(),
-        };
+        var tools = new CompositeToolRegistry(ToolExtensions.CreateSharedToolRegistries(provider));
 
-        var mcpRegistry = provider.GetService<McpToolRegistry>();
-
-        if (mcpRegistry is not null)
-        {
-            toolRegistries.Add(mcpRegistry);
-        }
-
-        var tools = new CompositeToolRegistry(toolRegistries);
-
-        // 子代理继承主 Agent 的全部运行参数，只单独覆盖系统提示词。
-        // 逐字段手抄每加一个参数就会漏一个，新增项会静默不生效。
+        // 子代理继承主 Agent 当前所有运行参数，仅单独覆盖系统提示词与名称。
         var options = agentOptions.Clone();
 
         if (!string.IsNullOrWhiteSpace(config.SystemPrompt))
@@ -124,9 +102,7 @@ internal static class SubAgentExtensions
             new ConsecutiveErrorTerminationStrategy(options.MaxConsecutiveErrors),
         ]);
 
-        // 工具执行器与主 Agent 走同一条装配路径：
-        // 宿主钩子、审批策略与会话授权对子代理同样生效，
-        // 否则子代理会成为绕过它们的后门。
+        // 子代理工具执行器使用与主 Agent 相同的钩子、审批策略与会话授权。
         var executor = ToolExecutorFactory.Create(
             provider,
             tools,
@@ -137,8 +113,7 @@ internal static class SubAgentExtensions
                 MaxOutputChars = options.MaxToolOutputChars,
             });
 
-        // 护栏、钩子与费用估算器与主 Agent 同源：
-        // 子代理不该成为绕过关键词拦截与输出长度限制的后门。
+        // 子代理共享主 Agent 的护栏、钩子与费用估算器。
         var collaborators = new AgentCollaborators(
             provider.GetService<IAgentHooks>(),
             provider.GetService<CostEstimator>(),

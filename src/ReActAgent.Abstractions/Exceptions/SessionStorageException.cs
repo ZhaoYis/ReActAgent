@@ -3,12 +3,6 @@ namespace ReActAgent.Abstractions.Exceptions;
 /// <summary>
 /// 表示会话存储在读写过程中发生了无法恢复的错误。
 /// </summary>
-/// <remarks>
-/// 该异常由 <c>ISessionStore</c> 的持久化实现抛出，
-/// 用于区分"存储不可用/数据损坏"与"业务逻辑失败"：
-/// 前者必须让调用方感知（静默当成空会话会丢掉用户的历史对话），
-/// 后者可安全降级。
-/// </remarks>
 public sealed class SessionStorageException : ReActException
 {
     /// <summary>

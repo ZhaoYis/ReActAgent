@@ -5,12 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象工具注册表，向模型提供可用工具的集合。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现必须保证 <see cref="Definitions"/> 中的工具名唯一。</para>
-/// <para><b>线程安全：</b>实现必须允许在 Agent 运行期间被并发读取；
-/// 若支持运行时注册，注册操作需自身保证线程安全。</para>
-/// <para><b>生命周期：</b>注册表通常为进程级单例，工具实例在其存活期间复用。</para>
-/// </remarks>
 public interface IToolRegistry
 {
     /// <summary>

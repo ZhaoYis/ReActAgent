@@ -8,12 +8,6 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 基于内存字典的工具注册表。
 /// </summary>
-/// <remarks>
-/// <para><b>线程安全：</b>注册表的读取是线程安全的；
-/// 若在 Agent 运行期间注册新工具，注册操作本身也保证并发安全。</para>
-/// <para><b>名称唯一：</b>重复注册同名工具会直接抛出异常，
-/// 避免同一名称在不同实现之间产生歧义——模型看到的是扁平的命名空间。</para>
-/// </remarks>
 public sealed class ToolRegistry : IToolRegistry
 {
     private readonly Dictionary<string, ITool> _tools = new(StringComparer.Ordinal);

@@ -8,12 +8,6 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// 承载技能相关工具的注册表。
 /// </summary>
-/// <remarks>
-/// <para><b>存在理由：</b>技能工具与内置工具分属不同的来源，
-/// 但模型看到的是扁平的工具命名空间，因此需要一个可与内置注册表并列组合的注册表。</para>
-/// <para><b>降级：</b>技能未启用时注册表为空，组合后不会给模型带来任何额外工具。</para>
-/// <para><b>线程安全：</b>注册表在构造后不再变化，可并发读取。</para>
-/// </remarks>
 public sealed class SkillToolRegistry : IToolRegistry
 {
     private readonly IReadOnlyList<ITool> _tools;

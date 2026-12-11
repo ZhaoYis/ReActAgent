@@ -3,10 +3,6 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// 配置技能的来源与装载策略。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>Skills</c> 段。默认值取向是"默认关闭"：
-/// 技能正文属于外部输入，未经审阅不应直接进入模型的上下文。
-/// </remarks>
 public sealed class SkillOptions
 {
     /// <summary>

@@ -13,10 +13,6 @@ namespace ReActAgent.Hosting;
 /// <summary>
 /// 服务化宿主的进程入口。
 /// </summary>
-/// <remarks>
-/// 只负责装配与启动：HTTP 接口定义在 <c>ReActAgent.HttpApi</c>，
-/// 真正的能力都在库层，宿主可按自己的需要替换控制器或改用其它部署形态。
-/// </remarks>
 internal static class Program
 {
     /// <summary>
@@ -54,17 +50,10 @@ internal static class Program
             });
         });
 
-        // MCP 工具注册表必须在构建服务容器之前建立：
-        // 工具发现需要建立连接，而容器解析是同步的。
-        // 注册表由宿主持有并释放：它持有各服务器的客户端。
+        // MCP 建立、工具发现与其余服务装配共用一个异步入口。
         await using var mcpRegistry = await builder.Services
-            .AddMcpToolRegistryAsync(builder.Configuration, bootstrapLoggerFactory)
+            .AddReActHostServicesAsync(builder.Configuration, bootstrapLoggerFactory)
             .ConfigureAwait(false);
-
-        // 能力装配由共用库统一完成：模型、工具来源、记忆、护栏、轨迹与配置段绑定。
-        // 宿主只提供自己的差异点——HTTP 接口层。
-        builder.Services.AddReActHostServices(builder.Configuration);
-
         builder.Services.AddReActHttpApi();
         builder.Services.AddReActSwagger();
 

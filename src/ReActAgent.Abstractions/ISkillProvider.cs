@@ -5,14 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象技能来源，向 Agent 提供可用技能的清单与正文。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现必须在整个生命周期内提供稳定的技能集合；
-/// 名单一旦返回就不应再随调用变化，模型据此规划后续行动。</para>
-/// <para><b>线程安全：</b>实现必须允许被并发调用；
-/// 技能清单在启动时构建并缓存，运行期只读。</para>
-/// <para><b>失败语义：</b>单个技能不可用（缺文件、格式非法等）不应导致整体失败，
-/// 实现应跳过该技能并记录告警。</para>
-/// </remarks>
 public interface ISkillProvider
 {
     /// <summary>

@@ -6,13 +6,6 @@ namespace ReActAgent.OpenTelemetry;
 /// <summary>
 /// 把轨迹事件映射为 OTLP 跨度。
 /// </summary>
-/// <remarks>
-/// <para><b>轨迹划分：</b>以 <see cref="TraceEventType.TurnStart"/> 为界划分轨迹：
-/// 每轮开始生成新的 traceId 与"轮次"父跨度，本轮内的其它事件都是它的子跨度。</para>
-/// <para><b>线程安全：</b>本类持有当前轮次的标识，**非线程安全**；
-/// 每个输出目标应独占一个实例，并发执行时建议按执行隔离输出目标。</para>
-/// <para><b>副作用：</b>无；只做映射，不做 I/O。</para>
-/// </remarks>
 public sealed class OtlpEventMapper
 {
     private readonly Func<int, string> _idFactory;

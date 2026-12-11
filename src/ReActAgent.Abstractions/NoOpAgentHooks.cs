@@ -5,10 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 什么都不做的钩子实现，用作默认装配。
 /// </summary>
-/// <remarks>
-/// 存在的意义是让宿主在不实现任何逻辑时也能保持零开销：
-/// Agent 的调用点无需判断"钩子是否存在"。
-/// </remarks>
 public sealed class NoOpAgentHooks : IAgentHooks
 {
     /// <summary>

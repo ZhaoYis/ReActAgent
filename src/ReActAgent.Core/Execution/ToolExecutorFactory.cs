@@ -8,12 +8,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 构造工具执行器，装配执行期需要的全部协作者。
 /// </summary>
-/// <remarks>
-/// <para><b>边界：</b>本类只负责装配，不做业务判断；
-/// 执行期参数（超时、并行、输出截断）由调用方给出，
-/// 因为子代理的参数来自克隆出来的运行参数，与主代理的取值来源不同。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public static class ToolExecutorFactory
 {
     /// <summary>

@@ -5,12 +5,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 会话文件的跨进程排他锁。
 /// </summary>
-/// <remarks>
-/// <para><b>锁文件常驻：</b>锁文件在释放后**不删除**。
-/// 删除会让并发进程各自建出不同的锁文件，从而同时持锁，互斥直接失效。
-/// 锁文件是零字节级的小文件，长期保留的成本可以忽略。</para>
-/// <para><b>线程安全：</b>本类每个实例只对应一次加锁；跨线程共享需由调用方保证。</para>
-/// </remarks>
 internal sealed class SessionFileLock : IDisposable
 {
     /// <summary>

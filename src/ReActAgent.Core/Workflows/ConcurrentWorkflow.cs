@@ -5,13 +5,6 @@ namespace ReActAgent.Core.Workflows;
 /// <summary>
 /// 并行编排：所有节点同时执行，接收同一份输入。
 /// </summary>
-/// <remarks>
-/// <para><b>适用场景：</b>对同一问题的多种视角——分别做评审、查资料、算数据，
-/// 汇总后综合。</para>
-/// <para><b>失败语义：</b>等待全部节点结束后抛出首个异常；
-/// 已完成节点的结果不会返回给调用方。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发执行。</para>
-/// </remarks>
 public sealed class ConcurrentWorkflow : IWorkflow
 {
     /// <summary>

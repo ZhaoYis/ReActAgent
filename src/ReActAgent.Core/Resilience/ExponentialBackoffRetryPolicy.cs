@@ -9,12 +9,6 @@ namespace ReActAgent.Core.Resilience;
 /// <summary>
 /// 指数退避重试策略。
 /// </summary>
-/// <remarks>
-/// <para>退避公式为 <c>base × 2^attempt</c>，并叠加 0 到 25% 的随机抖动：
-/// 抖动用于打散多个并发请求的重试时刻，避免形成尖峰。</para>
-/// <para>默认只对限流（429）、服务端错误（5xx）与无状态码的网络故障重试；
-/// 鉴权失败、参数错误等确定性失败不重试。</para>
-/// </remarks>
 public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
 {
     private readonly int _maxRetries;

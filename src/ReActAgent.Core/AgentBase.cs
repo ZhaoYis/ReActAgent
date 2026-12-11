@@ -12,21 +12,6 @@ namespace ReActAgent.Core;
 /// <summary>
 /// Agent 范式的公共基类。
 /// </summary>
-/// <remarks>
-/// <para>提供与推理范式无关的执行骨架：任务预算、会话读写、消息装配、
-/// 上下文裁剪、结果组装、轨迹发射、钩子通知与重试包装。</para>
-/// <para>范式特有的部分（推理循环、终止判定、工具执行）由子类实现。</para>
-/// <para><b>派生类约定：</b></para>
-/// <list type="number">
-/// <item>RunAsync 与 ResumeAsync 必须经 <see cref="ExecuteTaskAsync"/> 进入：时间预算与超时映射由它负责。</item>
-/// <item>消息历史只经 <see cref="PrepareScopeAsync"/> 获得；本次新增的消息经 <see cref="AppendMessage"/> 追加。</item>
-/// <item>会话写入必须调用 <see cref="CommitSessionAsync"/>，不要绕过它直接写存储。</item>
-/// <item>送模型的消息视图必须经 <see cref="TrimContext"/> 裁剪。</item>
-/// <item>结果用 <see cref="BuildResult"/> 组装，费用估算由它按模型名完成。</item>
-/// <item>最终答案必须经 <see cref="ApplyOutputPoliciesAsync"/> 处理后再写入会话与轨迹。</item>
-/// </list>
-/// <para>线程安全：基类无可变状态；同一会话的并发续接由 <see cref="ISessionStore"/> 保证。</para>
-/// </remarks>
 public abstract class AgentBase : IAgent
 {
     private readonly IRetryPolicy _retryPolicy;
@@ -624,10 +609,6 @@ public abstract class AgentBase : IAgent
     /// <summary>
     /// 本次任务的消息上下文。
     /// </summary>
-    /// <remarks>
-    /// 消息历史由上下文内部持有，对外只读暴露；
-    /// 追加消息经 <see cref="AppendMessage"/> 进行。
-    /// </remarks>
     protected sealed class AgentRunContext
     {
         private readonly List<ChatMessage> _messages;

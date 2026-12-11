@@ -3,10 +3,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 收紧会话文件与目录的访问权限。
 /// </summary>
-/// <remarks>
-/// <para><b>平台差异：</b>Windows 上没有等价的 POSIX 权限位，直接跳过；
-/// 依赖操作系统的访问控制列表。</para>
-/// </remarks>
 internal static class SessionFilePermissions
 {
     /// <summary>

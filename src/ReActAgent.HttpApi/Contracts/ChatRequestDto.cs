@@ -3,9 +3,6 @@ namespace ReActAgent.HttpApi.Contracts;
 /// <summary>
 /// 表示一次对话请求。
 /// </summary>
-/// <remarks>
-/// 请求体字段名采用 camelCase，与 ASP.NET Core 的默认 JSON 命名策略一致。
-/// </remarks>
 public sealed record ChatRequestDto
 {
     /// <summary>

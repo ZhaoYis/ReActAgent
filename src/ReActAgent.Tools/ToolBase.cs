@@ -9,11 +9,6 @@ namespace ReActAgent.Tools;
 /// 提供了参数反序列化与 Schema 生成的工具基类。
 /// </summary>
 /// <typeparam name="TParameters">工具的参数类型。</typeparam>
-/// <remarks>
-/// 派生类只需实现名称、说明与具体的执行逻辑，参数解析由基类统一处理。
-/// 参数反序列化失败时抛出 <see cref="ToolExecutionException"/>，
-/// 由执行器转换为错误观测回喂模型。
-/// </remarks>
 public abstract class ToolBase<TParameters> : ITool
     where TParameters : class
 {

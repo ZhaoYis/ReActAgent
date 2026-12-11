@@ -5,12 +5,6 @@ namespace ReActAgent.Mcp;
 /// <summary>
 /// 抽象 MCP 客户端的创建方式。
 /// </summary>
-/// <remarks>
-/// <para>职责边界：本接口只负责"服务器配置 → 客户端"，不负责连接与工具发现
-/// （那是 <see cref="McpClient"/> 的职责）。</para>
-/// <para>扩展点：宿主可以提供自己的实现来接管客户端的创建过程；
-/// 默认实现基于官方 MCP SDK。</para>
-/// </remarks>
 public interface IMcpClientFactory
 {
     /// <summary>

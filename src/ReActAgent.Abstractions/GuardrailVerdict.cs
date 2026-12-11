@@ -3,11 +3,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 表示一次护栏判定的结果。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>判定必须是同步且无副作用的纯函数式检查，
-/// 便于宿主在测试中直接替换实现。</para>
-/// <para><b>线程安全：</b>实现必须保证并发调用安全。</para>
-/// </remarks>
 public sealed record GuardrailVerdict
 {
     /// <summary>

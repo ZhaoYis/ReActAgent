@@ -10,12 +10,6 @@ namespace ReActAgent.HttpApi.Swagger;
 /// <summary>
 /// 提供 Swagger 文档与 UI 的装配入口。
 /// </summary>
-/// <remarks>
-/// <para><b>挂载条件：</b>仅在 Development 环境挂载。文档会暴露接口结构，
-/// 非开发环境一律不挂载——文档地址返回 404，而不是暴露一个空页面。</para>
-/// <para><b>文档内容：</b>标题、版本与描述在装配时写死，不走配置：
-/// 它们描述的是本 API 自身的形态，不是运行参数。</para>
-/// </remarks>
 public static class SwaggerExtensions
 {
     /// <summary>

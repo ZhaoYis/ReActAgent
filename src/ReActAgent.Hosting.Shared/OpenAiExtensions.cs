@@ -13,11 +13,6 @@ using ReActAgent.OpenAI.Extensions;
 /// <summary>
 /// 提供模型客户端的装配入口。
 /// </summary>
-/// <remarks>
-/// <para><b>顺序约定：</b>先注册协议客户端，再用 <c>Replace</c> 覆盖模型客户端，
-/// 保证容器里只留一个实现。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 internal static class OpenAiExtensions
 {
     /// <summary>

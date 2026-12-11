@@ -6,9 +6,6 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// 不提供任何技能的来源。
 /// </summary>
-/// <remarks>
-/// 技能未启用时使用本实现：既不扫描文件系统，也不向模型暴露任何技能。
-/// </remarks>
 public sealed class EmptySkillProvider : ISkillProvider
 {
     /// <summary>

@@ -36,12 +36,6 @@ public enum TrajectorySegmentKind
 /// <summary>
 /// 表示时间线上的一个可渲染片段。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>把事件流投影成"一段时间内发生了什么"的视图，
-/// 供控制台时间轴与后续的轨迹检查器消费。</para>
-/// <para><b>缺失语义：</b>时长未知时 <see cref="Duration"/> 为 <see langword="null"/>，
-/// 渲染方必须显示为"—"而不是补零。</para>
-/// </remarks>
 public sealed record TrajectorySegment
 {
     /// <summary>

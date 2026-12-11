@@ -6,11 +6,6 @@ namespace ReActAgent.OpenAI;
 /// <summary>
 /// 按配置创建 OpenAI 协议兼容的模型客户端。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>本类型只负责"配置 → 客户端列表"，
-/// 不负责把多个客户端组合成故障转移模型；组合方式由宿主持有的策略决定。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 public static class OpenAiModelClientFactory
 {
     /// <summary>

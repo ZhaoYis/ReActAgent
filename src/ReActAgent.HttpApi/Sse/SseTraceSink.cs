@@ -7,10 +7,6 @@ namespace ReActAgent.HttpApi.Sse;
 /// <summary>
 /// 把轨迹与内容增量写入 SSE 通道的输出目标。
 /// </summary>
-/// <remarks>
-/// <para><b>失败语义：</b>通道已关闭时丢弃事件：客户端断开不应让 Agent 失败。</para>
-/// <para><b>线程安全：</b>本实现可被并发调用。</para>
-/// </remarks>
 public sealed class SseTraceSink : ITraceSink
 {
     private readonly Channel<string> _channel;

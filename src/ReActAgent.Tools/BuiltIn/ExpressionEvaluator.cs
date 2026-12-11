@@ -5,11 +5,6 @@ namespace ReActAgent.Tools.BuiltIn;
 /// <summary>
 /// 计算器工具使用的算术表达式求值器。
 /// </summary>
-/// <remarks>
-/// <para>这是一个递归下降解析器，只支持算术运算：<c>+ - * / % ^</c> 与括号。</para>
-/// <para>刻意不使用 <c>eval</c> 或反射调用：计算器工具的参数直接来自模型输出，
-/// 属于不可信输入，必须在沙箱化的表达式能力内求值。</para>
-/// </remarks>
 internal sealed class ExpressionEvaluator
 {
     private const int MaxLength = 512;

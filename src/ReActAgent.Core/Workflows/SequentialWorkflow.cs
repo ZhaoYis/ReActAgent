@@ -5,11 +5,6 @@ namespace ReActAgent.Core.Workflows;
 /// <summary>
 /// 顺序编排：节点按声明顺序依次执行，每个节点接收上一个节点的输出。
 /// </summary>
-/// <remarks>
-/// <para><b>适用场景：</b>流水线式的处理——先检索、再分析、最后成文。</para>
-/// <para><b>失败语义：</b>任一节点失败立即抛出，后续节点不再执行。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发执行。</para>
-/// </remarks>
 public sealed class SequentialWorkflow : IWorkflow
 {
     /// <summary>

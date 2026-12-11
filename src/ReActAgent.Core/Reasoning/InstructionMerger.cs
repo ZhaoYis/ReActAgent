@@ -5,9 +5,6 @@ namespace ReActAgent.Core.Reasoning;
 /// <summary>
 /// 把附加指令并入系统提示词的工具方法。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>无；只生成新的消息列表，不修改传入的集合。</para>
-/// </remarks>
 internal static class InstructionMerger
 {
     /// <summary>

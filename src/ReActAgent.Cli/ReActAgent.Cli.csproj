@@ -13,9 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
     <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
-    <ProjectReference Include="..\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
-    <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
-    <ProjectReference Include="..\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
 
     <!--
       宿主共用装配库：模型、工具来源、记忆、护栏与轨迹的装配只写一份，

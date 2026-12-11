@@ -12,9 +12,6 @@ namespace ReActAgent.HttpApi.Agents;
 /// <summary>
 /// 按请求创建 Agent 实例。
 /// </summary>
-/// <remarks>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发创建。</para>
-/// </remarks>
 public sealed class HttpApiAgentFactory
 {
     private readonly IReasoningStrategy _strategy;

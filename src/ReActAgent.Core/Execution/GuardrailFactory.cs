@@ -5,12 +5,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 依据运行参数构造配置驱动的默认护栏。
 /// </summary>
-/// <remarks>
-/// <para><b>边界：</b>本工厂只负责“由配置项直接推导”的护栏；
-/// 宿主自行注册的 <see cref="IInputGuardrail"/> / <see cref="IOutputGuardrail"/>
-/// 由各自行使职责把它们与默认护栏合并。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 public static class GuardrailFactory
 {
     /// <summary>

@@ -10,13 +10,6 @@ namespace ReActAgent.Core.Reasoning;
 /// <summary>
 /// 基于原生 function calling 的推理策略。
 /// </summary>
-/// <remarks>
-/// <para><b>提示词格式：</b>不依赖任何私有格式，工具清单通过协议的 <c>tools</c> 字段传递。</para>
-/// <para><b>适用模型能力：</b>要求模型支持 function calling；
-/// 不支持时应改用 <see cref="TextualReasoningStrategy"/>。</para>
-/// <para><b>解析失败的降级：</b>本策略不存在文本解析环节，
-/// 因此没有解析失败的可能；服务端返回协议异常时以异常形式上抛，由 Agent 统一重试。</para>
-/// </remarks>
 public sealed class NativeToolCallStrategy : IReasoningStrategy
 {
     private readonly IChatModel _model;

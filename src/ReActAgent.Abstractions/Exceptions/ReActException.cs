@@ -3,10 +3,6 @@ namespace ReActAgent.Abstractions.Exceptions;
 /// <summary>
 /// ReAct 框架所有异常的基类。
 /// </summary>
-/// <remarks>
-/// 捕获该基类即可区分"框架可预期的失败"与"未预期的编程错误"：
-/// 前者可安全降级（转错误观测回喂模型），后者必须让异常冒泡。
-/// </remarks>
 public class ReActException : Exception
 {
     /// <summary>

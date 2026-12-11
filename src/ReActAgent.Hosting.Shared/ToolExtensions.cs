@@ -13,13 +13,6 @@ using ReActAgent.Tools.Skills;
 /// <summary>
 /// 提供工具来源的装配入口。
 /// </summary>
-/// <remarks>
-/// <para><b>合并顺序：</b>内置工具 → 技能工具 → MCP 工具 → 子代理委派工具。
-/// 前者优先，因此内置工具不会被同名工具覆盖。</para>
-/// <para><b>顺序约定：</b>工具注册表用 <c>Replace</c> 覆盖内置实现，
-/// 保证容器里只留一个合并后的注册表。</para>
-/// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
-/// </remarks>
 internal static class ToolExtensions
 {
     /// <summary>
@@ -47,18 +40,7 @@ internal static class ToolExtensions
 
         services.Replace(ServiceDescriptor.Singleton<IToolRegistry>(provider =>
         {
-            var registries = new List<IToolRegistry>
-            {
-                provider.GetRequiredService<ToolRegistry>(),
-                provider.GetRequiredService<SkillToolRegistry>(),
-            };
-
-            var mcpRegistry = provider.GetService<McpToolRegistry>();
-
-            if (mcpRegistry is not null)
-            {
-                registries.Add(mcpRegistry);
-            }
+            var registries = CreateSharedToolRegistries(provider);
 
             // 委派工具单独放在最后：它只在配置了子代理时存在，
             // 且不应出现在子代理自己的工具集合里。
@@ -73,5 +55,23 @@ internal static class ToolExtensions
         }));
 
         return services;
+    }
+
+    internal static List<IToolRegistry> CreateSharedToolRegistries(IServiceProvider provider)
+    {
+        var registries = new List<IToolRegistry>
+        {
+            provider.GetRequiredService<ToolRegistry>(),
+            provider.GetRequiredService<SkillToolRegistry>(),
+        };
+
+        var mcpRegistry = provider.GetService<McpToolRegistry>();
+
+        if (mcpRegistry is not null)
+        {
+            registries.Add(mcpRegistry);
+        }
+
+        return registries;
     }
 }

@@ -25,19 +25,6 @@ public sealed record WebSearchParameters
 /// <summary>
 /// 检索外部资料的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>作用：</b>把模型无法凭空知道的事实交给外部检索。
-/// 搜索服务的形态由配置决定（端点 + 可选凭据），
-/// 解析器容忍常见的返回结构差异。</para>
-/// <para><b>副作用：</b>有。发起外部网络请求，只读不写。</para>
-/// <para><b>权限与路径约束：</b>目标端点必须命中 <see cref="ToolOptions.AllowedHosts"/> 白名单，
-/// 协议只能是 http 或 https；白名单为空时本工具不注册。
-/// <b>重定向的每一跳都会重新校验域名与协议</b>——自动跟随重定向会让白名单内的站点
-/// 把请求引到白名单之外，而搜索凭据就挂在请求头上。</para>
-/// <para><b>失败条件：</b>查询为空、端点未配置、域名不在白名单、重定向指向白名单之外的域名、
-/// 超时或网络异常时抛出 <see cref="ToolExecutionException"/>，
-/// 由执行器转换为错误观测回喂模型。</para>
-/// </remarks>
 [Tool]
 public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMetadata
 {

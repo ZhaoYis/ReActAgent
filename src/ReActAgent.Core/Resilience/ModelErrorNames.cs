@@ -5,12 +5,6 @@ namespace ReActAgent.Core.Resilience;
 /// <summary>
 /// 模型调用失败的稳定错误身份。
 /// </summary>
-/// <remarks>
-/// <para>这些标识会写入轨迹，用于统计与告警；
-/// 一旦发布即视为对外契约，不随文案调整而改变。</para>
-/// <para>分类只依据异常类型与 HTTP 状态码，不解析错误正文：
-/// 正文由各服务商自由撰写，不能作为分类依据。</para>
-/// </remarks>
 public static class ModelErrorNames
 {
     /// <summary>

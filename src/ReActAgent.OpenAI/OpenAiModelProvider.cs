@@ -7,11 +7,6 @@ namespace ReActAgent.OpenAI;
 /// <summary>
 /// OpenAI 兼容协议的模型提供方实现。
 /// </summary>
-/// <remarks>
-/// 该提供方产出的模型均支持流式输出；是否支持原生工具调用由调用画像决定：
-/// 不同服务对 function calling 的支持程度不一，因此通过
-/// <see cref="ModelProfile"/> 上的能力声明来表达。
-/// </remarks>
 public sealed class OpenAiModelProvider : IModelProvider
 {
     private readonly IHttpClientFactory _httpClientFactory;

@@ -1103,7 +1103,7 @@ AGENTS.md §5 的 P1 与 P7 早就规定：注释只写当前职责、边界与�
 
 | 旧 | 新 | 方法 |
 |---|---|---|
-| `HostComposition` | `HostExtensions` | `AddReActHostServices` |
+| `HostComposition` | `HostExtensions` | `AddReActHostServicesAsync` |
 | `OpenAiComposition` | `OpenAiExtensions` | `AddOpenAiModelClient` |
 | `ToolComposition` | `ToolExtensions` | `AddAgentTools` |
 | `PromptComposition` | `PromptExtensions` | `AddSkillAwarePromptBuilder` |
@@ -1112,8 +1112,9 @@ AGENTS.md §5 的 P1 与 P7 早就规定：注释只写当前职责、边界与�
 | `McpComposition` | `McpExtensions` | `AddMcpToolRegistryAsync` |
 | `ConfigurationSectionBinder` | `ConfigurationExtensions` | `AddConfigurationSections` |
 
-`HostCompositionOptions` 更名为 `HostServiceOptions`；MCP 注册表不再经选项传递，
-改为注册进容器由工具来源解析。
+共用入口由 `AddReActHostServicesAsync` 提供：它先建立并发现 MCP 工具，
+再完成其余宿主能力装配。底层同步装配与 MCP 装配方法仅供共用库内部及测试使用，
+宿主通过单一公开入口完成完整装配。
 
 ### 29.2 一处需要实测才能定下来的语义
 
@@ -1133,5 +1134,44 @@ MCP 注册表的释放责任在三种注册方式下行为完全不同（均已�
 - 构建零警告；`dotnet format --verify-no-changes` 与
   `dotnet format analyzers --verify-no-changes` 均通过；密钥扫描无命中。
 - 单元测试 762 条全绿；集成测试 8 条全绿。
+### 29.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 与
+  `dotnet format analyzers --verify-no-changes` 均通过；密钥扫描无命中。
+- 单元测试 762 条全绿；集成测试 8 条全绿。
 - 手工验证：两个宿主均可见 6 个 `mcp__weather-query__*` 工具；
   进程退出时 MCP 客户端正常释放（SDK 日志出现 `message processing canceled`）。
+
+## 30. 修复共用装配评审项（2026-12 第 10 轮）
+
+### 30.1 统一异步装配入口
+
+新增 `IServiceCollection.AddReActHostServicesAsync`：MCP 连接、工具发现与其余宿主能力
+在同一个异步入口完成，CLI 与 Hosting 均调用该入口。底层 `AddMcpToolRegistryAsync`
+及同步 `AddReActHostServices` 收为内部方法，避免宿主漏调 MCP 步骤。
+MCP 初始化支持 `CancellationToken`；取消时由注册表工厂释放已建立的客户端后重新抛出。
+未发现工具的注册表也会在返回空结果前异步释放。
+
+### 30.2 工具来源与配置
+
+- 主 Agent 与子代理共用同一段内置工具、技能工具、MCP 工具注册表组合逻辑；
+  子代理仍不接入委派工具。
+- 删除仅持有配置段常量的 `SubAgentOptions`，将配置段名称放到 `SubAgentConfig`。
+- CLI、Hosting 删除经 `Hosting.Shared` 传递的冗余实现层直接引用。
+- 架构图改为依赖箭头，明确 `Hosting.Shared` 不引用 `HttpApi`。
+
+### 30.3 类级注释清理
+
+删除源码类型声明上的 `<remarks>` 说明段，包括职责边界、顺序约定、线程安全与设计缘由；
+成员级文档继续记录参数、返回值、失败条件及具体行为契约。`TokenEstimator` 的估算口径
+移到 `EstimateText` 方法文档，说明每字符折算规则与用途。`AGENTS.md` §5.9 同步调整，
+要求将成员契约写在相关成员处，不在类型级 remarks 重复说明。
+
+### 30.4 验证
+
+- `dotnet build` 零警告、零错误；全量单元测试 764 条与集成测试 8 条通过。
+- `dotnet format --verify-no-changes`、`dotnet format analyzers --verify-no-changes` 通过；
+  密钥扫描无命中，覆盖率脚本全部达标（Core 89.03%、MCP 84.47%、Tools 84.85%、
+  OpenAI 85.11%、Hosting.Shared 84.29%）。
+- CLI 工具清单发现 6 个 MCP 工具；Hosting `/health` 返回 `{"status":"ok"}`，
+  进程正常关闭并记录 MCP `message processing canceled`。

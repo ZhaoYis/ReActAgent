@@ -22,11 +22,6 @@ public sealed record CalculatorParameters
 /// <summary>
 /// 计算数学表达式求值结果的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>无。工具只做纯计算，不读写任何外部资源。</para>
-/// <para><b>失败条件：</b>表达式语法非法、含非法字符或除以零时抛出
-/// <see cref="ToolExecutionException"/>，由执行器转为错误观测。</para>
-/// </remarks>
 [Tool]
 public sealed class CalculatorTool : ToolBase<CalculatorParameters>, IToolRiskMetadata
 {

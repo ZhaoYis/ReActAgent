@@ -5,12 +5,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 估算文本与消息占用的 token 数。
 /// </summary>
-/// <remarks>
-/// <para><b>估算口径：</b>启发式，不做真实分词——真实分词依赖厂商词表，
-/// 本项目不绑定任何厂商（C# 14 通用库定位，见 AGENTS.md §3）。
-/// 估算值只用于"是否接近上限"的判断，不用于计费。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 public sealed class TokenEstimator
 {
     /// <summary>
@@ -37,6 +31,7 @@ public sealed class TokenEstimator
     /// </summary>
     /// <param name="text">待估算的文本；为 <see langword="null"/> 或空白时返回 0。</param>
     /// <returns>估算出的 token 数。</returns>
+    /// <remarks>中日韩字符按每字约 1 token 估算，其它字符每 4 字符约 1 token；结果仅用于上下文裁剪，不用于计费。</remarks>
     public int EstimateText(string? text)
     {
         if (string.IsNullOrEmpty(text))

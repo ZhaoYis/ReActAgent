@@ -44,16 +44,6 @@ public sealed record HttpRequestParameters
 /// <summary>
 /// 发起 HTTP 请求以获取外部信息的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>有。会对外部服务发起网络请求；
-/// 默认只使用 GET 与 HEAD，避免对第三方产生不可逆的副作用。</para>
-/// <para><b>权限与路径约束：</b>目标域名必须在白名单内，且协议只能是 http 或 https；
-/// <b>重定向的每一跳都会重新校验域名、协议与方法白名单</b>——
-/// 自动跟随重定向会让白名单内的站点把请求引到白名单之外，等于绕过白名单；
-/// 响应体会被截断以控制上下文体积。</para>
-/// <para><b>失败条件：</b>URL 非法、域名不在白名单、重定向指向白名单之外的域名、
-/// 请求超时或网络异常时抛出 <see cref="ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadata
 {

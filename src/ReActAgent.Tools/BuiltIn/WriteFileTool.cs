@@ -36,13 +36,6 @@ public sealed record WriteFileParameters
 /// <summary>
 /// 向沙箱内文件写入内容的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>有。会创建或修改沙箱内的文件。</para>
-/// <para><b>权限与路径约束：</b>路径必须相对于沙箱根目录，
-/// 规范化后越界或经由符号链接指向沙箱外时一律拒绝。</para>
-/// <para><b>失败条件：</b>路径越界、目录不存在或写入失败时抛出
-/// <see cref="ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class WriteFileTool : ToolBase<WriteFileParameters>, IToolRiskMetadata
 {

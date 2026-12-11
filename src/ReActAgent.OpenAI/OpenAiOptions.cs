@@ -3,11 +3,6 @@ namespace ReActAgent.OpenAI;
 /// <summary>
 /// 配置 OpenAI 兼容协议服务的连接参数与默认采样参数。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>OpenAI</c> 段。所有 OpenAI 兼容服务（OpenAI 官方、DeepSeek、
-/// Qwen、Kimi、Ollama、vLLM 等）均可通过调整 <see cref="BaseUrl"/> 与
-/// <see cref="Model"/> 接入，代码无需改动。
-/// </remarks>
 public sealed class OpenAiOptions
 {
     /// <summary>
@@ -83,10 +78,6 @@ public sealed class OpenAiOptions
 /// <summary>
 /// 配置一个备用模型服务。
 /// </summary>
-/// <remarks>
-/// 备用项只覆盖连接三要素（地址、凭据、模型名）；
-/// 其余参数（超时、温度、请求头）沿用主配置。
-/// </remarks>
 public sealed class OpenAiFallbackOptions
 {
     /// <summary>

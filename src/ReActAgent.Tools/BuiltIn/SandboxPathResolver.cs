@@ -5,11 +5,6 @@ namespace ReActAgent.Tools.BuiltIn;
 /// <summary>
 /// 把用户提供的相对路径解析为沙箱内的绝对路径。
 /// </summary>
-/// <remarks>
-/// <para><b>安全约束：</b>必须先把路径规范化（消除 <c>..</c> 与冗余分隔符），
-/// 再判断它是否落在沙箱根目录之内；顺序颠倒会让 <c>../</c> 序列逃逸沙箱。</para>
-/// <para>符号链接同样需要检查：沙箱内的链接可能指向沙箱外的真实路径。</para>
-/// </remarks>
 internal sealed class SandboxPathResolver
 {
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()

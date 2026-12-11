@@ -6,9 +6,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 不输出任何轨迹的空实现。
 /// </summary>
-/// <remarks>
-/// 用于不需要可观测性的场景，避免调用方到处判空。
-/// </remarks>
 public sealed class NullTraceSink : ITraceSink
 {
     /// <summary>

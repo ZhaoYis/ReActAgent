@@ -3,11 +3,6 @@ namespace ReActAgent.OpenAI;
 /// <summary>
 /// 配置 OpenAI 兼容协议服务的向量化连接参数。
 /// </summary>
-/// <remarks>
-/// <para>对应配置文件的 <c>Embedding</c> 段。</para>
-/// <para>刻意与 <see cref="OpenAiOptions"/> 分开：聊天模型与嵌入模型的
-/// 模型名、超时都不相同，共用一份配置会让后装配的一方覆盖先装配的一方。</para>
-/// </remarks>
 public sealed class OpenAiEmbeddingOptions
 {
     /// <summary>

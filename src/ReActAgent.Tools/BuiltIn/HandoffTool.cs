@@ -29,15 +29,6 @@ public sealed record HandoffParameters
 /// <summary>
 /// 把对话转交给另一个代理的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>作用：</b>与委派不同——委派是"问一句答一句"，
-/// 转交是"把后续对话整体交给对方"。调用本工具后本轮立即结束，
-/// 宿主把下一轮输入路由给目标代理。</para>
-/// <para><b>副作用：</b>无。本工具本身只登记转交意图，不执行任何动作。</para>
-/// <para><b>权限与路径约束：</b>只能转交给注册表中已登记的子代理。</para>
-/// <para><b>失败条件：</b>目标代理不存在或交接说明为空时抛出
-/// <see cref="ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class HandoffTool : ToolBase<HandoffParameters>, IToolRiskMetadata
 {

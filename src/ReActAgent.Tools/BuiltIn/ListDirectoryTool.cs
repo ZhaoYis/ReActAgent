@@ -23,11 +23,6 @@ public sealed record ListDirectoryParameters
 /// <summary>
 /// 列出沙箱内目录内容的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>副作用：</b>无。只读取目录项，不修改任何内容。</para>
-/// <para><b>权限与路径约束：</b>路径必须相对于沙箱根目录，越界一律拒绝。</para>
-/// <para><b>失败条件：</b>目录不存在或路径越界时抛出 <see cref="ToolExecutionException"/>。</para>
-/// </remarks>
 [Tool]
 public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>, IToolRiskMetadata
 {

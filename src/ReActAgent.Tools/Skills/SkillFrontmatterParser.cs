@@ -6,12 +6,6 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// 解析技能包 <c>SKILL.md</c> 的 YAML frontmatter。
 /// </summary>
-/// <remarks>
-/// <para><b>格式：</b>文件以 <c>---</c> 行开头，frontmatter 结束于下一个独立的 <c>---</c> 行，
-/// 之后的内容为技能正文。</para>
-/// <para><b>失败语义：</b>本解析器**不抛异常**：任何格式问题都返回"无效"结果，
-/// 由调用方决定跳过该技能并告警——单个坏文件不应中断整批技能的装载。</para>
-/// </remarks>
 internal static class SkillFrontmatterParser
 {
     private const string Delimiter = "---";

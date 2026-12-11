@@ -6,15 +6,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象一个可被模型调用的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现必须在 <see cref="Description"/> 中写明能力边界，
-/// 在 <see cref="ParametersSchema"/> 中准确描述参数，
-/// 并在 XML 文档中声明副作用（是否写文件、执行进程、发起网络请求）。</para>
-/// <para><b>幂等性：</b>由实现自行声明；具备副作用的工具重复执行会产生不同结果。</para>
-/// <para><b>失败语义：</b>实现可以抛出异常，异常会被执行器捕获并转换为错误观测回喂模型；
-/// 实现不得吞掉异常后返回空结果。</para>
-/// <para><b>线程安全：</b>实现必须允许同一实例被并发调用。</para>
-/// </remarks>
 public interface ITool
 {
     /// <summary>

@@ -7,14 +7,6 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 判定一次工具调用是否允许执行。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>本类只做"放行与否"的判定：
-/// 先看宿主钩子是否否决，再看是否需要人工确认（已获会话授权的直接放行）。
-/// 工具的解析、执行与结果截断不在此处。</para>
-/// <para><b>失败语义：</b>判定异常一律按"不放行"处理并记录日志——
-/// 审批环节失效时必须宁缺毋滥。</para>
-/// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
-/// </remarks>
 internal sealed class ToolCallGuard
 {
     private readonly IAgentHooks _hooks;

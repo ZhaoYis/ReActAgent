@@ -5,12 +5,6 @@ namespace ReActAgent.Mcp;
 /// <summary>
 /// 基于官方 MCP SDK 的客户端工厂。
 /// </summary>
-/// <remarks>
-/// <para>SDK 类型只在本类型内部出现：对外暴露的是本项目的
-/// <see cref="McpClient"/>，因此宿主不需要引用 SDK 程序集。</para>
-/// <para>传输方式由 <see cref="SdkMcpTransportFactory"/> 决定：
-/// stdio 启动子进程，HTTP 支持自动探测、SSE 回退、会话恢复、附加头与 OAuth。</para>
-/// </remarks>
 public sealed class SdkMcpClientFactory : IMcpClientFactory
 {
     /// <summary>

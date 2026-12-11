@@ -3,10 +3,6 @@ namespace ReActAgent.Mcp;
 /// <summary>
 /// 标识 MCP 客户端支持的传输方式。
 /// </summary>
-/// <remarks>
-/// 配置文件中仍以字符串表达传输方式（便于手写配置），
-/// 但进入代码后一律使用本枚举，避免字符串分支在多处重复出现。
-/// </remarks>
 internal enum McpTransportMode
 {
     /// <summary>

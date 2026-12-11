@@ -7,13 +7,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 负责会话快照与磁盘 JSON 之间的转换。
 /// </summary>
-/// <remarks>
-/// <para>刻意使用中间文档类型而不是直接序列化 <see cref="AgentSession"/>：
-/// 领域模型是 <c>required init</c> 的不可变记录，直接反序列化会让"文件缺字段"
-/// 变成难以定位的构造失败；中间类型允许逐字段容错与显式校验。</para>
-/// <para>文件里保存一个显式版本号：读到高于当前实现版本的文档时直接失败，
-/// 而不是按当前版本的语义猜测旧数据的内容。</para>
-/// </remarks>
 internal sealed class SessionFileCodec
 {
     /// <summary>

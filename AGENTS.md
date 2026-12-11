@@ -343,9 +343,9 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 
 | 成员类型 | 必须说明 |
 |---|---|
-| `public` 接口 | 职责边界 + **契约**：是否线程安全、是否幂等、生命周期、失败后是否可重试 |
+| `public` 接口 | 职责边界与成员契约；并发、幂等、生命周期与失败行为写在相关成员上，不在类型级 `<remarks>` 中重复说明 |
 | 抽象类 / 基类 | 扩展点说明 + **派生类必须遵守的约定** |
-| `public` 具体类 | 一句话职责 + 典型用法 + 线程安全说明（"非线程安全，请勿跨线程共享实例"） |
+| `public` 具体类 | 一句话概括职责；用法、并发约束、生命周期与失败行为写在相关成员上，不在类型级 `<remarks>` 中说明 |
 | `enum` | 每个成员的业务含义；`0` 值成员要说明其特殊语义（如 `Unknown`） |
 | `record` / 模型 | 字段语义、单位、取值范围、是否可空、序列化约定 |
 | 构造函数 | 各参数含义 + 抛出的 `ArgumentNullException` / `ArgumentException` 条件 |
@@ -360,7 +360,7 @@ toolCalls[index].ArgumentsJson += delta.Function?.Arguments;
 |---|---|
 | `ITool` 实现类 | **副作用声明**：是否写文件 / 执行进程 / 发起网络请求；**失败条件**；**权限与路径约束**；**风险等级**（实现 `IToolRiskMetadata` 时说明该等级对应哪些调用形态） |
 | `ITool.ParametersSchema` | 参数语义、必填性、取值范围 |
-| `IChatModel` 实现类 | 是否支持流式、是否线程安全、是否持有需释放的 `HttpClient` |
+| `IChatModel` 实现类 | 是否支持流式、是否持有需释放的 `HttpClient`；并发契约写在相关成员上 |
 | `IReasoningStrategy` 实现类 | 依赖的 prompt 格式、**适用模型能力要求**、**解析失败时的降级行为** |
 | 文本模式解析器 | 每个容错点都要注明"为何要容忍这种脏输入"（例如"部分模型会输出 ```json 包裹"） |
 | OpenAI DTO 字段 | 标注**对应的 OpenAPI 字段路径**，例如 `/// 对应 OpenAI 响应中的 choices[0].message.tool_calls[].function.arguments` |
@@ -574,7 +574,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的子代理委派 | `ISubAgentRegistry` + `delegate_to_agent` / `handoff_to_agent` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Tools/` |
 | 新的多代理编排 | `IWorkflow` + `Sequential` / `Concurrent` / `Conditional` | `src/ReActAgent.Core/Workflows/` |
 | 新的服务化宿主 | `Program` 装配 + `AddReActHttpApi` / `MapReActHttpApi` | `src/ReActAgent.Hosting/` |
-| 新的能力装配项 | `HostExtensions.AddReActHostServices` + `HostServiceOptions` | `src/ReActAgent.Hosting.Shared/` |
+| 新的能力装配项 | `HostExtensions.AddReActHostServicesAsync` + `HostServiceOptions` | `src/ReActAgent.Hosting.Shared/` |
 | 新的 HTTP 端点 | Controller + DTO（`[ApiController]` + 特性路由，**禁用 Minimal API**） | `src/ReActAgent.HttpApi/Controllers/` |
 | 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |

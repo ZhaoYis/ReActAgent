@@ -22,15 +22,6 @@ public sealed record AskUserParameters
 /// <summary>
 /// 向用户提问、等待人工输入的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>作用：</b>模型在信息不足时主动向用户提问。
-/// 提问会中断当前推理：Agent 进入挂起状态，
-/// 宿主收集到回答后通过 <c>ResumeAsync</c> 传回，推理从挂起点继续。</para>
-/// <para><b>副作用：</b>无。不读写文件、不发起网络请求、不执行进程。</para>
-/// <para><b>失败条件：</b>问题为空时抛出 <see cref="ToolExecutionException"/>。</para>
-/// <para><b>限制：</b>本工具只适用于支持挂起/恢复的宿主；
-/// 不支持时提问会被转成错误观测，模型需要自行换一种提问方式。</para>
-/// </remarks>
 [Tool]
 public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
 {

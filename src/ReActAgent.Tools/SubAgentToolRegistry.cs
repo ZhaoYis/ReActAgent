@@ -6,10 +6,6 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 持有子代理委派工具的注册表。
 /// </summary>
-/// <remarks>
-/// <para><b>职责边界：</b>只承载"委派"与"转交"两个工具，
-/// 供宿主按需并入主 Agent 的工具集合。</para>
-/// </remarks>
 public sealed class SubAgentToolRegistry : IToolRegistry
 {
     private readonly ToolRegistry _inner = new();

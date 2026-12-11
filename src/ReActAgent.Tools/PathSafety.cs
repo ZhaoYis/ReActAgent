@@ -3,10 +3,6 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 路径安全相关的公共逻辑。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>把"路径是否落在允许的根目录内"与"去掉符号链接后的真实路径"
-/// 两件事集中在一处，避免每个工具各写一份、各漏一种逃逸方式。</para>
-/// </remarks>
 internal static class PathSafety
 {
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()

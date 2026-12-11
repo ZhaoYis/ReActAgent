@@ -3,13 +3,6 @@ namespace ReActAgent.Abstractions.Models;
 /// <summary>
 /// 描述一个可被 Agent 装载的技能。
 /// </summary>
-/// <remarks>
-/// <para><b>语义：</b>技能是一份面向模型的书面说明，回答"这件事应该怎么做"。
-/// 它没有可执行入口，模型读取说明后仍需通过工具去完成实际操作。</para>
-/// <para><b>不可变性：</b>本类型为不可变值对象，所有属性均为 <c>init</c> 只读。</para>
-/// <para><b>信任等级：</b>技能正文来自外部文件，属于不可信输入；
-/// 宿主必须对其长度与来源做限制，不得让未经审阅的技能直接影响系统行为。</para>
-/// </remarks>
 public sealed record AgentSkill
 {
     /// <summary>

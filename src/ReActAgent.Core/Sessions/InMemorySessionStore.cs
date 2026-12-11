@@ -7,15 +7,6 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 基于内存字典的会话存储实现。
 /// </summary>
-/// <remarks>
-/// <para><b>线程安全：</b>本实现是线程安全的。同一会话的读改写通过会话级锁串行化，
-/// 不会因为并发续接而丢失消息。</para>
-/// <para><b>生命周期：</b>会话存活于进程内存中，进程退出即丢失。
-/// 需要持久化时应实现 <see cref="ISessionStore"/> 的其他版本。</para>
-/// <para><b>容量控制：</b>会话数量与单会话消息数均有上限，超限时按最早消息优先淘汰，
-/// 防止长时间运行的进程内存无限增长。消息裁剪以完整回合为单位，
-/// 不会切出"工具结果找不到对应调用请求"的非法序列。</para>
-/// </remarks>
 public sealed class InMemorySessionStore : ISessionStore
 {
     /// <summary>

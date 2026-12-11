@@ -5,11 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象模型服务的提供方，负责按调用画像创建模型客户端。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现必须如实声明能力位（是否支持流式、是否支持原生工具调用），
-/// 上层据此选择推理策略，避免把不支持的能力发给模型。</para>
-/// <para><b>线程安全：</b><see cref="CreateChatModel"/> 应允许并发调用。</para>
-/// </remarks>
 public interface IModelProvider
 {
     /// <summary>

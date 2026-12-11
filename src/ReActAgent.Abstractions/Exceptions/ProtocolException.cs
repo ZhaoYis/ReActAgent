@@ -3,10 +3,6 @@ namespace ReActAgent.Abstractions.Exceptions;
 /// <summary>
 /// 表示服务端的响应不符合约定的协议结构，无法被解析为领域模型。
 /// </summary>
-/// <remarks>
-/// 常见触发场景：响应体不是合法 JSON、缺少必填字段、数据类型与协议不符。
-/// 该异常意味着"协议兼容性"而非"服务不可用"，重试同一请求通常无法解决。
-/// </remarks>
 public sealed class ProtocolException : ReActException
 {
     /// <summary>

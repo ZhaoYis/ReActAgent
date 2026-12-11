@@ -5,10 +5,6 @@ namespace ReActAgent.Core.Soul;
 /// <summary>
 /// 内置人设。
 /// </summary>
-/// <remarks>
-/// <para><b>措辞取向：</b>以"严谨"为基调——宁可明说不知道，也不把推测当结论；
-/// 这与 ReAct 循环"工具失败要如实回喂"的失败语义一致。</para>
-/// </remarks>
 internal static class DefaultSoul
 {
     /// <summary>

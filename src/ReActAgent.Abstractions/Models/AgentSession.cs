@@ -3,10 +3,6 @@ namespace ReActAgent.Abstractions.Models;
 /// <summary>
 /// 表示一次会话的持久化状态。
 /// </summary>
-/// <remarks>
-/// 该类型为不可变值对象：追加消息需以 <c>with</c> 表达式生成新实例，
-/// 由 <c>ISessionStore</c> 负责原子替换存储中的版本。
-/// </remarks>
 public sealed record AgentSession
 {
     /// <summary>

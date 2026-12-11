@@ -4,16 +4,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把轨迹事件投影成时间线片段。
 /// </summary>
-/// <remarks>
-/// <para><b>职责：</b>投影是纯函数——同样的事件序列总是得到同样的片段序列，
-/// 不依赖时间、不修改输入。</para>
-/// <para><b>配对：</b>工具调用与工具结果通过 <see cref="TraceEvent.ToolCallId"/> 配对，
-/// 不依赖事件顺序，因此并行执行的工具也能正确合成一个片段。</para>
-/// <para><b>配对的完整键：</b>配对键是（执行体名称，工具调用标识）而不是单独的调用标识：
-/// 主代理与子代理各自可能产生 <c>call_1</c>，只按调用标识配对会跨代理串台。</para>
-/// <para><b>缺失语义：</b>没有结果事件的工具调用会保留为"进行中"片段，
-/// 结束时刻留空而不是补当前时间——虚构的结束时刻会误导排查。</para>
-/// </remarks>
 public static class TrajectoryProjection
 {
     /// <summary>

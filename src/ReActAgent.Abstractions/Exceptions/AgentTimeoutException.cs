@@ -3,11 +3,6 @@ namespace ReActAgent.Abstractions.Exceptions;
 /// <summary>
 /// 表示单次 ReAct 任务耗尽了时间预算而未能完成。
 /// </summary>
-/// <remarks>
-/// 该异常与"用户主动取消"是不同的失败语义：
-/// 用户取消抛出 <see cref="OperationCanceledException"/>，
-/// 而时间预算到期抛出本异常，调用方据此可以给出不同的提示。
-/// </remarks>
 public sealed class AgentTimeoutException : ReActException
 {
     /// <summary>

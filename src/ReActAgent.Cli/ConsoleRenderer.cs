@@ -9,21 +9,6 @@ namespace ReActAgent.Cli;
 /// <summary>
 /// 把 Agent 轨迹渲染到控制台的输出目标。
 /// </summary>
-/// <remarks>
-/// <para><b>所在层：</b>控制台输出属于宿主职责，因此该实现放在 Cli 项目而非 Core：
-/// 库层不直接写控制台，宿主层才可以决定呈现方式。</para>
-/// <para><b>流式体验：</b>模型产出的内容增量会原样输出而不换行，
-/// 让用户看到"正在生成"的效果；收到最终答案时不再重复打印同样的文本。</para>
-/// <para><b>可观测性：</b>除实时输出外，渲染器还收集轨迹事件，
-/// 供任务结束后的时间轴概览使用。</para>
-/// <para><b>多代理：</b>主代理与子代理共用同一个渲染器，因此轮次序号按执行体分桶：
-/// 主代理的第 1 轮与子代理的第 1 轮是两件事。</para>
-/// <para><b>内容增量不分桶：</b>增量通道没有执行体标识
-/// （见 <see cref="ITraceSink.OnContentDelta"/>），无法归到某个执行体名下，
-/// 因此渲染器只维护一条活动流。子代理的增量由 <c>FilteringTraceSink</c> 挡在本类之外，
-/// 不会与主代理的输出交错。</para>
-/// <para><b>线程安全：</b>本类用互斥锁保护内部状态，允许并发调用。</para>
-/// </remarks>
 public sealed class ConsoleRenderer : ITraceSink
 {
     private const int MaxDisplayChars = 500;

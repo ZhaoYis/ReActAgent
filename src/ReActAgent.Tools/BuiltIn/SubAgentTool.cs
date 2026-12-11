@@ -29,16 +29,6 @@ public sealed record DelegateParameters
 /// <summary>
 /// 把任务委派给子代理的工具。
 /// </summary>
-/// <remarks>
-/// <para><b>作用：</b>子代理有独立的策略、工具集与记忆。
-/// 主代理只拿到子代理的最终答案作为观测，因此主循环无需任何改动。</para>
-/// <para><b>副作用：</b>间接有——子代理可能调用任何工具。
-/// 本工具按有副作用处理，会触发人工确认；宿主可对当前会话显式授权。</para>
-/// <para><b>权限与路径约束：</b>只能委派给注册表中已登记的子代理，
-/// 不接受任意代码或任意地址。</para>
-/// <para><b>失败条件：</b>子代理不存在、任务描述为空或子代理执行失败时抛出
-/// <see cref="ToolExecutionException"/>，由执行器转换为错误观测回喂模型。</para>
-/// </remarks>
 [Tool]
 public sealed class SubAgentTool : ToolBase<DelegateParameters>, IToolRiskMetadata
 {

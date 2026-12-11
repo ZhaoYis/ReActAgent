@@ -3,11 +3,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 配置轨迹的输出目标。
 /// </summary>
-/// <remarks>
-/// 对应配置文件的 <c>Tracing</c> 段。控制台输出属于宿主职责，
-/// 因此控制台开关的具体实现在 Cli 项目中完成；本段只声明"要输出到哪"，
-/// 不关心具体渲染方式。
-/// </remarks>
 public sealed class TracingOptions
 {
     /// <summary>

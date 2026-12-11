@@ -7,13 +7,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把多个轨迹输出目标汇聚为一个。
 /// </summary>
-/// <remarks>
-/// <para><b>用途：</b>让同一条轨迹同时流向多个去向（例如控制台与 JSONL 文件）。</para>
-/// <para><b>线程安全：</b>本实现不加锁，各目标自行保证线程安全；
-/// 广播是顺序执行的，因此目标的相对顺序与注册顺序一致。</para>
-/// <para><b>失败语义：</b>单个目标抛出的异常会被捕获并记录，不会影响其它目标，
-/// 也不会中断 Agent 主流程——轨迹输出属于旁路能力。</para>
-/// </remarks>
 public sealed class CompositeTraceSink : ITraceSink
 {
     private readonly IReadOnlyList<ITraceSink> _sinks;

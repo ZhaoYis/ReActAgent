@@ -5,11 +5,6 @@ namespace ReActAgent.Abstractions;
 /// <summary>
 /// 抽象可对话的 Agent。
 /// </summary>
-/// <remarks>
-/// <para><b>契约：</b>实现负责自身的推理循环，直到产出最终答案或触发终止条件。</para>
-/// <para><b>幂等性：</b>不幂等——相同输入在模型与工具均为确定性时才会得到相同结果。</para>
-/// <para><b>线程安全：</b>实现不得假设可被并发调用；会话记忆需由调用方通过不同的会话标识隔离。</para>
-/// </remarks>
 public interface IAgent
 {
     /// <summary>

@@ -6,9 +6,6 @@ namespace ReActAgent.Core;
 /// <summary>
 /// 汇总 Agent 运行期的可插拔协作者。
 /// </summary>
-/// <remarks>
-/// <para><b>线程安全：</b>本类型不可变；其中的协作者由各自实现保证并发安全。</para>
-/// </remarks>
 /// <param name="Hooks">生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
 /// <param name="CostEstimator">费用估算器；为 <see langword="null"/> 时不给出费用估算。</param>
 /// <param name="Souls">灵魂来源；为 <see langword="null"/> 时系统提示词不含人设。</param>

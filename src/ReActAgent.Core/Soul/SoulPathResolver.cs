@@ -3,19 +3,6 @@ namespace ReActAgent.Core.Soul;
 /// <summary>
 /// 解析配置中的人设文件路径。
 /// </summary>
-/// <remarks>
-/// <para><b>解析顺序：</b></para>
-/// <list type="number">
-/// <item>绝对路径：直接使用。</item>
-/// <item><c>~</c> 开头的路径：展开为用户主目录后按绝对路径处理。</item>
-/// <item>其它相对路径：从当前工作目录开始<b>逐级向上</b>查找，
-/// 每一级都试一次该相对路径，第一个真实存在的文件胜出；
-/// 全部找不到时再尝试应用目录。</item>
-/// </list>
-/// <para><b>与技能目录保持一致：</b>规则与 <c>ReActAgent.Tools</c> 的技能目录解析相同——
-/// 同一份配置里两个相对路径的语义必须一致，否则用户照抄写法就会踩空。
-/// 两个实现层不能共享代码（契约层不允许出现文件系统细节），因此规则在此保持同步。</para>
-/// </remarks>
 internal static class SoulPathResolver
 {
     /// <summary>

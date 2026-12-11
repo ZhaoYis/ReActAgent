@@ -7,14 +7,6 @@ namespace ReActAgent.Core.Soul;
 /// <summary>
 /// 按配置装配智能体人设的来源。
 /// </summary>
-/// <remarks>
-/// <para><b>取值优先级：</b>人设文件 &gt; 内置人设。</para>
-/// <para><b>不做解析：</b>人设文件的内容<b>整体</b>作为人设正文，
-/// 不拆解、不改写——用户写什么就是什么。</para>
-/// <para><b>线程安全：</b>人设在构造期装载并缓存，之后只读，可并发使用。</para>
-/// <para><b>失败语义：</b>文件缺失或超限时记录告警并回落到内置人设，
-/// 不让宿主因配置问题启动失败。</para>
-/// </remarks>
 public sealed class SoulProvider : ISoulProvider
 {
     private readonly AgentSoul? _soul;

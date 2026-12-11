@@ -3,12 +3,6 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 配置模型 token 单价，用于把 token 用量换算成费用。
 /// </summary>
-/// <remarks>
-/// <para>对应配置文件的 <c>Pricing</c> 段。单价随厂商调整而变化，
-/// 因此表内的数值只能作为估算参考，精确成本以服务商账单为准。</para>
-/// <para>配置里的条目优先于内置默认值：内置表只覆盖常见模型，
-/// 未列出的模型返回"未知"，不做猜测。</para>
-/// </remarks>
 public sealed class PricingOptions
 {
     /// <summary>
@@ -25,10 +19,6 @@ public sealed class PricingOptions
 /// <summary>
 /// 描述某个模型的 token 单价。
 /// </summary>
-/// <remarks>
-/// 单价以"每百万 token 的美元价格"表示：与厂商计费口径一致，
-/// 也避免小数位过少造成的估算误差。
-/// </remarks>
 public sealed record ModelPrice
 {
     /// <summary>

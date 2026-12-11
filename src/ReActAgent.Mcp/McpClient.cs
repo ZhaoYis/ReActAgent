@@ -9,15 +9,6 @@ namespace ReActAgent.Mcp;
 /// <summary>
 /// MCP 协议客户端，负责与服务器的握手、列工具与调工具。
 /// </summary>
-/// <remarks>
-/// <para>职责边界：本类是适配层——协议细节由官方 MCP SDK 承担
-/// （版本协商、会话管理、分页、重连），本类只负责三件事：
-/// 建立连接、把 SDK 的工具描述映射为 <see cref="McpToolDescriptor"/>、
-/// 把 SDK 的异常与结果映射为本项目的契约。</para>
-/// <para>线程安全：连接建立通过信号量串行化，连接完成后可并发调用工具。</para>
-/// <para>失败语义：SDK 抛出的异常统一转换为 <see cref="McpException"/>；
-/// 传输层异常原样上抛；取消原样上抛，不被转换成错误结果。</para>
-/// </remarks>
 public sealed class McpClient : IAsyncDisposable
 {
     private readonly IClientTransport _transport;

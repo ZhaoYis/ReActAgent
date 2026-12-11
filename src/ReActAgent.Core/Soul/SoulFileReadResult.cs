@@ -5,9 +5,6 @@ namespace ReActAgent.Core.Soul;
 /// <summary>
 /// 人设文件的读取结果。
 /// </summary>
-/// <remarks>
-/// <para><b>失败语义：</b>读取失败不抛异常，由调用方决定回落到哪一份人设。</para>
-/// </remarks>
 internal sealed record SoulFileReadResult
 {
     /// <summary>
