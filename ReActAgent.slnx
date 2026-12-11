@@ -4,6 +4,7 @@
     <Project Path="src/ReActAgent.Cli/ReActAgent.Cli.csproj" />
     <Project Path="src/ReActAgent.Core/ReActAgent.Core.csproj" />
     <Project Path="src/ReActAgent.Hosting/ReActAgent.Hosting.csproj" />
+    <Project Path="src/ReActAgent.Hosting.Shared/ReActAgent.Hosting.Shared.csproj" />
     <Project Path="src/ReActAgent.HttpApi/ReActAgent.HttpApi.csproj" />
     <Project Path="src/ReActAgent.Mcp/ReActAgent.Mcp.csproj" />
     <Project Path="src/ReActAgent.OpenAI/ReActAgent.OpenAI.csproj" />

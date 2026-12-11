@@ -6,8 +6,10 @@
 
 ```
 ┌────────────────────────────────────────────────────────────┐
-│  ReActAgent.Cli         装配、渲染、交互                    │
-│  ReActAgent.Hosting     服务宿主：进程装配与启动             │
+│  ReActAgent.Cli         演示宿主：渲染、交互、命令行参数       │
+│  ReActAgent.Hosting     服务宿主：进程装配与 HTTP 接口装配     │
+├────────────────────────────────────────────────────────────┤
+│  ReActAgent.Hosting.Shared  宿主共用装配库（能力装配）        │
 ├────────────────────────────────────────────────────────────┤
 │  ReActAgent.HttpApi     HTTP API 层（Controller / Swagger）  │
 ├────────────────────────────────────────────────────────────┤
@@ -31,6 +33,10 @@
 - `HttpApi` 只依赖 `Core` 与 `Abstractions`，不引用 `OpenAI` / `Tools`：HTTP 契约与模型协议、
   工具实现彼此独立，换协议或换工具不动接口层。
 - `Hosting` 只做装配与启动，不持有端点定义：部署形态可以整体替换，API 契约不受影响。
+- `Hosting.Shared` 是两个宿主共用的**能力装配层**：模型、工具来源、记忆、护栏、轨迹与配置段绑定
+  只写一份，宿主只提供自己的差异点（命令行覆盖、控制台渲染、人工确认、HTTP 接口）。
+  它**不引用** `HttpApi`——`FrameworkReference` 会经项目引用传递到运行时配置，
+  拉进来会让只装了 .NET 运行时的机器上 `Cli` 起不来。
 - `Tools` 只额外引入 `YamlDotNet`（MIT、零传递依赖）用于解析技能包的 frontmatter；
   `Mcp` 只额外引入官方 MCP C# SDK 的 `ModelContextProtocol.Core`（Apache-2.0），协议细节由 SDK 承担；
   `HttpApi` 只额外引入 `Swashbuckle.AspNetCore`（MIT）生成 OpenAPI 文档与 Swagger UI。

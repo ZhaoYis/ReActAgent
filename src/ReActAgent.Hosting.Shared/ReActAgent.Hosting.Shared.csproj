@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    宿主共用装配库：Cli 与 Hosting 共用的能力装配（模型、工具来源、记忆、护栏、轨迹、配置段绑定）。
+    组合根的职责，宿主只保留自己的进程入口与展示层逻辑。
+
+    只依赖实现层（Core / OpenAI / Tools / Mcp），**不引用 HttpApi**：
+    HTTP API 是契约层，把它拉进来会让只装了 .NET 运行时的机器上 Cli 起不来
+    （FrameworkReference 会经项目引用传递到运行时配置）。
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>ReActAgent.Hosting.Shared</RootNamespace>
+    <AssemblyName>ReActAgent.Hosting.Shared</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
+    <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
+    <ProjectReference Include="..\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
+    <ProjectReference Include="..\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
+    <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+</Project>

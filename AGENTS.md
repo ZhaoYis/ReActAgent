@@ -70,6 +70,7 @@ ReActAgent.Cli / ReActAgent.Hosting   宿主：配置装配与启动
 | `ReActAgent.Tools` | 工具实现、注册表、JSON Schema 生成、技能装载 | Abstractions |
 | `ReActAgent.Mcp` | MCP 客户端与 MCP 工具注册表（基于官方 `ModelContextProtocol` SDK） | Abstractions |
 | `ReActAgent.HttpApi` | HTTP API 层：Controller、请求/响应契约、SSE 输出、Swagger 文档 | Abstractions / Core |
+| `ReActAgent.Hosting.Shared` | 宿主共用装配库：Cli 与 Hosting 共用的能力装配（模型、工具来源、记忆、护栏、轨迹、配置段绑定） | Abstractions / Core / OpenAI / Tools / Mcp |
 | `ReActAgent.Cli` | 演示宿主、配置装配 | 全部实现层 |
 | `ReActAgent.Hosting` | 服务宿主：进程装配与启动，不持有端点定义 | 全部实现层 |
 
@@ -84,7 +85,12 @@ ReActAgent.Cli / ReActAgent.Hosting   宿主：配置装配与启动
 - ❌ `Abstractions` 引用任何第三方 NuGet 包。
 - ❌ 任何实现层之间互相引用（`Tools` ↔ `OpenAI` 也不行）。
 - ❌ `HttpApi` 引用 `OpenAI` / `Tools` / `Mcp`——API 层只依赖 `Core` 与 `Abstractions`，不绑定协议与工具实现。
+- ❌ `ReActAgent.Hosting.Shared` 引用 `ReActAgent.HttpApi`——共用装配库只管**能力装配**；
+  HTTP API 是契约层，拉进来会让只装了 .NET 运行时的机器上 `Cli` 起不来
+  （`FrameworkReference` 会经项目引用传递到运行时配置）。
 - ✅ 宿主项目（`Cli` / `Hosting`）是组合根，允许依赖实现层；依赖方向仍单向，宿主不得被实现层反向引用。
+- ✅ `ReActAgent.Hosting.Shared` 是两个宿主共用的装配层：能力装配只写一份，
+  宿主只保留自己的进程入口与展示逻辑。
 - ❌ 在 `Abstractions` 中出现 HTTP / 文件系统 / 进程等基础设施细节。
 - ❌ 引入任何模型厂商 SDK（OpenAI / Azure / DeepSeek / Qwen 等）——协议必须手写，保持可扩展。
 - ❌ 引入官方 `ModelContextProtocol` 之外的任何 MCP 实现（含第三方 MCP SDK 或厂商自研的 MCP 客户端）——
@@ -568,6 +574,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的子代理委派 | `ISubAgentRegistry` + `delegate_to_agent` / `handoff_to_agent` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Tools/` |
 | 新的多代理编排 | `IWorkflow` + `Sequential` / `Concurrent` / `Conditional` | `src/ReActAgent.Core/Workflows/` |
 | 新的服务化宿主 | `Program` 装配 + `AddReActHttpApi` / `MapReActHttpApi` | `src/ReActAgent.Hosting/` |
+| 新的能力装配项 | `HostComposition.AddReActHostServices` + `HostCompositionOptions` | `src/ReActAgent.Hosting.Shared/` |
 | 新的 HTTP 端点 | Controller + DTO（`[ApiController]` + 特性路由，**禁用 Minimal API**） | `src/ReActAgent.HttpApi/Controllers/` |
 | 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
@@ -618,3 +625,4 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 2026-12 | 端口下沉：`IPromptBuilder`、`ITraceSink`、`TraceEvent`/`TraceEventType` 由 Core 移入 Abstractions，实现类留在 Core 与 Cli | "端口只放抽象层"的约定要求端口与其它端口（`IChatModel`、`ISessionStore`、`IToolRegistry`）同层；此前它们落在实现层，既不符约定，也让范式无关的执行骨架无法在契约层复用 |
 | 2026-12 | Core 新增 `AgentBase`（public abstract，成员 protected），`ReActAgent` 改为继承；§5.1 的 P1 改为"注释描述当前职责与约束，不写解释性内容"并新增 P7"解释性内容不进代码注释"，§5.2/§5.4/§5.5/§5.10/§5.13 与 §11 的示例表随之同步 | 为后续扩展其它 Agent 范式提供可复用的执行骨架（任务预算、会话读写、消息装配、结果组装、轨迹发射、钩子通知、重试包装），ReActAgent 只保留范式特有的循环编排；同时收敛注释写法：设计取舍与背景叙述归入设计文档，代码注释只留当前职责与边界。P1 与 P7 是同一件事的两种表述（写法 + 禁令），因此一并改写而非只加 P7 |
 | 2026-12 | Abstractions 新增端口 `ISoulProvider` 与领域模型 `AgentSoul`（智能体灵魂：名字 + 一段自由文本）；Core 新增 `Soul` 配置段与人设文件装载；人设由 **Agent 层前置注入**系统提示词，`IPromptBuilder` 签名不变 | 为智能体注入稳定人设，并让"你是谁"与"怎么做事"正交：自定义 `Agent:SystemPrompt` 时人设仍生效。注入点选在 Agent 层而非提示词装饰器，因为人设必须前置（身份先于规则）。人设刻意只保留"名字 + 一段自由文本"、人设文件逐字使用不做解析：固定字段与解析机制既冗余又限制表达力，简单的取舍更符合本项目的定位。设计与取舍见 `docs/AGENT_SOUL_DESIGN.md` |
+| 2026-12 | 第 3 章新增实现层项目 `src/ReActAgent.Hosting.Shared`（宿主共用装配库）：`Cli` 与 `Hosting` 共用的能力装配（模型、工具来源、记忆、护栏、轨迹、配置段绑定、子代理）只写一份；`Cli` 与 `Hosting` 退化为"只引用 + 宿主专属逻辑"。**禁止**该包引用 `ReActAgent.HttpApi` | 两个宿主跑的是同一套 Agent 能力，装配却曾各写一份，共 9 块、约 90 行重复，且混用了 `TryAdd`（先者胜）/ `AddSingleton`（后者胜）/ `Replace`（无条件）三种覆盖语义——上一轮"MCP 配了却不生效"的根因正是其中一处顺序漂移。合并后覆盖型注册统一用 `Replace`，容器里只留一个实现。新增共用装配层需要一条独立规则：它**不得**引用 `HttpApi`——`FrameworkReference` 会经项目引用传递到运行时配置，拉进来会让只装了 .NET 运行时（无 ASP.NET Core 运行时）的机器上 `Cli` 直接起不来；HTTP API 是契约层，本就不属"能力装配" |
