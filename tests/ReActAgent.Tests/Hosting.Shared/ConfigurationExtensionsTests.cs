@@ -14,7 +14,7 @@ using ReActAgent.Hosting.Shared;
 /// 绑定集中在一处后，任何漏绑都只影响全部配置段——
 /// 因此这里逐段断言，而不是只测其中一段。
 /// </remarks>
-public sealed class ConfigurationSectionBinderTests
+public sealed class ConfigurationExtensionsTests
 {
     [Fact]
     public void 绑定全部配置段_配置了Hooks段_选项取到配置值()
@@ -62,7 +62,7 @@ public sealed class ConfigurationSectionBinderTests
         var services = new ServiceCollection();
         var configuration = BuildConfiguration(pairs);
 
-        ConfigurationSectionBinder.BindAll(services, configuration);
+        services.AddConfigurationSections(configuration);
 
         return services.BuildServiceProvider()
             .GetRequiredService<IOptions<TOptions>>()

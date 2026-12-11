@@ -24,7 +24,7 @@ using ReActAgent.Tools.Skills;
 using CoreReActAgent = ReActAgent.Core.ReActAgent;
 
 /// <summary>
-/// 装配可被委派的子代理。
+/// 提供子代理的装配入口。
 /// </summary>
 /// <remarks>
 /// <para><b>只允许一层：</b>子代理的工具集合**不含委派与转交工具**。
@@ -33,7 +33,7 @@ using CoreReActAgent = ReActAgent.Core.ReActAgent;
 /// 都与主 Agent 走同一条装配路径，否则子代理会成为绕过它们的后门。</para>
 /// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
 /// </remarks>
-internal static class SubAgentComposition
+internal static class SubAgentExtensions
 {
     /// <summary>
     /// 按配置注册子代理集合与委派工具。
@@ -41,11 +41,12 @@ internal static class SubAgentComposition
     /// <param name="services">服务集合。</param>
     /// <param name="configuration">配置根对象。</param>
     /// <param name="options">宿主差异点。</param>
+    /// <returns>同一服务集合，便于链式调用。</returns>
     /// <exception cref="ArgumentNullException">任一必填参数为 <see langword="null"/> 时抛出。</exception>
-    public static void Add(
-        IServiceCollection services,
+    public static IServiceCollection AddSubAgentRegistry(
+        this IServiceCollection services,
         IConfiguration configuration,
-        HostCompositionOptions options)
+        HostServiceOptions options)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -58,20 +59,20 @@ internal static class SubAgentComposition
 
         if (configs.Count == 0)
         {
-            return;
+            return services;
         }
-
-        var mcpRegistry = options.McpRegistry;
 
         services.AddSubAgents(provider => configs
             .Where(config => !string.IsNullOrWhiteSpace(config.Name))
             .Select(config => new SubAgentRegistration(
                 config.Name,
                 config.Description ?? string.Empty,
-                serviceProvider => CreateSubAgent(serviceProvider, config, mcpRegistry)))
+                serviceProvider => CreateSubAgent(serviceProvider, config)))
             .ToArray());
 
         services.AddSubAgentTools();
+
+        return services;
     }
 
     /// <summary>
@@ -79,16 +80,12 @@ internal static class SubAgentComposition
     /// </summary>
     /// <param name="provider">服务提供者，用于取模型与工具来源。</param>
     /// <param name="config">子代理配置。</param>
-    /// <param name="mcpRegistry">MCP 工具注册表；为 <see langword="null"/> 时不并入。</param>
     /// <returns>构造好的子代理。</returns>
     /// <remarks>
     /// 子代理的工具集合**不含委派与转交工具**：
     /// 两个代理互相委派会让成本无界，因此委派只允许一层。
     /// </remarks>
-    internal static IAgent CreateSubAgent(
-        IServiceProvider provider,
-        SubAgentConfig config,
-        McpToolRegistry? mcpRegistry)
+    internal static IAgent CreateSubAgent(IServiceProvider provider, SubAgentConfig config)
     {
         var model = provider.GetRequiredService<IChatModel>();
         var agentOptions = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
@@ -98,6 +95,8 @@ internal static class SubAgentComposition
             provider.GetRequiredService<ToolRegistry>(),
             provider.GetRequiredService<SkillToolRegistry>(),
         };
+
+        var mcpRegistry = provider.GetService<McpToolRegistry>();
 
         if (mcpRegistry is not null)
         {

@@ -26,7 +26,7 @@ using ReActAgent.Tests.Mcp;
 /// <para>这些断言同时是两个宿主的共同底线：CLI 与服务宿主调用同一个入口，
 /// 任何一方漏装都会在这里暴露。</para>
 /// </remarks>
-public sealed class HostCompositionTests
+public sealed class HostExtensionsTests
 {
     [Fact]
     public async Task 装配工具注册表_同时包含内置工具与MCP工具()
@@ -176,7 +176,7 @@ public sealed class HostCompositionTests
 
         try
         {
-            HostComposition.BindOpenAiOptions(configuration, options);
+            OpenAiExtensions.BindOpenAiOptions(configuration, options);
         }
         finally
         {
@@ -191,27 +191,42 @@ public sealed class HostCompositionTests
     }
 
     [Fact]
-    public async Task 建立MCP注册表_未启用时返回空()
+    public async Task 注册MCP工具注册表_未启用时返回空且不注册()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:Enabled"] = "false" })
             .Build();
 
-        var registry = await HostComposition.CreateMcpRegistryAsync(configuration, NullLoggerFactory.Instance);
+        var services = new ServiceCollection();
+
+        var registry = await services.AddMcpToolRegistryAsync(configuration, NullLoggerFactory.Instance);
 
         registry.Should().BeNull();
+        services.Should().NotContain(descriptor => descriptor.ServiceType == typeof(McpToolRegistry));
     }
 
     [Fact]
-    public async Task 建立MCP注册表_未配置服务器时返回空()
+    public async Task MCP注册表_实例注册_容器不释放由调用方负责()
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:Enabled"] = "true" })
-            .Build();
+        // 实例注册的单例由调用方负责释放，容器既不跟踪也不释放它；
+        // 注册表持有各服务器的客户端，不释放时 stdio 子进程与 HTTP 连接会残留。
+        var transport = CreateFakeTransport();
+        var registry = await CreateMcpRegistryAsync(transport);
 
-        var registry = await HostComposition.CreateMcpRegistryAsync(configuration, NullLoggerFactory.Instance);
+        var services = new ServiceCollection();
 
-        registry.Should().BeNull();
+        services.AddSingleton(registry);
+
+        await using (var provider = services.BuildServiceProvider())
+        {
+            _ = provider.GetRequiredService<McpToolRegistry>();
+        }
+
+        transport.Disposed.Should().BeFalse();
+
+        await registry.DisposeAsync();
+
+        transport.Disposed.Should().BeTrue();
     }
 
     /// <summary>
@@ -240,13 +255,15 @@ public sealed class HostCompositionTests
         var services = new ServiceCollection();
 
         services.AddLogging();
+
+        if (mcpRegistry is not null)
+        {
+            services.AddSingleton(mcpRegistry);
+        }
+
         services.AddReActHostServices(
             BuildConfiguration(key, value),
-            new HostCompositionOptions
-            {
-                McpRegistry = mcpRegistry,
-                ConfirmationProvider = confirmation,
-            });
+            new HostServiceOptions { ConfirmationProvider = confirmation });
 
         return services.BuildServiceProvider();
     }
@@ -266,9 +283,13 @@ public sealed class HostCompositionTests
         var services = new ServiceCollection();
 
         services.AddLogging();
-        services.AddReActHostServices(
-            BuildConfiguration(key, value),
-            new HostCompositionOptions { McpRegistry = mcpRegistry });
+
+        if (mcpRegistry is not null)
+        {
+            services.AddSingleton(mcpRegistry);
+        }
+
+        services.AddReActHostServices(BuildConfiguration(key, value));
 
         using var provider = services.BuildServiceProvider();
 
@@ -296,9 +317,31 @@ public sealed class HostCompositionTests
     /// 创建一个带有单个工具的 MCP 注册表。
     /// </summary>
     /// <returns>已完成工具发现的注册表。</returns>
-    private static async Task<McpToolRegistry> CreateMcpRegistryAsync()
+    private static async Task<McpToolRegistry> CreateMcpRegistryAsync() =>
+        await CreateMcpRegistryAsync(CreateFakeTransport());
+
+    /// <summary>
+    /// 创建一个带有单个工具的 MCP 注册表。
+    /// </summary>
+    /// <param name="transport">传输替身。</param>
+    /// <returns>已完成工具发现的注册表。</returns>
+    private static async Task<McpToolRegistry> CreateMcpRegistryAsync(FakeMcpTransport transport)
     {
-        var transport = new FakeMcpTransport
+        var client = new McpClient(transport, "demo");
+
+        var registry = new McpToolRegistry([new McpServerEntry(client)]);
+
+        await registry.InitializeAsync();
+
+        return registry;
+    }
+
+    /// <summary>
+    /// 创建一个按标准流程应答的传输替身。
+    /// </summary>
+    /// <returns>传输替身实例。</returns>
+    private static FakeMcpTransport CreateFakeTransport() =>
+        new()
         {
             Responder = (method, _) => method switch
             {
@@ -308,15 +351,6 @@ public sealed class HostCompositionTests
                 _ => null,
             },
         };
-
-        var client = new McpClient(transport, "demo");
-
-        var registry = new McpToolRegistry([new McpServerEntry(client)]);
-
-        await registry.InitializeAsync();
-
-        return registry;
-    }
 
     /// <summary>
     /// 一律放行的确认器，用于验证宿主的确认器确实被采用。

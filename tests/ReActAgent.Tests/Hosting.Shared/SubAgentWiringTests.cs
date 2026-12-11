@@ -38,10 +38,9 @@ public sealed class SubAgentWiringTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = SubAgentComposition.CreateSubAgent(
+        var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
-            mcpRegistry: null);
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
 
@@ -74,10 +73,9 @@ public sealed class SubAgentWiringTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = SubAgentComposition.CreateSubAgent(
+        var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
-            mcpRegistry: null);
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
 
         // 关键词拦截随主 Agent 的配置一同继承：子代理不该成为绕过后门。
         var act = async () => await agent.RunAsync("这个请求包含违禁词");
@@ -108,10 +106,9 @@ public sealed class SubAgentWiringTests
 
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = SubAgentComposition.CreateSubAgent(
+        var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
-            mcpRegistry: null);
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
 
@@ -142,10 +139,9 @@ public sealed class SubAgentWiringTests
 
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = SubAgentComposition.CreateSubAgent(
+        var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
-            mcpRegistry: null);
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
 
         await agent.RunAsync("查一下资料");
 
@@ -175,10 +171,9 @@ public sealed class SubAgentWiringTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = SubAgentComposition.CreateSubAgent(
+        var agent = SubAgentExtensions.CreateSubAgent(
             provider,
-            new SubAgentConfig { Name = "researcher", Description = "负责检索" },
-            mcpRegistry: null);
+            new SubAgentConfig { Name = "researcher", Description = "负责检索" });
 
         var act = async () => await agent.RunAsync("查一下资料");
 

@@ -54,15 +54,16 @@ internal static class Program
             });
         });
 
-        await using var mcpRegistry = await HostComposition
-            .CreateMcpRegistryAsync(builder.Configuration, bootstrapLoggerFactory)
+        // MCP 工具注册表必须在构建服务容器之前建立：
+        // 工具发现需要建立连接，而容器解析是同步的。
+        // 注册表由宿主持有并释放：它持有各服务器的客户端。
+        await using var mcpRegistry = await builder.Services
+            .AddMcpToolRegistryAsync(builder.Configuration, bootstrapLoggerFactory)
             .ConfigureAwait(false);
 
         // 能力装配由共用库统一完成：模型、工具来源、记忆、护栏、轨迹与配置段绑定。
-        // 宿主只提供自己的差异点——MCP 注册表与 HTTP 接口层。
-        builder.Services.AddReActHostServices(
-            builder.Configuration,
-            new HostCompositionOptions { McpRegistry = mcpRegistry });
+        // 宿主只提供自己的差异点——HTTP 接口层。
+        builder.Services.AddReActHostServices(builder.Configuration);
 
         builder.Services.AddReActHttpApi();
         builder.Services.AddReActSwagger();

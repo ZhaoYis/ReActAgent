@@ -9,21 +9,22 @@ using ReActAgent.Core.Prompting;
 using ReActAgent.Tools.Skills;
 
 /// <summary>
-/// 装配提示词构建器。
+/// 提供提示词构建器的装配入口。
 /// </summary>
 /// <remarks>
 /// <para><b>顺序约定：</b>用 <c>Replace</c> 覆盖默认实现，
 /// 保证容器里只留一个提示词构建器。</para>
 /// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
 /// </remarks>
-internal static class PromptComposition
+internal static class PromptExtensions
 {
     /// <summary>
     /// 注册带技能清单的提示词构建器。
     /// </summary>
     /// <param name="services">服务集合。</param>
+    /// <returns>同一服务集合，便于链式调用。</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> 为 <see langword="null"/> 时抛出。</exception>
-    public static void Add(IServiceCollection services)
+    public static IServiceCollection AddSkillAwarePromptBuilder(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -37,5 +38,7 @@ internal static class PromptComposition
                 ? new SkillAwarePromptBuilder(inner, provider.GetRequiredService<ISkillProvider>())
                 : inner;
         }));
+
+        return services;
     }
 }

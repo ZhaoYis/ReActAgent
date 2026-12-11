@@ -39,15 +39,27 @@ internal static class Program
             options.TimestampFormat = "HH:mm:ss ";
         }));
 
+        var services = new ServiceCollection();
+
+        services.AddSingleton<IConfiguration>(configuration);
+
+        services.AddLogging(builder => builder.AddSimpleConsole(options =>
+        {
+            options.SingleLine = true;
+            options.TimestampFormat = "HH:mm:ss ";
+        }));
+
         // MCP 工具注册表必须在构建服务容器之前建立：
         // 工具发现需要建立连接，而容器解析是同步的。
-        await using var mcpRegistry = await HostComposition
-            .CreateMcpRegistryAsync(configuration, bootstrapLoggerFactory)
+        // 注册表由宿主持有并释放：它持有各服务器的客户端。
+        await using var mcpRegistry = await services
+            .AddMcpToolRegistryAsync(configuration, bootstrapLoggerFactory)
             .ConfigureAwait(false);
 
-        var services = BuildServices(configuration, cli, renderer, mcpRegistry);
+        AddHostServices(services, configuration, cli, renderer);
 
         await using var provider = services.BuildServiceProvider();
+
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ReActAgent.Cli");
 
         // 轨迹配置从容器取单一来源：手工再绑一份会与容器里的那份产生分叉。
@@ -152,26 +164,16 @@ internal static class Program
     /// <summary>
     /// 组装全部依赖。
     /// </summary>
+    /// <param name="services">服务集合。</param>
     /// <param name="configuration">配置根对象。</param>
     /// <param name="cli">命令行参数。</param>
     /// <param name="renderer">控制台轨迹渲染器。</param>
-    /// <param name="mcpRegistry">MCP 工具注册表；未启用 MCP 时为 <see langword="null"/>。</param>
-    private static IServiceCollection BuildServices(
+    private static void AddHostServices(
+        IServiceCollection services,
         IConfiguration configuration,
         CommandLineOptions cli,
-        ITraceSink renderer,
-        McpToolRegistry? mcpRegistry)
+        ITraceSink renderer)
     {
-        var services = new ServiceCollection();
-
-        services.AddSingleton<IConfiguration>(configuration);
-
-        services.AddLogging(builder => builder.AddSimpleConsole(options =>
-        {
-            options.SingleLine = true;
-            options.TimestampFormat = "HH:mm:ss ";
-        }));
-
         // 人工确认：只有在交互式终端里才注册控制台确认器。
         // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
         // 因此这种情况下继续沿用默认的"一律拒绝"实现。
@@ -199,9 +201,8 @@ internal static class Program
 
         // 能力装配由共用库统一完成：模型、工具来源、记忆、护栏、轨迹与配置段绑定。
         // 演示宿主只提供自己的差异点——命令行覆盖、控制台轨迹与人工确认。
-        services.AddReActHostServices(configuration, new HostCompositionOptions
+        services.AddReActHostServices(configuration, new HostServiceOptions
         {
-            McpRegistry = mcpRegistry,
             ConsoleTraceSink = renderer,
             ConfirmationProvider = confirmation,
             ConfigureAgentOptions = options =>
@@ -237,8 +238,6 @@ internal static class Program
                 }
             },
         });
-
-        return services;
     }
 
     /// <summary>

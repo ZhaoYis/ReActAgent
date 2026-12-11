@@ -574,7 +574,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的子代理委派 | `ISubAgentRegistry` + `delegate_to_agent` / `handoff_to_agent` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Tools/` |
 | 新的多代理编排 | `IWorkflow` + `Sequential` / `Concurrent` / `Conditional` | `src/ReActAgent.Core/Workflows/` |
 | 新的服务化宿主 | `Program` 装配 + `AddReActHttpApi` / `MapReActHttpApi` | `src/ReActAgent.Hosting/` |
-| 新的能力装配项 | `HostComposition.AddReActHostServices` + `HostCompositionOptions` | `src/ReActAgent.Hosting.Shared/` |
+| 新的能力装配项 | `HostExtensions.AddReActHostServices` + `HostServiceOptions` | `src/ReActAgent.Hosting.Shared/` |
 | 新的 HTTP 端点 | Controller + DTO（`[ApiController]` + 特性路由，**禁用 Minimal API**） | `src/ReActAgent.HttpApi/Controllers/` |
 | 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |

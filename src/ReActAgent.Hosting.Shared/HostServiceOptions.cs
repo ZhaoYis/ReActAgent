@@ -2,7 +2,6 @@ namespace ReActAgent.Hosting.Shared;
 
 using ReActAgent.Abstractions;
 using ReActAgent.Core;
-using ReActAgent.Mcp;
 using ReActAgent.OpenAI;
 
 /// <summary>
@@ -13,18 +12,8 @@ using ReActAgent.OpenAI;
 /// 公共部分（工具来源、记忆、护栏、配置段绑定）由共用装配统一负责。</para>
 /// <para><b>线程安全：</b>本类型在装配期使用一次，之后不再修改。</para>
 /// </remarks>
-public sealed class HostCompositionOptions
+public sealed class HostServiceOptions
 {
-    /// <summary>
-    /// 获取或设置 MCP 工具注册表。
-    /// </summary>
-    /// <remarks>
-    /// <para>为 <see langword="null"/> 时不接入 MCP 工具来源。</para>
-    /// <para>注册表由宿主创建并持有：工具发现需要先建立连接，
-    /// 而容器解析是同步的，注册表无法在容器内构造。</para>
-    /// </remarks>
-    public McpToolRegistry? McpRegistry { get; set; }
-
     /// <summary>
     /// 获取或设置宿主对 Agent 运行参数的额外覆盖。
     /// </summary>

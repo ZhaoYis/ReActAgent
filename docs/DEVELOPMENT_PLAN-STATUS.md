@@ -1027,11 +1027,12 @@ CLI 与服务宿主跑的是同一套 Agent 能力，装配却曾各写一份。
 
 | 位置 | 变更 |
 |---|---|
-| `src/ReActAgent.Hosting.Shared`（新增） | 宿主共用装配库：模型、工具来源、记忆、护栏、轨迹、配置段绑定、MCP 建连、子代理 |
+| `src/ReActAgent.Hosting.Shared`（新增） | 宿主共用装配库：模型、工具来源、记忆、护栏、轨迹、配置段绑定、MCP 建连、子代理。全部为 `*Extensions` 扩展类，方法以 `Add*` 命名，扩展点为 `IServiceCollection` |
 | `src/ReActAgent.Cli/Program.cs` | 887 → 619 行；只保留配置加载、命令行参数、控制台渲染与人工确认 |
 | `src/ReActAgent.Hosting/Program.cs` | 303 → 131 行；只保留 Web 装配、环境名解析、HTTP 接口与审批提示 |
 | `src/ReActAgent.Cli/CliConfiguration.cs` | 删除，职责由 `ConfigurationSectionBinder` 接走 |
 | `src/ReActAgent.Cli/SubAgentOptions.cs` | 迁入共用装配库（`SubAgents` 配置段名不变） |
+| `HostCompositionOptions` | 更名 `HostServiceOptions`；MCP 注册表不再由选项传递，改为注册进容器 |
 
 ### 27.3 设计取舍
 
@@ -1092,3 +1093,45 @@ AGENTS.md §5 的 P1 与 P7 早就规定：注释只写当前职责、边界与�
 - 构建零警告；`dotnet format --verify-no-changes` 与
   `dotnet format analyzers --verify-no-changes` 均通过。
 - 单元测试 762 条全绿；集成测试 8 条全绿。
+
+## 29. 装配类改名为扩展类（2026-12 第 9 轮）
+
+### 29.1 变更内容
+
+共用装配库里的 `*Composition` 类全部改为 `*Extensions` 扩展类，
+扩展点统一为 `this IServiceCollection services`，方法名统一以 `Add*` 开头：
+
+| 旧 | 新 | 方法 |
+|---|---|---|
+| `HostComposition` | `HostExtensions` | `AddReActHostServices` |
+| `OpenAiComposition` | `OpenAiExtensions` | `AddOpenAiModelClient` |
+| `ToolComposition` | `ToolExtensions` | `AddAgentTools` |
+| `PromptComposition` | `PromptExtensions` | `AddSkillAwarePromptBuilder` |
+| `TraceComposition` | `TraceExtensions` | `AddTraceSink` |
+| `SubAgentComposition` | `SubAgentExtensions` | `AddSubAgentRegistry` |
+| `McpComposition` | `McpExtensions` | `AddMcpToolRegistryAsync` |
+| `ConfigurationSectionBinder` | `ConfigurationExtensions` | `AddConfigurationSections` |
+
+`HostCompositionOptions` 更名为 `HostServiceOptions`；MCP 注册表不再经选项传递，
+改为注册进容器由工具来源解析。
+
+### 29.2 一处需要实测才能定下来的语义
+
+MCP 注册表的释放责任在三种注册方式下行为完全不同（均已实测）：
+
+| 注册方式 | 容器是否释放 | 同步释放容器是否抛异常 |
+|---|---|---|
+| `AddSingleton(instance)` | 否 | 否 |
+| `AddSingleton(factory)` | 是（且只跟踪**已解析过**的服务） | 是——抛 `InvalidOperationException` |
+
+注册表只实现 `IAsyncDisposable`，一旦被容器跟踪，同步释放容器就会抛异常。
+因此最终采用**实例注册**：释放责任归宿主（`await using`），
+容器既不跟踪也不释放它——既不会重复释放，也不会在同步释放路径上炸掉。
+
+### 29.3 验证结果
+
+- 构建零警告；`dotnet format --verify-no-changes` 与
+  `dotnet format analyzers --verify-no-changes` 均通过；密钥扫描无命中。
+- 单元测试 762 条全绿；集成测试 8 条全绿。
+- 手工验证：两个宿主均可见 6 个 `mcp__weather-query__*` 工具；
+  进程退出时 MCP 客户端正常释放（SDK 日志出现 `message processing canceled`）。
