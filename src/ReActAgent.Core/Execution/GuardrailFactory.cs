@@ -6,9 +6,6 @@ namespace ReActAgent.Core.Execution;
 /// 依据运行参数构造配置驱动的默认护栏。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么集中在这里：</b>主 Agent 与子代理都必须装配同一套护栏。
-/// 两处各写一遍时，新增一项约束只要漏改一处就会静默失效——
-/// 子代理会绕过主 Agent 已经生效的拦截。</para>
 /// <para><b>边界：</b>本工厂只负责“由配置项直接推导”的护栏；
 /// 宿主自行注册的 <see cref="IInputGuardrail"/> / <see cref="IOutputGuardrail"/>
 /// 由各自行使职责把它们与默认护栏合并。</para>

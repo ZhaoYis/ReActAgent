@@ -6,8 +6,6 @@ namespace ReActAgent.Core.Soul;
 /// 人设文件的读取结果。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么用结果对象而不是多个 out 参数：</b>读取要同时返回内容、路径与失败原因，
-/// 三个 out 参数会让调用点的可读性与可扩展性都变差。</para>
 /// <para><b>失败语义：</b>读取失败不抛异常，由调用方决定回落到哪一份人设。</para>
 /// </remarks>
 internal sealed record SoulFileReadResult

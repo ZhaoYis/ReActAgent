@@ -7,10 +7,6 @@ namespace ReActAgent.Core.Execution;
 /// 把授权记录存放在会话元数据中的实现。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么复用会话元数据：</b>授权天然是会话级状态，
-/// 而 <see cref="Abstractions.Models.AgentSession.Metadata"/> 已经是为此准备的可扩展字典，
-/// 用它承载授权可以让内存存储与文件存储自动获得同样的能力，
-/// 不需要为授权单独引入一套持久化机制。</para>
 /// <para><b>并发：</b>授权记录的读写通过会话存储的原子更新接口完成，
 /// 并发授权不会互相覆盖。</para>
 /// </remarks>

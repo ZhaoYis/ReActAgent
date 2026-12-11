@@ -4,9 +4,6 @@ namespace ReActAgent.Tools.Skills;
 /// 解析配置中的技能扫描目录。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么需要专门解析：</b>配置文件由宿主从应用目录读取，
-/// 而配置里的相对路径若只按当前工作目录解析，两者基准不一致：
-/// 从别的目录启动就会指向不存在的路径，技能被静默跳过。</para>
 /// <para><b>解析顺序：</b></para>
 /// <list type="number">
 /// <item>绝对路径：直接使用。</item>

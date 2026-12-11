@@ -18,8 +18,8 @@ public static class SubAgentServiceCollectionExtensions
     /// <remarks>
     /// <para>注册后可通过 <see cref="SubAgentToolRegistry"/> 解析工具集合，
     /// 再由宿主把它并入主 Agent 的工具集合。</para>
-    /// <para>之所以单独成一个注册表而不是直接塞进内置工具表：
-    /// 子代理自身不应该再拥有委派能力，否则会出现无界的互相委派。</para>
+    /// <para>委派工具单独成一个注册表：子代理自身不应再拥有委派能力，
+    /// 否则会出现无界的互相委派。</para>
     /// </remarks>
     public static IServiceCollection AddSubAgentTools(this IServiceCollection services)
     {

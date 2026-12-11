@@ -10,10 +10,6 @@ namespace ReActAgent.Core.Observability;
 /// <para><b>用途：</b>把同一个下游轨迹目标按通道裁剪后再交给某个执行体。
 /// 典型场景是子代理：它的步骤与事件要进落盘与时间轴（排查成本与耗时要用），
 /// 但内容增量不转发。</para>
-/// <para><b>为什么不转发内容增量：</b>增量通道没有执行体标识
-/// （见 <see cref="ITraceSink.OnContentDelta"/>），
-/// 子代理的流式文本转发过去会与主代理的输出交错，
-/// 并让主代理的"流式内容与最终答案去重"判定失真。</para>
 /// <para><b>线程安全：</b>本类无可变状态，允许并发调用。</para>
 /// </remarks>
 public sealed class FilteringTraceSink : ITraceSink

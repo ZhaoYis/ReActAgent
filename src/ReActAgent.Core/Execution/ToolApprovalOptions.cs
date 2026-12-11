@@ -4,10 +4,6 @@ namespace ReActAgent.Core.Execution;
 /// 配置工具执行前的审批策略。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么独立于 <see cref="ToolExecutionOptions"/>：</b>
-/// 执行期参数（超时、并行、输出截断）与审批策略（是否需要确认、确认等待时长）
-/// 是两类关注点：前者由执行器消费，后者由审批守卫消费。
-/// 放在同一份配置里会让两个类各持一半语义。</para>
 /// <para>对应配置文件的 <c>Approval</c> 段。</para>
 /// </remarks>
 public sealed class ToolApprovalOptions

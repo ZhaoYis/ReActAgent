@@ -14,8 +14,7 @@ using ReActAgent.OpenAI.Extensions;
 /// </summary>
 /// <remarks>
 /// <para><b>顺序约定：</b>先注册协议客户端，再用 <c>Replace</c> 覆盖模型客户端，
-/// 保证容器里只留一个实现——用 <c>TryAdd</c> 时先注册者胜，
-/// 装配顺序一变就会静默退回不带故障转移的版本。</para>
+/// 保证容器里只留一个实现。</para>
 /// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
 /// </remarks>
 internal static class OpenAiComposition

@@ -14,10 +14,6 @@ public sealed record SearchResult(string Title, string Url, string Snippet);
 /// 解析搜索接口返回的 JSON。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么容错：</b>搜索服务的返回结构差异很大：
-/// 有的包在 <c>results</c> 里，有的在 <c>data</c> 里，有的直接是数组；
-/// 字段名也有 <c>title</c>/<c>name</c>、<c>content</c>/<c>snippet</c> 之分。
-/// 解析器只取"有标题或链接"的条目，取不到就跳过，不因个别字段缺失而整体失败。</para>
 /// <para><b>失败语义：</b>不是合法 JSON 时返回空集合，由工具转成错误观测。</para>
 /// <para><b>线程安全：</b>本类型不可变，静态方法无状态。</para>
 /// </remarks>

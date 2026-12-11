@@ -12,8 +12,6 @@ namespace ReActAgent.Core.Sessions;
 /// <para><b>职责：</b>包装另一个 <see cref="ISessionStore"/>，
 /// 在会话消息条数超过阈值时，把最早的一段对话交给
 /// <see cref="IMessageSummarizer"/> 压缩成一条摘要消息后再落盘。</para>
-/// <para><b>为什么在存储层做：</b>压缩后的会话本身就是"短历史"，
-/// 后续续接天然受益；而在请求层压缩则每次都要重新压缩一遍。</para>
 /// <para><b>边界安全：</b>压缩点必须落在回合边界上，
 /// 否则被保留的后半段会出现"tool 消息找不到对应调用请求"的非法序列。</para>
 /// <para><b>失败降级：</b>摘要失败时退化为"直接丢弃最早的完整回合"，

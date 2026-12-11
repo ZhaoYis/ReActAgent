@@ -9,8 +9,6 @@ namespace ReActAgent.HttpApi.Sse;
 /// 把轨迹事件与内容增量格式化为 SSE 帧。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么单独成类：</b>格式化是纯函数，与 HTTP 无关，
-/// 因此可以脱离网络单独验证帧的结构。</para>
 /// <para><b>帧结构：</b>标准 <c>event:</c> / <c>data:</c> 两行加一个空行结尾；
 /// 数据一律是 JSON 文本，换行由 JSON 转义，不会破坏帧结构。</para>
 /// <para><b>线程安全：</b>本类型不可变，静态方法无状态。</para>

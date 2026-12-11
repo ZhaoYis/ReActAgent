@@ -10,9 +10,6 @@ namespace ReActAgent.Core.Execution;
 /// 负责解析并执行工具调用，把结果与失败统一转换为可回喂模型的观测。
 /// </summary>
 /// <remarks>
-/// <para><b>设计意图：</b>工具失败不会终止 Agent 流程，而是被转换为
-/// <see cref="ToolResult.IsError"/> 为 <see langword="true"/> 的结果回喂模型，
-/// 让模型有机会根据错误信息自我纠正——这正是 ReAct 范式的自我纠正机制。</para>
 /// <para><b>线程安全：</b>本类无可变状态，允许并发执行多批工具调用。</para>
 /// </remarks>
 public sealed class ToolExecutor

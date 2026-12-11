@@ -6,9 +6,6 @@ namespace ReActAgent.Tools;
 /// <remarks>
 /// <para><b>用途：</b>把"路径是否落在允许的根目录内"与"去掉符号链接后的真实路径"
 /// 两件事集中在一处，避免每个工具各写一份、各漏一种逃逸方式。</para>
-/// <para><b>为什么必须先规范化再判断：</b>路径比较必须在同一套解析规则下进行，
-/// 否则系统目录本身是链接（例如 macOS 的 <c>/tmp → /private/tmp</c>）时，
-/// 合法的路径会被误判为越界。</para>
 /// </remarks>
 internal static class PathSafety
 {

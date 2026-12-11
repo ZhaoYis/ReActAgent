@@ -8,9 +8,6 @@ namespace ReActAgent.HttpApi.Serialization;
 /// 定义 HTTP API 统一的 JSON 序列化约定。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么集中在一处：</b>同步响应由 MVC 序列化，SSE 的结束事件由
-/// <c>SseEventFormatter</c> 序列化。两条路径描述的是同一份执行结果，
-/// 若各自使用默认选项，同一份结果会出现两种字段形态。</para>
 /// <para><b>约定：</b>camelCase 命名；null 值不写出；枚举按名称写出；非 ASCII 字符不转义。</para>
 /// <para><b>线程安全：</b>本类型只提供纯函数，不持有可变状态。</para>
 /// </remarks>

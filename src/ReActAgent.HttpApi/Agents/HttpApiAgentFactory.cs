@@ -13,9 +13,6 @@ namespace ReActAgent.HttpApi.Agents;
 /// 按请求创建 Agent 实例。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么不用容器里的单例 Agent：</b>流式响应需要**每个请求独立的轨迹输出目标**，
-/// 否则多个并发请求的事件会互相串台。单例 Agent 的轨迹 sink 是固定的，
-/// 无法按请求切换。</para>
 /// <para><b>线程安全：</b>本类无可变状态，允许并发创建。</para>
 /// </remarks>
 public sealed class HttpApiAgentFactory

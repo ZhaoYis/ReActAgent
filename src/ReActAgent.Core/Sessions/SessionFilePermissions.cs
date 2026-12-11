@@ -4,9 +4,6 @@ namespace ReActAgent.Core.Sessions;
 /// 收紧会话文件与目录的访问权限。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么需要：</b>会话文件保存的是用户与模型的完整对话内容，
-/// 其中可能包含粘贴进来的密钥、内网地址与个人数据。
-/// 默认的 umask 通常让这类文件对同机其他用户可读，因此显式收紧权限。</para>
 /// <para><b>平台差异：</b>Windows 上没有等价的 POSIX 权限位，直接跳过；
 /// 依赖操作系统的访问控制列表。</para>
 /// </remarks>

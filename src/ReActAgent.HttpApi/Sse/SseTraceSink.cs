@@ -8,9 +8,6 @@ namespace ReActAgent.HttpApi.Sse;
 /// 把轨迹与内容增量写入 SSE 通道的输出目标。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么走通道：</b><see cref="ITraceSink"/> 的回调是同步的，
-/// 而 HTTP 写出是异步的。直接把同步回调绑到异步写出上会阻塞 Agent 主循环，
-/// 因此这里先入队、由后台任务统一写出。</para>
 /// <para><b>失败语义：</b>通道已关闭时丢弃事件：客户端断开不应让 Agent 失败。</para>
 /// <para><b>线程安全：</b>本实现可被并发调用。</para>
 /// </remarks>

@@ -12,8 +12,6 @@ namespace ReActAgent.OpenTelemetry;
 /// 把轨迹事件按 OTLP/HTTP + JSON 协议导出到观测后端。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么批量：</b>逐条发送会把导出开销摊到主循环上；
-/// 这里攒够一批或超过时间上限再发一次。</para>
 /// <para><b>失败语义：</b>导出失败只记日志，绝不影响 Agent 主流程——
 /// 观测数据不值得让任务失败。</para>
 /// <para><b>线程安全：</b>本实现可被并发调用；发送在后台任务中进行。</para>

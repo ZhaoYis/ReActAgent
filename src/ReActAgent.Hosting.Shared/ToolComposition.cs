@@ -15,9 +15,8 @@ using ReActAgent.Tools.Skills;
 /// <remarks>
 /// <para><b>合并顺序：</b>内置工具 → 技能工具 → MCP 工具 → 子代理委派工具。
 /// 前者优先，因此内置工具不会被同名工具覆盖。</para>
-/// <para><b>顺序约定：</b>工具注册表用 <c>Replace</c> 覆盖内置实现——
-/// 内置实现只含内置工具，用 <c>TryAdd</c> 时它会先注册并胜出，
-/// 技能与 MCP 工具会被静默丢弃。</para>
+/// <para><b>顺序约定：</b>工具注册表用 <c>Replace</c> 覆盖内置实现，
+/// 保证容器里只留一个合并后的注册表。</para>
 /// <para><b>线程安全：</b>本类型无可变状态，允许并发调用。</para>
 /// </remarks>
 internal static class ToolComposition
