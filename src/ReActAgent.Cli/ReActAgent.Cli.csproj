@@ -16,6 +16,12 @@
     <ProjectReference Include="..\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
     <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
     <ProjectReference Include="..\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
+
+    <!--
+      宿主共用装配库：模型、工具来源、记忆、护栏与轨迹的装配只写一份，
+      演示宿主与服务宿主各自只保留自己的展示与进程入口逻辑。
+    -->
+    <ProjectReference Include="..\ReActAgent.Hosting.Shared\ReActAgent.Hosting.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

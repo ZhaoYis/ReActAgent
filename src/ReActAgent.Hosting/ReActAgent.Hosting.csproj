@@ -21,6 +21,12 @@
     <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
     <ProjectReference Include="..\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj" />
     <ProjectReference Include="..\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
+
+    <!--
+      宿主共用装配库：模型、工具来源、记忆、护栏与轨迹的装配只写一份，
+      宿主只保留 HTTP 接口与进程启动逻辑。
+    -->
+    <ProjectReference Include="..\ReActAgent.Hosting.Shared\ReActAgent.Hosting.Shared.csproj" />
     <ProjectReference Include="..\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
     <ProjectReference Include="..\ReActAgent.Tools\ReActAgent.Tools.csproj" />
   </ItemGroup>

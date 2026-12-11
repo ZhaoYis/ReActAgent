@@ -1,22 +1,22 @@
-namespace ReActAgent.Tests.Cli;
+namespace ReActAgent.Tests.Hosting.Shared;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
-using ReActAgent.Cli;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
+using ReActAgent.Hosting.Shared;
 using ReActAgent.Tools;
 using ReActAgent.Tools.Skills;
 
 /// <summary>
-/// 验证 CLI 的子代理装配。
+/// 验证子代理的装配。
 /// </summary>
 /// <remarks>
-/// 子代理的轨迹归属由 CLI 装配决定：名字取子代理注册名，
+/// 子代理的轨迹归属由共用装配决定：名字取子代理注册名，
 /// 轨迹接入与主代理同一条流。这两处一旦漏掉，子代理的记录就无人认领。
 /// </remarks>
 public sealed class SubAgentWiringTests
@@ -38,7 +38,7 @@ public sealed class SubAgentWiringTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = Program.CreateSubAgent(
+        var agent = SubAgentComposition.CreateSubAgent(
             provider,
             new SubAgentConfig { Name = "researcher", Description = "负责检索" },
             mcpRegistry: null);
@@ -74,7 +74,7 @@ public sealed class SubAgentWiringTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = Program.CreateSubAgent(
+        var agent = SubAgentComposition.CreateSubAgent(
             provider,
             new SubAgentConfig { Name = "researcher", Description = "负责检索" },
             mcpRegistry: null);
@@ -108,7 +108,7 @@ public sealed class SubAgentWiringTests
 
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = Program.CreateSubAgent(
+        var agent = SubAgentComposition.CreateSubAgent(
             provider,
             new SubAgentConfig { Name = "researcher", Description = "负责检索" },
             mcpRegistry: null);
@@ -142,7 +142,7 @@ public sealed class SubAgentWiringTests
 
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = Program.CreateSubAgent(
+        var agent = SubAgentComposition.CreateSubAgent(
             provider,
             new SubAgentConfig { Name = "researcher", Description = "负责检索" },
             mcpRegistry: null);
@@ -175,7 +175,7 @@ public sealed class SubAgentWiringTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = Program.CreateSubAgent(
+        var agent = SubAgentComposition.CreateSubAgent(
             provider,
             new SubAgentConfig { Name = "researcher", Description = "负责检索" },
             mcpRegistry: null);

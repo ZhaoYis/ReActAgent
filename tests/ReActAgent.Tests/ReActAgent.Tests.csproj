@@ -34,6 +34,12 @@
     <ProjectReference Include="..\..\src\ReActAgent.Hosting\ReActAgent.Hosting.csproj" />
 
     <!--
+      宿主共用装配库：模型、工具来源、配置段绑定等装配逻辑集中在此，
+      漏掉任何一处都会让配置静默失效，因此纳入单元测试覆盖。
+    -->
+    <ProjectReference Include="..\..\src\ReActAgent.Hosting.Shared\ReActAgent.Hosting.Shared.csproj" />
+
+    <!--
       OTLP 导出：验证事件映射与批量发送的请求体结构。
     -->
     <ProjectReference Include="..\..\src\ReActAgent.OpenTelemetry\ReActAgent.OpenTelemetry.csproj" />

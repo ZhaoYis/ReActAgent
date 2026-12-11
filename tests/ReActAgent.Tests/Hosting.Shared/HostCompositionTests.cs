@@ -1,4 +1,4 @@
-namespace ReActAgent.Tests.Hosting;
+namespace ReActAgent.Tests.Hosting.Shared;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,23 +8,25 @@ using ReActAgent.Abstractions;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
+using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Soul;
-using ReActAgent.Hosting;
+using ReActAgent.Hosting.Shared;
 using ReActAgent.Mcp;
 using ReActAgent.OpenAI;
 using ReActAgent.Tests.Mcp;
-using ReActAgent.Tools;
 
 /// <summary>
-/// 验证服务宿主的依赖注入装配。
+/// 验证宿主共用装配。
 /// </summary>
 /// <remarks>
-/// 装配层的缺陷不会报错，只会"配置写了却不生效"：
+/// <para>装配层的缺陷不会报错，只会"配置写了却不生效"：
 /// 工具来源没并进来、配置段没绑定，两种情况在运行期都表现为能力缺失。
-/// 因此这里逐项断言装配结果，而不是断言某个服务能否解析出来。
+/// 因此这里逐项断言装配结果，而不是断言某个服务能否解析出来。</para>
+/// <para>这些断言同时是两个宿主的共同底线：CLI 与服务宿主调用同一个入口，
+/// 任何一方漏装都会在这里暴露。</para>
 /// </remarks>
-public sealed class HostingCompositionTests
+public sealed class HostCompositionTests
 {
     [Fact]
     public async Task 装配工具注册表_同时包含内置工具与MCP工具()
@@ -102,6 +104,59 @@ public sealed class HostingCompositionTests
     }
 
     [Fact]
+    public void 装配提示词构建器_启用技能_注入技能清单()
+    {
+        // 回归：技能感知提示词构建器原先只在演示宿主注册，
+        // 服务宿主的模型看不到技能清单，只能靠工具报错信息反推。
+        var provider = BuildProvider("Skills:Enabled", "true");
+
+        var builder = provider.GetRequiredService<IPromptBuilder>();
+
+        builder.Should().BeOfType<SkillAwarePromptBuilder>();
+    }
+
+    [Fact]
+    public void 装配提示词构建器_未启用技能_保持默认实现()
+    {
+        var provider = BuildProvider("Skills:Enabled", "false");
+
+        var builder = provider.GetRequiredService<IPromptBuilder>();
+
+        builder.Should().BeOfType<ReActPromptBuilder>();
+    }
+
+    [Fact]
+    public void 装配确认器_宿主提供时以宿主实现为准()
+    {
+        var provider = BuildProvider(mcpRegistry: null, confirmation: new AllowingConfirmation());
+
+        provider.GetRequiredService<IConfirmationProvider>()
+            .Should().BeOfType<AllowingConfirmation>();
+    }
+
+    [Fact]
+    public void 装配确认器_宿主未提供时沿用默认的拒绝实现()
+    {
+        var provider = BuildProvider(mcpRegistry: null);
+
+        provider.GetRequiredService<IConfirmationProvider>()
+            .Should().BeOfType<DenyByDefaultConfirmationProvider>();
+    }
+
+    [Fact]
+    public void 装配模型客户端_覆盖型注册只留一个实现()
+    {
+        // 用 AddSingleton 覆盖时容器里会留下两个描述符，
+        // 靠"最后一个生效"维持正确性；一旦顺序变动就会静默回退。
+        var provider = BuildProvider(mcpRegistry: null);
+
+        provider.GetServices<IChatModel>().Should().ContainSingle();
+        provider.GetServices<IToolRegistry>().Should().ContainSingle();
+        provider.GetServices<IPromptBuilder>().Should().ContainSingle();
+        provider.GetServices<ITraceSink>().Should().ContainSingle();
+    }
+
+    [Fact]
     public void 绑定模型配置_环境变量覆盖配置文件()
     {
         // 密钥不入库：部署时由环境变量注入，优先级必须高于配置文件。
@@ -121,7 +176,7 @@ public sealed class HostingCompositionTests
 
         try
         {
-            Program.BindOpenAiOptions(configuration, options);
+            HostComposition.BindOpenAiOptions(configuration, options);
         }
         finally
         {
@@ -138,9 +193,11 @@ public sealed class HostingCompositionTests
     [Fact]
     public async Task 建立MCP注册表_未启用时返回空()
     {
-        var options = new McpOptions { Enabled = false };
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:Enabled"] = "false" })
+            .Build();
 
-        var registry = await Program.CreateMcpRegistryAsync(options, NullLoggerFactory.Instance);
+        var registry = await HostComposition.CreateMcpRegistryAsync(configuration, NullLoggerFactory.Instance);
 
         registry.Should().BeNull();
     }
@@ -148,26 +205,13 @@ public sealed class HostingCompositionTests
     [Fact]
     public async Task 建立MCP注册表_未配置服务器时返回空()
     {
-        var options = new McpOptions { Enabled = true };
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Mcp:Enabled"] = "true" })
+            .Build();
 
-        var registry = await Program.CreateMcpRegistryAsync(options, NullLoggerFactory.Instance);
+        var registry = await HostComposition.CreateMcpRegistryAsync(configuration, NullLoggerFactory.Instance);
 
         registry.Should().BeNull();
-    }
-
-    [Fact]
-    public void 解析环境名_显式设置的环境变量优先()
-    {
-        Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Staging");
-
-        try
-        {
-            Program.ResolveEnvironment().Should().Be("Staging");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", null);
-        }
     }
 
     /// <summary>
@@ -176,15 +220,33 @@ public sealed class HostingCompositionTests
     /// <param name="key">要覆盖的配置项。</param>
     /// <param name="value">配置项的值。</param>
     /// <returns>已构建的服务容器。</returns>
-    private static ServiceProvider BuildProvider(string key, string value)
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })
-            .Build();
+    private static ServiceProvider BuildProvider(string key, string value) =>
+        BuildProvider(mcpRegistry: null, key, value);
 
+    /// <summary>
+    /// 装配服务并构建容器。
+    /// </summary>
+    /// <param name="mcpRegistry">MCP 工具注册表。</param>
+    /// <param name="key">要覆盖的配置项。</param>
+    /// <param name="value">配置项的值。</param>
+    /// <param name="confirmation">宿主提供的人工确认器。</param>
+    /// <returns>已构建的服务容器。</returns>
+    private static ServiceProvider BuildProvider(
+        McpToolRegistry? mcpRegistry,
+        string? key = null,
+        string? value = null,
+        IConfirmationProvider? confirmation = null)
+    {
         var services = new ServiceCollection();
 
-        Program.AddHostServices(services, configuration, mcpRegistry: null);
+        services.AddLogging();
+        services.AddReActHostServices(
+            BuildConfiguration(key, value),
+            new HostCompositionOptions
+            {
+                McpRegistry = mcpRegistry,
+                ConfirmationProvider = confirmation,
+            });
 
         return services.BuildServiceProvider();
     }
@@ -201,21 +263,33 @@ public sealed class HostingCompositionTests
         string? key = null,
         string? value = null)
     {
-        var entries = key is null
-            ? new Dictionary<string, string?>()
-            : new Dictionary<string, string?> { [key] = value };
-
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(entries)
-            .Build();
-
         var services = new ServiceCollection();
 
-        Program.AddHostServices(services, configuration, mcpRegistry);
+        services.AddLogging();
+        services.AddReActHostServices(
+            BuildConfiguration(key, value),
+            new HostCompositionOptions { McpRegistry = mcpRegistry });
 
         using var provider = services.BuildServiceProvider();
 
         return provider.GetRequiredService<IToolRegistry>().Definitions;
+    }
+
+    /// <summary>
+    /// 构造一份内存配置。
+    /// </summary>
+    /// <param name="key">要覆盖的配置项。</param>
+    /// <param name="value">配置项的值。</param>
+    /// <returns>配置根对象。</returns>
+    private static IConfiguration BuildConfiguration(string? key = null, string? value = null)
+    {
+        var entries = key is null
+            ? new Dictionary<string, string?>()
+            : new Dictionary<string, string?> { [key] = value };
+
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(entries)
+            .Build();
     }
 
     /// <summary>
@@ -242,5 +316,15 @@ public sealed class HostingCompositionTests
         await registry.InitializeAsync();
 
         return registry;
+    }
+
+    /// <summary>
+    /// 一律放行的确认器，用于验证宿主的确认器确实被采用。
+    /// </summary>
+    private sealed class AllowingConfirmation : IConfirmationProvider
+    {
+        /// <inheritdoc/>
+        public Task<bool> ConfirmAsync(ToolCall call, CancellationToken ct = default) =>
+            Task.FromResult(true);
     }
 }

@@ -1,30 +1,17 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Cli;
-using ReActAgent.Core;
 using ReActAgent.Core.Execution;
-using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
-using ReActAgent.Core.Prompting;
-using ReActAgent.Core.Reasoning;
-using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Sessions;
-using ReActAgent.Core.Soul;
-using ReActAgent.Core.Termination;
+using ReActAgent.Hosting.Shared;
 using ReActAgent.Mcp;
-using ReActAgent.OpenAI;
-using ReActAgent.OpenAI.Extensions;
-using ReActAgent.Tools;
-using ReActAgent.Tools.Extensions;
-using ReActAgent.Tools.Options;
-using ReActAgent.Tools.Skills;
 
 namespace ReActAgent.Cli;
 
@@ -46,10 +33,6 @@ internal static class Program
         var configuration = BuildConfiguration();
         var renderer = new ConsoleRenderer();
 
-        // MCP 配置只绑定一次：工具发现与依赖注入共用同一份配置。
-        var mcpOptions = new McpOptions();
-        configuration.GetSection(McpOptions.SectionName).Bind(mcpOptions);
-
         using var bootstrapLoggerFactory = LoggerFactory.Create(builder => builder.AddSimpleConsole(options =>
         {
             options.SingleLine = true;
@@ -58,7 +41,9 @@ internal static class Program
 
         // MCP 工具注册表必须在构建服务容器之前建立：
         // 工具发现需要建立连接，而容器解析是同步的。
-        await using var mcpRegistry = await CreateMcpRegistryAsync(mcpOptions, bootstrapLoggerFactory).ConfigureAwait(false);
+        await using var mcpRegistry = await HostComposition
+            .CreateMcpRegistryAsync(configuration, bootstrapLoggerFactory)
+            .ConfigureAwait(false);
 
         var services = BuildServices(configuration, cli, renderer, mcpRegistry);
 
@@ -135,93 +120,6 @@ internal static class Program
     }
 
     /// <summary>
-    /// 创建一个子代理实例。
-    /// </summary>
-    /// <param name="provider">服务提供者，用于取模型与工具来源。</param>
-    /// <param name="config">子代理配置。</param>
-    /// <param name="mcpRegistry">MCP 工具注册表；为 <see langword="null"/> 时不并入。</param>
-    /// <returns>构造好的子代理。</returns>
-    /// <remarks>
-    /// 子代理的工具集合**不含委派与转交工具**：
-    /// 两个代理互相委派会让成本无界，因此委派只允许一层。
-    /// </remarks>
-    internal static IAgent CreateSubAgent(
-        IServiceProvider provider,
-        SubAgentConfig config,
-        McpToolRegistry? mcpRegistry)
-    {
-        var model = provider.GetRequiredService<IChatModel>();
-        var agentOptions = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-
-        var toolRegistries = new List<IToolRegistry>
-        {
-            provider.GetRequiredService<ToolRegistry>(),
-            provider.GetRequiredService<SkillToolRegistry>(),
-        };
-
-        if (mcpRegistry is not null)
-        {
-            toolRegistries.Add(mcpRegistry);
-        }
-
-        var tools = new CompositeToolRegistry(toolRegistries);
-
-        // 子代理继承主 Agent 的全部运行参数，只单独覆盖系统提示词。
-        // 逐字段手抄每加一个参数就会漏一个，新增项会静默不生效。
-        var options = agentOptions.Clone();
-
-        if (!string.IsNullOrWhiteSpace(config.SystemPrompt))
-        {
-            options.SystemPrompt = config.SystemPrompt;
-        }
-
-        // 子代理的轨迹进入同一条流，记录上带子代理名以便区分归属。
-        options.AgentName = config.Name;
-
-        var termination = new CompositeTerminationStrategy(
-        [
-            new FinalAnswerTerminationStrategy(),
-            new MaxIterationsTerminationStrategy(options.MaxIterations),
-            new ConsecutiveErrorTerminationStrategy(options.MaxConsecutiveErrors),
-        ]);
-
-        // 工具执行器与主 Agent 走同一条装配路径：
-        // 宿主钩子、审批策略与会话授权对子代理同样生效，
-        // 否则子代理会成为绕过它们的后门。
-        var executor = ToolExecutorFactory.Create(
-            provider,
-            tools,
-            new ToolExecutionOptions
-            {
-                Timeout = options.ToolTimeout,
-                AllowParallel = options.ParallelToolCalls,
-                MaxOutputChars = options.MaxToolOutputChars,
-            });
-
-        // 护栏、钩子与费用估算器与主 Agent 同源：
-        // 子代理不该成为绕过关键词拦截与输出长度限制的后门。
-        var collaborators = new AgentCollaborators(
-            provider.GetService<IAgentHooks>(),
-            provider.GetService<CostEstimator>(),
-            provider.GetService<ISoulProvider>(),
-            GuardrailFactory.CreateInputGuardrails(options),
-            GuardrailFactory.CreateOutputGuardrails(options));
-
-        return new ReActAgent.Core.ReActAgent(
-            ReasoningStrategyFactory.Create(options.Mode, model, options),
-            tools,
-            termination,
-            executor,
-            new ReActPromptBuilder(options.Mode),
-            new ExponentialBackoffRetryPolicy(options.MaxModelRetries, options.RetryBaseDelay),
-            options,
-            trace: new FilteringTraceSink(
-                provider.GetRequiredService<ITraceSink>(),
-                includeContentDeltas: false),
-            collaborators: collaborators);
-    }
-
-    /// <summary>
     /// 构建配置来源：配置文件加环境变量。
     /// </summary>
     /// <returns>配置根对象。</returns>
@@ -274,149 +172,40 @@ internal static class Program
             options.TimestampFormat = "HH:mm:ss ";
         }));
 
-        services.AddOptions<TracingOptions>()
-            .Configure(options => configuration.GetSection(TracingOptions.SectionName).Bind(options));
+        // 人工确认：只有在交互式终端里才注册控制台确认器。
+        // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
+        // 因此这种情况下继续沿用默认的"一律拒绝"实现。
+        var approvalOptions = new ToolApprovalOptions();
+        configuration.GetSection(ToolApprovalOptions.SectionName).Bind(approvalOptions);
 
-        // 轨迹输出在 AddReActAgent 之前注册，确保不会被空实现覆盖。
-        // JSONL 写入器用工厂注册，容器才能在退出时关闭文件句柄。
-        services.AddSingleton(sp =>
+        IConfirmationProvider? confirmation = null;
+
+        if (approvalOptions.RequireApproval)
         {
-            var tracing = sp.GetRequiredService<IOptions<TracingOptions>>().Value;
-            return new JsonlTraceSink(
-                tracing.JsonlPath
-                    ?? throw new InvalidOperationException("未配置 Tracing:JsonlPath，无法创建 JSONL 轨迹写入器。"),
-                tracing);
-        });
-
-        services.AddSingleton<ITraceSink>(sp =>
-        {
-            var tracing = sp.GetRequiredService<IOptions<TracingOptions>>().Value;
-            var sinks = new List<ITraceSink>();
-
-            if (tracing.Console)
+            if (!Console.IsInputRedirected)
             {
-                sinks.Add(renderer);
+                confirmation = new ConsoleConfirmationProvider();
             }
-
-            if (!string.IsNullOrWhiteSpace(tracing.JsonlPath))
+            else
             {
-                sinks.Add(sp.GetRequiredService<JsonlTraceSink>());
+                // 非交互环境下危险工具会被直接拒绝，必须提前说清楚，
+                // 否则用户只会看到"工具未获确认"却不知道原因。
+                Console.WriteLine("提示：已启用危险操作人工确认，但当前输入被重定向（非交互终端），");
+                Console.WriteLine("      有副作用的工具调用会被直接拒绝。需要执行时请在交互式终端运行，");
+                Console.WriteLine("      或在配置中设置 Approval:RequireApproval=false 关闭审批。");
+                Console.WriteLine();
             }
-
-            return new CompositeTraceSink(sinks);
-        });
-
-        services.AddOpenAiChatModel(options =>
-        {
-            var envKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
-            var envBaseUrl = Environment.GetEnvironmentVariable("OPENAI_BASE_URL");
-            var envModel = Environment.GetEnvironmentVariable("OPENAI_MODEL");
-
-            configuration.GetSection(OpenAiOptions.SectionName).Bind(options);
-
-            if (!string.IsNullOrWhiteSpace(envKey))
-            {
-                options.ApiKey = envKey;
-            }
-
-            if (!string.IsNullOrWhiteSpace(envBaseUrl))
-            {
-                options.BaseUrl = envBaseUrl;
-            }
-
-            if (!string.IsNullOrWhiteSpace(envModel))
-            {
-                options.Model = envModel;
-            }
-
-            if (!string.IsNullOrWhiteSpace(cli.Model))
-            {
-                options.Model = cli.Model;
-            }
-
-            if (!string.IsNullOrWhiteSpace(cli.BaseUrl))
-            {
-                options.BaseUrl = cli.BaseUrl;
-            }
-        });
-
-        services.AddBuiltInTools(options =>
-        {
-            configuration.GetSection(ToolOptions.SectionName).Bind(options);
-        });
-
-        // 故障转移：主模型不可用时按顺序切换到备用模型。
-        // 放在 AddOpenAiChatModel 之后——同类型多次注册时，最后一次生效。
-        services.AddSingleton<IChatModel>(provider =>
-        {
-            var models = OpenAiModelClientFactory.CreateModels(
-                provider.GetRequiredService<IHttpClientFactory>(),
-                provider.GetRequiredService<IOptions<OpenAiOptions>>().Value,
-                provider.GetRequiredService<ILoggerFactory>());
-
-            if (models.Count == 1)
-            {
-                return models[0];
-            }
-
-            return new FallbackChatModel(models, provider.GetService<ILogger<FallbackChatModel>>());
-        });
-
-        services.AddSkills(options =>
-        {
-            configuration.GetSection(SkillOptions.SectionName).Bind(options);
-        });
-
-        // 子代理：配置里声明名称、职责与系统提示词；实例在首次被委派时才创建。
-        var subAgentConfigs = configuration
-            .GetSection(SubAgentOptions.SectionName)
-            .Get<List<SubAgentConfig>>() ?? [];
-
-        if (subAgentConfigs.Count > 0)
-        {
-            services.AddSubAgents(sp => subAgentConfigs
-                .Where(c => !string.IsNullOrWhiteSpace(c.Name))
-                .Select(c => new SubAgentRegistration(
-                    c.Name,
-                    c.Description ?? string.Empty,
-                    provider => CreateSubAgent(provider, c, mcpRegistry)))
-                .ToArray());
-
-            services.AddSubAgentTools();
         }
 
-        // 工具来源合并：内置工具 → 技能工具 → MCP 工具 → 子代理委派工具。
-        // 前者优先，因此内置工具不会被同名工具覆盖。
-        services.AddSingleton<IToolRegistry>(sp =>
+        // 能力装配由共用库统一完成：模型、工具来源、记忆、护栏、轨迹与配置段绑定。
+        // 演示宿主只提供自己的差异点——命令行覆盖、控制台轨迹与人工确认。
+        services.AddReActHostServices(configuration, new HostCompositionOptions
         {
-            var registries = new List<IToolRegistry>
+            McpRegistry = mcpRegistry,
+            ConsoleTraceSink = renderer,
+            ConfirmationProvider = confirmation,
+            ConfigureAgentOptions = options =>
             {
-                sp.GetRequiredService<ToolRegistry>(),
-                sp.GetRequiredService<SkillToolRegistry>(),
-            };
-
-            if (mcpRegistry is not null)
-            {
-                registries.Add(mcpRegistry);
-            }
-
-            // 委派工具单独放在最后：它只在配置了子代理时存在，
-            // 且不应出现在子代理自己的工具集合里。
-            var subAgentTools = sp.GetService<SubAgentToolRegistry>();
-
-            if (subAgentTools is not null)
-            {
-                registries.Add(subAgentTools);
-            }
-
-            return new CompositeToolRegistry(registries);
-        });
-
-        services.AddReActAgent(
-            options =>
-            {
-                configuration.GetSection(AgentOptions.SectionName).Bind(options);
-
                 if (!string.IsNullOrWhiteSpace(cli.Mode))
                 {
                     var mode = CommandLineOptions.ParseMode(cli.Mode);
@@ -434,79 +223,22 @@ internal static class Program
                 {
                     options.Stream = !cli.NoStream.Value;
                 }
-            });
+            },
+            ConfigureOpenAiOptions = options =>
+            {
+                if (!string.IsNullOrWhiteSpace(cli.Model))
+                {
+                    options.Model = cli.Model;
+                }
 
-        // 其余配置段用 Configure<T> 传入：装配入口只保留一个委托，
-        // 新增配置类型不必改公开签名。
-        CliConfiguration.BindPlainSections(services, configuration);
-
-        // 审批配置只绑定一次：提示判断与容器配置都读这一份，避免两处来源不一致。
-        var approvalOptions = new ToolApprovalOptions();
-        configuration.GetSection(ToolApprovalOptions.SectionName).Bind(approvalOptions);
-
-        services.Configure<ToolApprovalOptions>(options =>
-        {
-            options.RequireApproval = approvalOptions.RequireApproval;
-            options.ApprovalTimeout = approvalOptions.ApprovalTimeout;
+                if (!string.IsNullOrWhiteSpace(cli.BaseUrl))
+                {
+                    options.BaseUrl = cli.BaseUrl;
+                }
+            },
         });
 
-        // 人工确认：只有在交互式终端里才注册控制台确认器。
-        // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
-        // 因此这种情况下继续沿用默认的"一律拒绝"实现。
-        var approvalRequired = approvalOptions.RequireApproval;
-
-        if (approvalRequired)
-        {
-            if (!Console.IsInputRedirected)
-            {
-                services.AddSingleton<IConfirmationProvider, ConsoleConfirmationProvider>();
-            }
-            else
-            {
-                // 非交互环境下危险工具会被直接拒绝，必须提前说清楚，
-                // 否则用户只会看到"工具未获确认"却不知道原因。
-                Console.WriteLine("提示：已启用危险操作人工确认，但当前输入被重定向（非交互终端），");
-                Console.WriteLine("      有副作用的工具调用会被直接拒绝。需要执行时请在交互式终端运行，");
-                Console.WriteLine("      或在配置中设置 Approval:RequireApproval=false 关闭审批。");
-                Console.WriteLine();
-            }
-        }
-
-        // 提示词构建器：启用技能时用装饰器追加技能清单，未启用时保持默认构建器。
-        // 装饰器在这里显式构造内部构建器，避免自引用。
-        services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(sp =>
-        {
-            var skillOptions = sp.GetRequiredService<IOptions<SkillOptions>>().Value;
-            var inner = new ReActPromptBuilder(sp.GetRequiredService<IOptions<AgentOptions>>().Value.Mode);
-
-            return skillOptions.Enabled
-                ? new SkillAwarePromptBuilder(inner, sp.GetRequiredService<ISkillProvider>())
-                : inner;
-        }));
-
         return services;
-    }
-
-    /// <summary>
-    /// 按配置建立 MCP 工具注册表。
-    /// </summary>
-    /// <param name="options">已绑定好的 MCP 配置。</param>
-    /// <param name="loggerFactory">日志工厂。</param>
-    /// <returns>启用 MCP 且发现到工具时返回注册表，否则返回 <see langword="null"/>。</returns>
-    private static async Task<McpToolRegistry?> CreateMcpRegistryAsync(
-        McpOptions options,
-        ILoggerFactory loggerFactory)
-    {
-        if (!options.Enabled || options.Servers.Count == 0)
-        {
-            return null;
-        }
-
-        var registry = await McpToolRegistryFactory
-            .CreateAsync(options, loggerFactory)
-            .ConfigureAwait(false);
-
-        return registry.Count > 0 ? registry : null;
     }
 
     /// <summary>
