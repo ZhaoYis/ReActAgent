@@ -21,6 +21,14 @@ public sealed record AgentSession
     public DateTimeOffset CreatedAt { get; init; }
 
     /// <summary>
+    /// 获取已挂起工具调用的结构化交互。
+    /// </summary>
+    /// <remarks>
+    /// 仅在会话处于 <see cref="AgentSessionState.Suspended"/> 时有值。
+    /// </remarks>
+    public PendingInteraction? PendingInteraction { get; init; }
+
+    /// <summary>
     /// 获取会话最近一次更新时间。
     /// </summary>
     public DateTimeOffset UpdatedAt { get; init; }

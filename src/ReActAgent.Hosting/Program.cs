@@ -83,7 +83,7 @@ internal static class Program
     {
         var approval = services.GetRequiredService<IOptions<ToolApprovalOptions>>().Value;
 
-        if (!approval.RequireApproval)
+        if (!approval.RequireApproval || approval.SuspendForApproval)
         {
             return;
         }

@@ -1,6 +1,22 @@
 export interface ChatRequest {
   input: string;
   sessionId?: string;
+  interactionId?: string;
+  decision?: string;
+}
+
+export interface InteractionOption {
+  value: string;
+  label: string;
+}
+
+export interface PendingInteraction {
+  id: string;
+  kind: 'Question' | 'Choice' | 'Approval';
+  prompt: string;
+  options: InteractionOption[];
+  toolName?: string;
+  argumentsJson?: string;
 }
 
 export type MessageStatus = 'success' | 'error';
@@ -25,6 +41,7 @@ export interface ChatMessage {
   sessionId?: string;
   state?: 'completed' | 'suspended';
   pendingQuestion?: string;
+  pendingInteraction?: PendingInteraction;
 }
 
 export interface ChatStreamPayload {
@@ -34,6 +51,7 @@ export interface ChatStreamPayload {
   sessionId?: string;
   state?: 'completed' | 'suspended';
   pendingQuestion?: string;
+  pendingInteraction?: PendingInteraction;
   type?: string;
   timestamp?: string;
   agentName?: string;

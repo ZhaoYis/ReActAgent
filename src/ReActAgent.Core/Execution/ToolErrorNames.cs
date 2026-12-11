@@ -36,6 +36,11 @@ public static class ToolErrorNames
     public const string DeniedByApproval = "tool_denied_by_approval";
 
     /// <summary>
+    /// 工具需要在执行前等待 HTTP 用户授权。
+    /// </summary>
+    public const string ApprovalRequired = "tool_approval_required";
+
+    /// <summary>
     /// 工具需要人工输入才能继续。
     /// </summary>
     /// <remarks>

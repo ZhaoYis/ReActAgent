@@ -44,6 +44,7 @@ internal sealed class SessionFileCodec
             Messages = session.Messages.Select(MessageDocument.From).ToList(),
             State = session.State,
             PendingToolCall = session.PendingToolCall is null ? null : ToolCallDocument.From(session.PendingToolCall),
+            PendingInteraction = session.PendingInteraction,
         };
 
         return JsonSerializer.Serialize(document, SerializerOptions);
@@ -103,6 +104,7 @@ internal sealed class SessionFileCodec
             Messages = messages,
             State = document.State,
             PendingToolCall = document.PendingToolCall?.ToToolCall(),
+            PendingInteraction = document.PendingInteraction,
         };
     }
 
@@ -228,6 +230,8 @@ internal sealed class SessionFileCodec
         public AgentSessionState State { get; init; } = AgentSessionState.Active;
 
         public ToolCallDocument? PendingToolCall { get; init; }
+
+        public PendingInteraction? PendingInteraction { get; init; }
     }
 
     /// <summary>

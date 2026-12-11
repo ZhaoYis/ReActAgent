@@ -45,4 +45,9 @@ public sealed record ChatResponseDto
     /// 获取等待人工回答的问题。
     /// </summary>
     public string? PendingQuestion { get; init; }
+
+    /// <summary>
+    /// 获取等待用户处理的结构化交互。
+    /// </summary>
+    public PendingInteraction? PendingInteraction { get; init; }
 }

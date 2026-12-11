@@ -60,6 +60,14 @@ public sealed record AgentResult
     public string? PendingQuestion { get; init; }
 
     /// <summary>
+    /// 获取等待用户处理的结构化交互。
+    /// </summary>
+    /// <remarks>
+    /// 仅在 <see cref="State"/> 为 <see cref="AgentRunState.Suspended"/> 时有值。
+    /// </remarks>
+    public PendingInteraction? PendingInteraction { get; init; }
+
+    /// <summary>
     /// 获取本轮转交的目标代理名称。
     /// </summary>
     /// <remarks>

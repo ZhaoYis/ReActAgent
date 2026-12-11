@@ -131,12 +131,26 @@ public abstract class AgentBase : IAgent
     public abstract Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default);
 
     /// <summary>
+    /// 使用结构化决策恢复一个挂起会话。
+    /// </summary>
+    /// <param name="sessionId">挂起会话的标识。</param>
+    /// <param name="decision">用户对待处理交互提交的决策。</param>
+    /// <param name="ct">用于中止恢复任务的取消令牌。</param>
+    /// <returns>恢复后的执行结果。</returns>
+    public virtual Task<AgentResult> ResumeWithDecisionAsync(
+        string sessionId,
+        PendingInteractionDecision decision,
+        CancellationToken ct = default) =>
+        ResumeAsync(sessionId, decision.Value, ct);
+
+    /// <summary>
     /// 执行一次任务：建立时间预算、装配消息、调用范式实现。
     /// </summary>
     /// <param name="sessionId">会话标识；为 <see langword="null"/> 时不启用会话记忆。</param>
     /// <param name="userInput">用户的原始输入。</param>
     /// <param name="core">范式实现，接收装配好的消息并返回任务结果。</param>
     /// <param name="ct">取消令牌。</param>
+    /// <param name="decision">恢复挂起交互时提交的用户决策；普通任务为 <see langword="null"/>。</param>
     /// <returns>任务结果。</returns>
     /// <exception cref="AgentTimeoutException">任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算时抛出。</exception>
     /// <exception cref="GuardrailViolationException">输入被护栏拒绝时抛出，模型不会被调用。</exception>
@@ -144,7 +158,8 @@ public abstract class AgentBase : IAgent
         string? sessionId,
         string userInput,
         Func<AgentRunContext, CancellationToken, Task<AgentResult>> core,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        PendingInteractionDecision? decision = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userInput);
         ArgumentNullException.ThrowIfNull(core);
@@ -157,7 +172,7 @@ public abstract class AgentBase : IAgent
 
         try
         {
-            var scope = await PrepareScopeAsync(sessionId, userInput, token).ConfigureAwait(false);
+            var scope = await PrepareScopeAsync(sessionId, userInput, token, decision).ConfigureAwait(false);
 
             return await core(scope, token).ConfigureAwait(false);
         }
@@ -173,11 +188,13 @@ public abstract class AgentBase : IAgent
     /// <param name="sessionId">会话标识；为 <see langword="null"/> 时不启用会话记忆。</param>
     /// <param name="userInput">用户的原始输入。</param>
     /// <param name="ct">取消令牌。</param>
+    /// <param name="decision">恢复挂起交互时提交的用户决策；普通任务为 <see langword="null"/>。</param>
     /// <returns>本次任务的消息范围。</returns>
     protected async Task<AgentRunContext> PrepareScopeAsync(
         string? sessionId,
         string userInput,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        PendingInteractionDecision? decision = null)
     {
         var messages = new List<ChatMessage>();
         AgentSession? session = null;
@@ -202,11 +219,20 @@ public abstract class AgentBase : IAgent
 
         if (session is { State: AgentSessionState.Suspended, PendingToolCall: { } pending })
         {
-            // 挂起恢复：本次输入是人工回答，它回填给等待中的那次工具调用。
-            // 不能作为新的 user 消息进入历史——会话里已有一条未得到结果的工具调用，
-            // 再插入用户消息会让消息序列失去配对关系。
+            var interaction = session.PendingInteraction;
+            var answer = ResolvePendingAnswer(interaction, decision, userInput);
             context.ResumedPendingCall = pending;
-            context.Append(ChatMessage.Tool(pending.Id, userInput));
+            context.ResumedPendingInteraction = interaction;
+            context.InteractionDecision = decision;
+
+            if (interaction?.Kind != PendingInteractionKind.Approval)
+            {
+                context.Append(ChatMessage.Tool(pending.Id, answer));
+            }
+        }
+        else if (decision is not null)
+        {
+            throw new InvalidOperationException("当前会话没有等待处理的交互。");
         }
         else
         {
@@ -214,6 +240,53 @@ public abstract class AgentBase : IAgent
         }
 
         return context;
+    }
+
+    private static string ResolvePendingAnswer(
+        PendingInteraction? interaction,
+        PendingInteractionDecision? decision,
+        string userInput)
+    {
+        if (interaction is null)
+        {
+            if (decision is not null)
+            {
+                throw new InvalidOperationException("会话中不存在待处理交互。");
+            }
+
+            return userInput;
+        }
+
+        if (decision is null)
+        {
+            if (interaction.Kind == PendingInteractionKind.Question)
+            {
+                return userInput;
+            }
+
+            throw new InvalidOperationException("此交互必须通过结构化决策提交。");
+        }
+
+        if (!string.Equals(decision.InteractionId, interaction.Id, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("决策与当前待处理交互不匹配。");
+        }
+
+        if (string.IsNullOrWhiteSpace(decision.Value))
+        {
+            throw new InvalidOperationException("交互决策不能为空。");
+        }
+
+        return interaction.Kind switch
+        {
+            PendingInteractionKind.Question => decision.Value,
+            PendingInteractionKind.Choice => interaction.Options.FirstOrDefault(option =>
+                string.Equals(option.Value, decision.Value, StringComparison.Ordinal))?.Label
+                    ?? throw new InvalidOperationException("提交的选项不属于当前交互。"),
+            PendingInteractionKind.Approval when decision.Value is "approve" or "reject" => decision.Value,
+            PendingInteractionKind.Approval => throw new InvalidOperationException("授权决策必须是 approve 或 reject。"),
+            _ => throw new InvalidOperationException("无法识别待处理交互类型。"),
+        };
     }
 
     /// <summary>
@@ -252,7 +325,13 @@ public abstract class AgentBase : IAgent
         await Sessions
             .UpdateAsync(
                 scope.SessionId,
-                session => MergeSession(session, scope.SystemMessage, appended, scope.SessionState, scope.PendingToolCall),
+                session => MergeSession(
+                    session,
+                    scope.SystemMessage,
+                    appended,
+                    scope.SessionState,
+                    scope.PendingToolCall,
+                    scope.PendingInteraction),
                 ct)
             .ConfigureAwait(false);
     }
@@ -657,8 +736,7 @@ public abstract class AgentBase : IAgent
         /// 获取本次执行补上的挂起工具调用。
         /// </summary>
         /// <remarks>
-        /// 非空表示本次运行是从挂起点恢复的：<c>userInput</c> 是人工回答，
-        /// 已作为该调用的工具结果写入历史。
+        /// 非空表示本次运行从挂起交互恢复；自由回答会作为工具结果追加，授权决策则会执行保存的原始调用。
         /// </remarks>
         internal ToolCall? ResumedPendingCall { get; set; }
 
@@ -671,6 +749,21 @@ public abstract class AgentBase : IAgent
         /// 获取或设置挂起时等待人工输入的工具调用。
         /// </summary>
         internal ToolCall? PendingToolCall { get; set; }
+
+        /// <summary>
+        /// 获取或设置挂起时等待处理的用户交互。
+        /// </summary>
+        internal PendingInteraction? PendingInteraction { get; set; }
+
+        /// <summary>
+        /// 获取本次恢复时对应的交互。
+        /// </summary>
+        internal PendingInteraction? ResumedPendingInteraction { get; set; }
+
+        /// <summary>
+        /// 获取本次提交的结构化决策。
+        /// </summary>
+        internal PendingInteractionDecision? InteractionDecision { get; set; }
 
         /// <summary>
         /// 追加一条本次新增的消息。
@@ -729,13 +822,15 @@ public abstract class AgentBase : IAgent
     /// <param name="appended">本次新增的消息。</param>
     /// <param name="state">本次执行结束后的会话状态。</param>
     /// <param name="pendingToolCall">挂起时等待人工输入的工具调用；其它状态为 <see langword="null"/>。</param>
+    /// <param name="pendingInteraction">挂起时等待用户处理的交互；其它状态为 <see langword="null"/>。</param>
     /// <returns>合并后的会话快照。</returns>
     protected static AgentSession MergeSession(
         AgentSession session,
         ChatMessage systemMessage,
         IReadOnlyList<ChatMessage> appended,
         AgentSessionState state = AgentSessionState.Active,
-        ToolCall? pendingToolCall = null)
+        ToolCall? pendingToolCall = null,
+        PendingInteraction? pendingInteraction = null)
     {
         var existing = session.Messages;
 
@@ -748,6 +843,7 @@ public abstract class AgentBase : IAgent
             Messages = [.. withSystem, .. appended],
             State = state,
             PendingToolCall = pendingToolCall,
+            PendingInteraction = pendingInteraction,
         };
     }
 

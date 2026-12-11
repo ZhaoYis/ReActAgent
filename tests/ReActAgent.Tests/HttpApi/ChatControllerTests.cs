@@ -6,12 +6,48 @@ using System.Text;
 using System.Text.Json;
 using ReActAgent.HttpApi.Contracts;
 using ReActAgent.Tests.Fakes;
+using ReActAgent.Tools.BuiltIn;
 
 /// <summary>
 /// 验证对话控制器：同步响应、失败语义与 SSE 流。
 /// </summary>
 public sealed class ChatControllerTests
 {
+    [Fact]
+    public async Task ChatStreamAsync_交互挂起后提交决策_恢复会话并返回完成事件()
+    {
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("ask_user", """{"question":"选择方案","options":["A","B"]}""", "call_api_choice");
+        model.EnqueueText("已按方案 A 继续。");
+        await using var host = await ApiTestHost.StartAsync(model, tools: [new AskUserTool()]);
+
+        var first = await host.Client.PostAsync(
+            "/chat/stream",
+            new StringContent("""{"input":"开始"}""", Encoding.UTF8, "application/json"));
+        var firstBody = await first.Content.ReadAsStringAsync();
+        var firstDone = JsonDocument.Parse(ExtractDoneData(firstBody)).RootElement;
+        var interaction = firstDone.GetProperty("pendingInteraction");
+        var sessionId = firstDone.GetProperty("sessionId").GetString();
+
+        interaction.GetProperty("kind").GetString().Should().Be("Choice");
+        var second = await host.Client.PostAsync(
+            "/chat/stream",
+            new StringContent(
+                JsonSerializer.Serialize(new
+                {
+                    sessionId,
+                    interactionId = interaction.GetProperty("id").GetString(),
+                    decision = "A",
+                }),
+                Encoding.UTF8,
+                "application/json"));
+        var secondBody = await second.Content.ReadAsStringAsync();
+        var secondDone = JsonDocument.Parse(ExtractDoneData(secondBody)).RootElement;
+
+        secondDone.GetProperty("state").GetString().Should().Be("completed");
+        secondDone.GetProperty("content").GetString().Should().Be("已按方案 A 继续。");
+    }
+
     [Fact]
     public async Task ChatAsync_正常输入_返回最终答案()
     {

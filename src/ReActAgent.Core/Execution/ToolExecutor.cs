@@ -64,7 +64,23 @@ public sealed class ToolExecutor
     public async Task<IReadOnlyList<ToolResult>> ExecuteAsync(
         IReadOnlyList<ToolCall> calls,
         string? sessionId,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        await ExecuteCallsAsync(calls, sessionId, approvedCallId: null, ct).ConfigureAwait(false);
+
+    internal async Task<ToolResult> ExecuteApprovedAsync(ToolCall call, string sessionId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+
+        var results = await ExecuteCallsAsync([call], sessionId, call.Id, ct).ConfigureAwait(false);
+        return results[0];
+    }
+
+    private async Task<IReadOnlyList<ToolResult>> ExecuteCallsAsync(
+        IReadOnlyList<ToolCall> calls,
+        string? sessionId,
+        string? approvedCallId,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(calls);
 
@@ -77,7 +93,11 @@ public sealed class ToolExecutor
         {
             // 并行执行：每个调用各自持有独立的超时令牌源，
             // 单个工具失败不影响其它工具，超时也不会连带取消其它工具。
-            var tasks = calls.Select(call => ExecuteOneAsync(call, sessionId, ct)).ToArray();
+            var tasks = calls.Select(call => ExecuteOneAsync(
+                call,
+                sessionId,
+                string.Equals(call.Id, approvedCallId, StringComparison.Ordinal),
+                ct)).ToArray();
             var results = await Task.WhenAll(tasks).ConfigureAwait(false);
             return results;
         }
@@ -85,13 +105,21 @@ public sealed class ToolExecutor
         var sequential = new List<ToolResult>(calls.Count);
         foreach (var call in calls)
         {
-            sequential.Add(await ExecuteOneAsync(call, sessionId, ct).ConfigureAwait(false));
+            sequential.Add(await ExecuteOneAsync(
+                call,
+                sessionId,
+                string.Equals(call.Id, approvedCallId, StringComparison.Ordinal),
+                ct).ConfigureAwait(false));
         }
 
         return sequential;
     }
 
-    private async Task<ToolResult> ExecuteOneAsync(ToolCall call, string? sessionId, CancellationToken ct)
+    private async Task<ToolResult> ExecuteOneAsync(
+        ToolCall call,
+        string? sessionId,
+        bool approvalGranted,
+        CancellationToken ct)
     {
         // 计时使用单调时钟：系统时间调整不会让耗时出现负值或跳变。
         var stopwatch = Stopwatch.StartNew();
@@ -107,7 +135,7 @@ public sealed class ToolExecutor
             return Failure(call.Id, ToolErrorNames.NotFound, $"错误: {ex.Message}", stopwatch.Elapsed);
         }
 
-        var decision = await _guard.EvaluateAsync(tool, call, sessionId, ct).ConfigureAwait(false);
+        var decision = await _guard.EvaluateAsync(tool, call, sessionId, approvalGranted, ct).ConfigureAwait(false);
 
         if (!decision.IsAllowed)
         {
@@ -178,6 +206,7 @@ public sealed class ToolExecutor
                 Content = ex.Question,
                 IsError = false,
                 ErrorName = ToolErrorNames.UserInputRequired,
+                PendingOptions = ex.Options,
                 Duration = stopwatch.Elapsed,
             };
         }

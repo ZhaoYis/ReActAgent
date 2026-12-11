@@ -1,6 +1,7 @@
 namespace ReActAgent.Tests.Core;
 
 using System.Text;
+using ReActAgent.Abstractions.Models;
 
 using ReActAgent.Core.Sessions;
 
@@ -13,6 +14,42 @@ using ReActAgent.Core.Sessions;
 /// </remarks>
 public sealed class SessionFileCodecTests
 {
+    [Fact]
+    public void Serialize_带结构化交互的挂起会话_往返保留交互与工具参数()
+    {
+        var codec = new SessionFileCodec();
+        var interaction = new PendingInteraction
+        {
+            Id = "interaction-1",
+            Kind = PendingInteractionKind.Approval,
+            Prompt = "允许写文件吗？",
+            ToolName = "write_file",
+            ArgumentsJson = """{"path":"report.txt"}""",
+            Options =
+            [
+                new PendingInteractionOption { Value = "approve", Label = "允许" },
+                new PendingInteractionOption { Value = "reject", Label = "拒绝" },
+            ],
+        };
+        var session = new AgentSession
+        {
+            SessionId = "s1",
+            State = AgentSessionState.Suspended,
+            PendingToolCall = new ToolCall
+            {
+                Id = "call-1",
+                FunctionName = "write_file",
+                ArgumentsJson = """{"path":"report.txt"}""",
+            },
+            PendingInteraction = interaction,
+        };
+
+        var restored = codec.Deserialize(codec.Serialize(session));
+
+        restored.PendingInteraction.Should().BeEquivalentTo(interaction);
+        restored.PendingToolCall.Should().BeEquivalentTo(session.PendingToolCall);
+    }
+
     [Fact]
     public void TryReadSessionId_标识在文件头部_只读头部即可拿到()
     {

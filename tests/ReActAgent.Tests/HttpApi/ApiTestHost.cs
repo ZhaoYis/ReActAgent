@@ -41,7 +41,8 @@ internal sealed class ApiTestHost : IAsyncDisposable
     /// <returns>宿主句柄；释放时关闭应用。</returns>
     public static async Task<ApiTestHost> StartAsync(
         IChatModel model,
-        string? environmentName = null)
+        string? environmentName = null,
+        IEnumerable<ITool>? tools = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -56,7 +57,9 @@ internal sealed class ApiTestHost : IAsyncDisposable
         builder.Logging.ClearProviders();
 
         builder.Services.AddSingleton(model);
-        builder.Services.AddSingleton<IToolRegistry>(new ToolRegistry());
+        var toolRegistry = new ToolRegistry();
+        toolRegistry.RegisterRange(tools ?? []);
+        builder.Services.AddSingleton<IToolRegistry>(toolRegistry);
         builder.Services.AddReActAgent();
         builder.Services.AddReActHttpApi();
         builder.Services.AddReActSwagger();

@@ -21,7 +21,10 @@ public sealed class UserInteractionTests
         var model = new ScriptedChatModel();
         model.EnqueueToolCall("ask_user", """{"question":"你希望用哪种格式？"}""", "call_1");
 
-        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(new AskUserTool()));
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new AskUserTool()),
+            sessions: new InMemorySessionStore());
 
         var result = await agent.RunAsync("生成一份报告");
 
@@ -124,6 +127,118 @@ public sealed class UserInteractionTests
 
         resumed.State.Should().Be(AgentRunState.Completed);
         resumed.Content.Should().Be("完成");
+    }
+
+    [Fact]
+    public async Task 提问工具提供选项_挂起结果返回选项_选择后恢复()
+    {
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("ask_user", """{"question":"选择格式","options":["Markdown","HTML"]}""", "call_choice");
+        model.EnqueueText("已选择 Markdown。");
+        var sessions = new InMemorySessionStore();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new AskUserTool()),
+            sessions: sessions);
+
+        var suspended = await agent.RunAsync("生成报告");
+        var interaction = suspended.PendingInteraction!;
+
+        interaction.Kind.Should().Be(PendingInteractionKind.Choice);
+        interaction.Options.Select(option => option.Value).Should().Equal("Markdown", "HTML");
+        var resumed = await agent.ResumeWithDecisionAsync(
+            suspended.SessionId!,
+            new PendingInteractionDecision { InteractionId = interaction.Id, Value = "Markdown" });
+
+        resumed.Content.Should().Be("已选择 Markdown。");
+        model.Requests[^1].Messages.Should().Contain(m => m.Role == ChatRole.Tool && m.Content == "Markdown");
+    }
+
+    [Fact]
+    public async Task 工具授权_用户批准前不执行_批准后恢复调用()
+    {
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("mutate", """{"value":"change"}""", "call_approval");
+        model.EnqueueText("操作已完成。");
+        var tool = new MutatingTool();
+        var sessions = new InMemorySessionStore();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(tool),
+            sessions: sessions,
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true, SuspendForApproval = true });
+
+        var suspended = await agent.RunAsync("执行变更");
+
+        suspended.State.Should().Be(AgentRunState.Suspended);
+        suspended.PendingInteraction!.Kind.Should().Be(PendingInteractionKind.Approval);
+        tool.Calls.Should().Be(0);
+
+        var resumed = await agent.ResumeWithDecisionAsync(
+            suspended.SessionId!,
+            new PendingInteractionDecision { InteractionId = suspended.PendingInteraction.Id, Value = "approve" });
+
+        resumed.Content.Should().Be("操作已完成。");
+        tool.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task 工具授权_用户拒绝_工具不执行()
+    {
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("mutate", """{"value":"change"}""", "call_reject");
+        model.EnqueueText("已按拒绝处理。");
+        var tool = new MutatingTool();
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(tool),
+            sessions: new InMemorySessionStore(),
+            approvalOptions: new ToolApprovalOptions { RequireApproval = true, SuspendForApproval = true });
+
+        var suspended = await agent.RunAsync("执行变更");
+        var resumed = await agent.ResumeWithDecisionAsync(
+            suspended.SessionId!,
+            new PendingInteractionDecision { InteractionId = suspended.PendingInteraction!.Id, Value = "reject" });
+
+        resumed.Content.Should().Be("已按拒绝处理。");
+        tool.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task 结构化决策_交互标识不匹配_拒绝恢复()
+    {
+        var model = new ScriptedChatModel();
+        model.EnqueueToolCall("ask_user", """{"question":"选择"}""", "call_stale");
+        var agent = TestAgentFactory.Create(
+            model,
+            ToolRegistryBuilder.Build(new AskUserTool()),
+            sessions: new InMemorySessionStore());
+        var suspended = await agent.RunAsync("继续");
+
+        var act = () => agent.ResumeWithDecisionAsync(
+            suspended.SessionId!,
+            new PendingInteractionDecision { InteractionId = "wrong-id", Value = "答案" });
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    private sealed class MutatingTool : ITool, IToolRiskMetadata
+    {
+        private static readonly System.Text.Json.JsonElement Schema = System.Text.Json.JsonDocument
+            .Parse("""{"type":"object","properties":{"value":{"type":"string"}}}""")
+            .RootElement.Clone();
+
+        public int Calls { get; private set; }
+        public string Name => "mutate";
+        public string Description => "记录一次副作用调用。";
+        public System.Text.Json.JsonElement ParametersSchema => Schema;
+        public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+
+        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
+        {
+            Calls++;
+            return Task.FromResult(ToolResult.Success(call.Id, "执行完成"));
+        }
     }
 
     [Fact]

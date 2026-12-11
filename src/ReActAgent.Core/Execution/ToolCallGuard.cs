@@ -44,12 +44,14 @@ internal sealed class ToolCallGuard
     /// <param name="tool">将要执行的工具。</param>
     /// <param name="call">待执行的调用。</param>
     /// <param name="sessionId">会话标识；用于查询已授权的工具，可为 <see langword="null"/>。</param>
+    /// <param name="approvalGranted">当前挂起调用已通过用户明确批准时为 <see langword="true"/>。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>允许执行返回判定结果；被拒绝时携带原因。</returns>
     public async Task<GuardDecision> EvaluateAsync(
         ITool tool,
         ToolCall call,
         string? sessionId,
+        bool approvalGranted,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(tool);
@@ -60,7 +62,7 @@ internal sealed class ToolCallGuard
             return GuardDecision.Denied(ToolErrorNames.DeniedByHook, "被宿主钩子拒绝");
         }
 
-        return await ApproveAsync(tool, call, sessionId, ct).ConfigureAwait(false);
+        return await ApproveAsync(tool, call, sessionId, approvalGranted, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -122,19 +124,26 @@ internal sealed class ToolCallGuard
     /// <param name="tool">将要执行的工具。</param>
     /// <param name="call">待执行的调用。</param>
     /// <param name="sessionId">会话标识；用于查询已授权的工具，可为 <see langword="null"/>。</param>
+    /// <param name="approvalGranted">当前挂起调用已通过用户明确批准时为 <see langword="true"/>。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>允许执行返回判定结果；被拒绝时携带原因。</returns>
     /// <remarks>
     /// 只有风险等级高于只读的工具才需要确认；
     /// 未声明风险等级的工具按有副作用处理——宁可多问一次，也不放过未知工具。
-    /// 没有配置确认器时一律拒绝：确认能力缺失不应等于默认放行。
+    /// 没有确认器时按审批配置挂起等待 HTTP 决策，或拒绝执行。
     /// </remarks>
     private async Task<GuardDecision> ApproveAsync(
         ITool tool,
         ToolCall call,
         string? sessionId,
+        bool approvalGranted,
         CancellationToken ct)
     {
+        if (approvalGranted)
+        {
+            return GuardDecision.Allowed;
+        }
+
         if (!_approvalOptions.RequireApproval)
         {
             return GuardDecision.Allowed;
@@ -164,8 +173,13 @@ internal sealed class ToolCallGuard
             }
         }
 
-        if (_confirmation is null)
+        if (_confirmation is null or DenyByDefaultConfirmationProvider)
         {
+            if (_approvalOptions.SuspendForApproval)
+            {
+                return GuardDecision.Denied(ToolErrorNames.ApprovalRequired, "等待用户授权");
+            }
+
             _logger.LogWarning("工具 {ToolName} 需要确认，但当前没有可用的确认器，按拒绝处理。", call.FunctionName);
             return GuardDecision.Denied(ToolErrorNames.DeniedByApproval, "当前没有可用的确认器");
         }

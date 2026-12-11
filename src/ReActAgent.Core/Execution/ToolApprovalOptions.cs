@@ -22,6 +22,14 @@ public sealed class ToolApprovalOptions
     public bool RequireApproval { get; set; } = true;
 
     /// <summary>
+    /// 获取或设置缺少交互式确认器时是否挂起会话，等待 HTTP 客户端决策。
+    /// </summary>
+    /// <remarks>
+    /// 仅供支持恢复交互的宿主启用；其它宿主仍按缺少确认器时拒绝处理。
+    /// </remarks>
+    public bool SuspendForApproval { get; set; }
+
+    /// <summary>
     /// 获取或设置单次人工确认的等待时长。
     /// </summary>
     /// <remarks>

@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Models;
 using ReActAgent.HttpApi.Agents;
 using ReActAgent.HttpApi.Contracts;
 using ReActAgent.HttpApi.Sse;
@@ -47,11 +48,11 @@ public sealed class ChatController : ControllerBase
         [FromBody] ChatRequestDto request,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Input))
+        if (!IsValidRequest(request))
         {
             return Problem(
                 statusCode: StatusCodes.Status400BadRequest,
-                title: "输入不能为空。");
+                title: "请求需要输入文本，或提供完整的会话决策。");
         }
 
         try
@@ -91,11 +92,11 @@ public sealed class ChatController : ControllerBase
         [FromBody] ChatRequestDto request,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Input))
+        if (!IsValidRequest(request))
         {
             return Problem(
                 statusCode: StatusCodes.Status400BadRequest,
-                title: "输入不能为空。");
+                title: "请求需要输入文本，或提供完整的会话决策。");
         }
 
         var response = Response;
@@ -155,8 +156,32 @@ public sealed class ChatController : ControllerBase
     private static Task<Abstractions.Models.AgentResult> RunAsync(
         IAgent agent,
         ChatRequestDto request,
-        CancellationToken ct) =>
-        string.IsNullOrWhiteSpace(request.SessionId)
+        CancellationToken ct)
+    {
+        if (HasDecision(request))
+        {
+            return agent.ResumeWithDecisionAsync(
+                request.SessionId!,
+                new PendingInteractionDecision
+                {
+                    InteractionId = request.InteractionId!,
+                    Value = request.Decision!,
+                },
+                ct);
+        }
+
+        return string.IsNullOrWhiteSpace(request.SessionId)
             ? agent.RunAsync(request.Input!, ct)
             : agent.ResumeAsync(request.SessionId!, request.Input!, ct);
+    }
+
+    private static bool IsValidRequest(ChatRequestDto request) =>
+        HasDecision(request)
+            ? !string.IsNullOrWhiteSpace(request.SessionId)
+                && !string.IsNullOrWhiteSpace(request.InteractionId)
+                && !string.IsNullOrWhiteSpace(request.Decision)
+            : !string.IsNullOrWhiteSpace(request.Input);
+
+    private static bool HasDecision(ChatRequestDto request) =>
+        request.InteractionId is not null || request.Decision is not null;
 }

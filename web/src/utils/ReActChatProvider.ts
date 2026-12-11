@@ -34,13 +34,20 @@ export class ReActChatProvider extends AbstractChatProvider<ChatMessage, ChatReq
     return {
       input: requestParams.input?.trim() || '',
       sessionId: requestParams.sessionId || this.sessionId,
+      interactionId: requestParams.interactionId,
+      decision: requestParams.decision,
     };
   }
 
   transformLocalMessage(requestParams: Partial<ChatRequest>): ChatMessage {
+    const decisionText = requestParams.decision === 'approve'
+      ? '已批准操作'
+      : requestParams.decision === 'reject'
+        ? '已拒绝操作'
+        : requestParams.input || requestParams.decision;
     return {
       role: 'user',
-      content: requestParams.input || '',
+      content: decisionText || requestParams.input || '',
       time: new Date().toISOString(),
       status: 'success',
     };
@@ -80,6 +87,7 @@ export class ReActChatProvider extends AbstractChatProvider<ChatMessage, ChatReq
         sessionId: payload?.sessionId,
         state: payload?.state,
         pendingQuestion: payload?.pendingQuestion,
+        pendingInteraction: payload?.pendingInteraction,
       };
     }
 

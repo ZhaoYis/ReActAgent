@@ -25,4 +25,18 @@ public interface IAgent
     /// <returns>包含最终答案与完整轨迹的执行结果。</returns>
     /// <exception cref="Exceptions.MaxIterationsExceededException">达到迭代上限仍未产出最终答案时抛出。</exception>
     Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default);
+
+    /// <summary>
+    /// 使用结构化决策恢复一个挂起会话。
+    /// </summary>
+    /// <param name="sessionId">挂起会话的标识。</param>
+    /// <param name="decision">用户对待处理交互提交的决策。</param>
+    /// <param name="ct">用于中止恢复任务的取消令牌。</param>
+    /// <returns>恢复后的执行结果。</returns>
+    /// <exception cref="NotSupportedException">当前 Agent 不支持结构化交互恢复时抛出。</exception>
+    Task<AgentResult> ResumeWithDecisionAsync(
+        string sessionId,
+        PendingInteractionDecision decision,
+        CancellationToken ct = default) =>
+        Task.FromException<AgentResult>(new NotSupportedException("当前 Agent 不支持结构化交互恢复。"));
 }

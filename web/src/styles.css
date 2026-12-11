@@ -38,6 +38,16 @@ button, textarea { font: inherit; }
 .tool-detail pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 9px 10px; border-radius: 7px; background: #f0eff5; color: #504b63; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .message-time-row { display: flex; align-items: center; gap: 7px; min-height: 24px; }
 .message-time { font-size: 10px; }
+.decision-card { width: min(540px, 100%); padding: 14px; border: 1px solid #e4e1f4; border-radius: 12px; background: linear-gradient(135deg, #fff 0%, #faf9ff 100%); box-shadow: 0 4px 14px #4237790a; }
+.decision-heading { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 11px; }
+.decision-icon { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: 8px; color: #6558d3; background: #efedff; font-weight: 700; }
+.decision-prompt { margin: 4px 0 0 !important; color: #5c596b; line-height: 1.6; white-space: pre-wrap; }
+.decision-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.decision-options .ant-radio-button-wrapper { border-inline-start-width: 1px; border-radius: 8px; }
+.decision-options .ant-radio-button-wrapper::before { display: none; }
+.decision-actions { display: flex; justify-content: flex-end; width: 100%; margin-top: 12px; }
+.approval-details { display: flex; flex-direction: column; gap: 9px; }
+.approval-details pre { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 10px; border-radius: 8px; background: #f1f0f6; color: #4e4a60; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .error-alert { margin-bottom: 16px; }
 .chat-footer { padding: 10px 24px 28px; background: transparent; }
 .composer-shell { position: relative; width: min(780px, 100%); margin: 0 auto; padding: 14px 14px 32px 18px; background: white; border: 1px solid #e7e6ef; border-radius: 18px; box-shadow: 0 10px 38px #34305c0c, 0 2px 6px #34305c08; transition: border-color .2s, box-shadow .2s; }

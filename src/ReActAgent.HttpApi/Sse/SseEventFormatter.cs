@@ -81,6 +81,7 @@ public static class SseEventFormatter
         EstimatedCost = result.EstimatedCost,
         State = result.State == AgentRunState.Suspended ? "suspended" : "completed",
         PendingQuestion = result.PendingQuestion,
+        PendingInteraction = result.PendingInteraction,
     };
 
     /// <summary>

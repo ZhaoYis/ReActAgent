@@ -90,6 +90,19 @@ public sealed class ReActAgent : AgentBase
     public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
         ExecuteTaskAsync(sessionId, userInput, ExecuteLoopAsync, ct);
 
+    /// <summary>
+    /// 按用户提交的结构化决定恢复挂起会话。
+    /// </summary>
+    /// <param name="sessionId">挂起会话的标识。</param>
+    /// <param name="decision">与当前待处理交互匹配的用户决策。</param>
+    /// <param name="ct">用于中止恢复任务的取消令牌。</param>
+    /// <returns>恢复后的执行结果。</returns>
+    public override Task<AgentResult> ResumeWithDecisionAsync(
+        string sessionId,
+        PendingInteractionDecision decision,
+        CancellationToken ct = default) =>
+        ExecuteTaskAsync(sessionId, decision.Value, ExecuteLoopAsync, ct, decision);
+
     private async Task<AgentResult> ExecuteLoopAsync(AgentRunContext scope, CancellationToken token)
     {
         var sessionId = scope.SessionId;
@@ -108,6 +121,19 @@ public sealed class ReActAgent : AgentBase
             Type = TraceEventType.TurnStart,
             Timestamp = turnStartedAt,
         });
+
+        if (scope.ResumedPendingInteraction?.Kind == PendingInteractionKind.Approval
+            && scope.ResumedPendingCall is { } approvedCall)
+        {
+            var result = string.Equals(scope.InteractionDecision?.Value, "approve", StringComparison.Ordinal)
+                ? await _executor.ExecuteApprovedAsync(approvedCall, sessionId!, token).ConfigureAwait(false)
+                : ToolResult.Failure(approvedCall.Id, $"用户拒绝执行工具 {approvedCall.FunctionName}。") with
+                {
+                    ErrorName = ToolErrorNames.DeniedByApproval,
+                };
+
+            AppendObservations(0, [approvedCall], [result], scope, steps);
+        }
 
         for (var iteration = 0; iteration < Options.MaxIterations; iteration++)
         {
@@ -172,32 +198,38 @@ public sealed class ReActAgent : AgentBase
             var results = await _executor.ExecuteAsync(step.ToolCalls, sessionId, token).ConfigureAwait(false);
 
             // 工具需要人工输入时挂起：等待中的那次调用没有结果，不能继续推理。
-            if (TryFindPendingInput(step.ToolCalls, results, out var pendingCall, out var question))
+            if (TryFindPendingInteraction(step.ToolCalls, results, out var pendingCall, out var interaction))
             {
                 // 挂起必须可恢复：没有会话就没有地方存放挂起状态。
                 // 因此在挂起时补建一个会话，把本轮历史与挂起信息一起落盘。
                 await EnsureResumableSessionAsync(scope, token).ConfigureAwait(false);
+                if (scope.SessionId is null)
+                {
+                    throw new InvalidOperationException("当前未启用会话存储，无法安全挂起等待用户决策。");
+                }
 
                 scope.SessionState = AgentSessionState.Suspended;
                 scope.PendingToolCall = pendingCall;
+                scope.PendingInteraction = interaction;
 
                 AppendObservations(iteration, step.ToolCalls, results, scope, steps, pendingCall.Id);
                 await CommitSessionAsync(scope, token).ConfigureAwait(false);
 
-                Logger.LogInformation("任务因等待人工输入而挂起：{Question}", question);
+                Logger.LogInformation("任务因等待用户交互而挂起：{Prompt}", interaction.Prompt);
 
                 var suspendedUsage = usage.Build();
 
                 return new AgentResult
                 {
-                    Content = question,
+                    Content = interaction.Prompt,
                     Steps = steps,
                     Usage = suspendedUsage,
                     Iterations = iteration + 1,
                     SessionId = scope.SessionId,
                     EstimatedCost = CostEstimator?.Estimate(suspendedUsage, modelName),
                     State = AgentRunState.Suspended,
-                    PendingQuestion = question,
+                    PendingQuestion = interaction.Prompt,
+                    PendingInteraction = interaction,
                 };
             }
 
@@ -364,39 +396,69 @@ public sealed class ReActAgent : AgentBase
         $"（临时观测未写入会话历史，共 {content.Length} 字符；如需再次查看请重新调用该工具。）";
 
     /// <summary>
-    /// 找出本轮中等待人工输入的那次工具调用。
+    /// 找出本轮中等待用户处理的工具调用。
     /// </summary>
     /// <param name="toolCalls">本轮的工具调用集合。</param>
     /// <param name="results">本轮的工具执行结果。</param>
     /// <param name="pendingCall">找到时输出等待中的工具调用。</param>
-    /// <param name="question">找到时输出需要用户回答的问题。</param>
-    /// <returns>存在等待人工输入的调用时返回 <see langword="true"/>。</returns>
-    private static bool TryFindPendingInput(
+    /// <param name="interaction">找到时输出待处理交互。</param>
+    /// <returns>存在等待用户处理的调用时返回 <see langword="true"/>。</returns>
+    private static bool TryFindPendingInteraction(
         IReadOnlyList<ToolCall> toolCalls,
         IReadOnlyList<ToolResult> results,
         out ToolCall pendingCall,
-        out string question)
+        out PendingInteraction interaction)
     {
         for (var i = 0; i < results.Count; i++)
         {
-            if (!string.Equals(results[i].ErrorName, ToolErrorNames.UserInputRequired, StringComparison.Ordinal))
+            var result = results[i];
+            var kind = result.ErrorName switch
+            {
+                ToolErrorNames.UserInputRequired when result.PendingOptions.Count > 0 => PendingInteractionKind.Choice,
+                ToolErrorNames.UserInputRequired => PendingInteractionKind.Question,
+                ToolErrorNames.ApprovalRequired => PendingInteractionKind.Approval,
+                _ => (PendingInteractionKind?)null,
+            };
+
+            if (kind is null)
             {
                 continue;
             }
 
             var call = i < toolCalls.Count
                 ? toolCalls[i]
-                : new ToolCall { Id = results[i].ToolCallId, FunctionName = "unknown", ArgumentsJson = "{}" };
+                : new ToolCall { Id = result.ToolCallId, FunctionName = "unknown", ArgumentsJson = "{}" };
+            var options = kind == PendingInteractionKind.Approval
+                ? new[]
+                {
+                    new PendingInteractionOption { Value = "approve", Label = "允许执行" },
+                    new PendingInteractionOption { Value = "reject", Label = "拒绝" },
+                }
+                : result.PendingOptions;
+            var prompt = kind == PendingInteractionKind.Approval
+                ? $"是否允许执行工具“{call.FunctionName}”？"
+                : result.Content;
 
             pendingCall = call;
-            question = results[i].Content;
-
+            interaction = new PendingInteraction
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Kind = kind.Value,
+                Prompt = prompt,
+                Options = options,
+                ToolName = kind == PendingInteractionKind.Approval ? call.FunctionName : null,
+                ArgumentsJson = kind == PendingInteractionKind.Approval ? call.ArgumentsJson : null,
+            };
             return true;
         }
 
         pendingCall = new ToolCall { Id = string.Empty, FunctionName = string.Empty, ArgumentsJson = "{}" };
-        question = string.Empty;
-
+        interaction = new PendingInteraction
+        {
+            Id = string.Empty,
+            Kind = PendingInteractionKind.Question,
+            Prompt = string.Empty,
+        };
         return false;
     }
 

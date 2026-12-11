@@ -247,13 +247,14 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `RequireApproval` | `true` | 是否要求有副作用的工具在执行前获得人工确认（默认拒绝比默认放行更安全） |
-| `ApprovalTimeout` | `00:01:00` | 单次确认的等待时长，超时按拒绝处理 |
+| `ApprovalTimeout` | `00:01:00` | 外部确认器的单次等待时长，超时按拒绝处理 |
+| `SuspendForApproval` | `false` | 服务宿主缺少交互式确认器时，是否挂起会话并等待 HTTP 客户端决策 |
 
 > 开启后，只有风险等级高于只读的工具才会触发确认；
 > 未声明风险等级的工具按有副作用处理（宁可多问一次）。
-> 库内默认确认器一律拒绝：审批能力缺失不等于默认放行。
-> CLI 只在交互式终端注册控制台确认器；输入被重定向（管道、CI）时沿用拒绝实现，
-> 避免读 stdin 得到不可预期的结果——此时启动会打印提示，说明有副作用的工具会被直接拒绝。
+> 库内默认确认器一律拒绝：审批能力缺失不等于默认放行。服务宿主可开启 `SuspendForApproval`，
+> 此时危险工具先挂起并将工具名与参数返回给前端；只有带匹配交互 ID 的明确批准才会执行原调用。
+> CLI 只在交互式终端注册控制台确认器；输入被重定向（管道、CI）时沿用拒绝实现。
 > 确认过的工具可以用 `/grant <工具名>` 在当前会话内授权，之后不再重复询问。
 
 ### Hooks 段
@@ -994,6 +995,14 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
 { "input": "你好", "sessionId": "可选的会话标识" }
 ```
 
+提交用户决策时使用交互返回的标识和值：
+
+```json
+{ "sessionId": "会话标识", "interactionId": "交互标识", "decision": "approve" }
+```
+
+问题交互可用 `decision` 提交回答文本；选择交互提交服务端返回的选项 `value`；授权交互只接受 `approve` 或 `reject`。
+
 要点：
 
 - **每个请求一个 Agent 实例**：流式响应需要按请求隔离的轨迹输出目标，
@@ -1002,8 +1011,8 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
   失败一律用 ProblemDetails 描述原因。
 - **两条路径字段形态一致**：同步响应与 SSE 结束事件共用同一套序列化约定
   （camelCase、不写 null 字段、枚举按名称输出），同一份结果不会出现两种表示。
-- **挂起状态会透出**：模型反问时 `state` 为 `suspended` 且带 `pendingQuestion`，
-  宿主收集到回答后带 `sessionId` 再次调用即可续跑。
+- **挂起状态会透出**：模型反问或工具授权时 `state` 为 `suspended`，响应包含 `pendingInteraction`；
+  带 `sessionId`、`interactionId` 与 `decision` 再次调用可恢复。自由文本旧格式仍可通过 `input` 回答。
 
 ### 9.6.1 配置文件
 

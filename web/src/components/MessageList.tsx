@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Alert, Button, Tag, Typography } from 'antd';
 import { Bubble } from '@ant-design/x';
 import { XMarkdown } from '@ant-design/x-markdown';
-import type { ChatMessage } from '../types/chat';
+import type { ChatMessage, PendingInteraction } from '../types/chat';
+import { DecisionCard } from './DecisionCard';
 
 const assistantRender = (content: string) => <XMarkdown content={content || ''} />;
 const role = {
@@ -12,6 +13,8 @@ const role = {
 
 interface MessageListProps {
   messages: Array<{ id: string | number; message: ChatMessage; status: string }>;
+  isRequesting: boolean;
+  onDecision: (interaction: PendingInteraction, value: string) => void;
 }
 
 function displayValue(value: unknown): string {
@@ -29,7 +32,7 @@ const toolStatus: Record<string, { label: string; color: string }> = {
   error: { label: '失败', color: 'error' },
 };
 
-export function MessageList({ messages }: MessageListProps) {
+export function MessageList({ messages, isRequesting, onDecision }: MessageListProps) {
   const [copied, setCopied] = useState(false);
 
   if (messages.length === 0) {
@@ -54,7 +57,14 @@ export function MessageList({ messages }: MessageListProps) {
         typing: status === 'updating' && message.role === 'assistant',
         footer: (
           <div className="message-meta">
-            {message.pendingQuestion && <Alert type="info" showIcon message={message.pendingQuestion} />}
+            {message.pendingQuestion && !message.pendingInteraction && <Alert type="info" showIcon message={message.pendingQuestion} />}
+            {message.pendingInteraction && (
+              <DecisionCard
+                interaction={message.pendingInteraction}
+                disabled={isRequesting}
+                onSubmit={(value) => onDecision(message.pendingInteraction!, value)}
+              />
+            )}
             {message.tools && message.tools.length > 0 && (
               <div className="tool-list">
                 {message.tools.map((tool) => {

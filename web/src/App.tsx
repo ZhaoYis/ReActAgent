@@ -7,6 +7,7 @@ import { ChatComposer } from './components/ChatComposer';
 import { MessageList } from './components/MessageList';
 import { ReActChatProvider } from './utils/ReActChatProvider';
 import { getFriendlyError } from './utils/chat';
+import type { PendingInteraction } from './types/chat';
 
 const { Header, Content, Footer } = Layout;
 
@@ -56,7 +57,17 @@ export default function App() {
               <div><Typography.Title level={4}>对话</Typography.Title><Typography.Text type="secondary">开始一次新的探索</Typography.Text></div>
             </div>
             {notice && <Alert className="error-alert" type="error" showIcon message={notice} closable onClose={() => setNotice(undefined)} />}
-            <MessageList messages={messages} />
+            <MessageList
+              messages={messages}
+              isRequesting={isRequesting}
+              onDecision={(interaction: PendingInteraction, value: string) => {
+                const selected = interaction.options.find((option) => option.value === value);
+                const input = interaction.kind === 'Approval'
+                  ? value === 'approve' ? '允许执行' : '拒绝执行'
+                  : selected?.label || value;
+                onRequest({ input, interactionId: interaction.id, decision: value });
+              }}
+            />
           </Content>
           <Footer className="chat-footer">
             <ChatComposer

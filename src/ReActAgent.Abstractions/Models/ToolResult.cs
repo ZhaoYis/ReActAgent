@@ -49,6 +49,11 @@ public sealed record ToolResult
     public int? OutputLength { get; init; }
 
     /// <summary>
+    /// 获取等待用户选择的选项；非交互结果为空。
+    /// </summary>
+    public IReadOnlyList<PendingInteractionOption> PendingOptions { get; init; } = [];
+
+    /// <summary>
     /// 获取本次结果要求转交的目标代理名称。
     /// </summary>
     /// <remarks>

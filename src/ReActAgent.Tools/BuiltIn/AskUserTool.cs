@@ -17,6 +17,12 @@ public sealed record AskUserParameters
     [Required]
     [Description("要向用户提出的问题，应具体且可以用一句话回答")]
     public string Question { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 获取可选方案；为空表示用户使用自由文本回答。
+    /// </summary>
+    [Description("供用户选择的方案列表；最多 8 项，选项值与展示文字相同")]
+    public IReadOnlyList<string> Options { get; init; } = [];
 }
 
 /// <summary>
@@ -36,7 +42,7 @@ public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
     public override string Description =>
         "当缺少必要信息且无法从上下文中推断时，向用户提问。"
         + "问题会被转交给宿主，由用户回答后继续执行。"
-        + "不要用它确认已知信息，也不要连续提问超过一次。";
+        + "可提供有限方案供用户选择；不要用它确认已知信息，也不要连续提问超过一次。";
 
     /// <summary>
     /// 获取本次调用的风险等级。
@@ -66,6 +72,20 @@ public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
             throw new ToolExecutionException("问题不能为空。", null) { ToolName = Name };
         }
 
-        throw new UserInputRequiredException(question);
+        var options = parameters.Options
+            .Where(option => !string.IsNullOrWhiteSpace(option))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (options.Length == 1 || options.Length > 8)
+        {
+            throw new ToolExecutionException("选择方案必须为空或包含 2 到 8 个不同选项。", null) { ToolName = Name };
+        }
+
+        throw new UserInputRequiredException(
+            question,
+            options: options
+                .Select(option => new PendingInteractionOption { Value = option, Label = option })
+                .ToArray());
     }
 }
