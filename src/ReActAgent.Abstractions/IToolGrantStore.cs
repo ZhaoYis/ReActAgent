@@ -1,6 +1,4 @@
-using ReActAgent.Abstractions.Models;
-
-namespace ReActAgent.Core.Execution;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象"某个工具在某个会话中已被授权"的记录。

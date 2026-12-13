@@ -45,8 +45,6 @@ public static class ServiceCollectionExtensions
         services.AddOptions<AgentOptions>()
             .Configure(options => configure?.Invoke(options));
 
-        // 其余选项类型不在这里收委托：每多一个配置类型就多一个公开参数，
-        // 装配入口会持续膨胀。宿主改用 services.Configure<T>(...) 即可覆盖默认值。
         services.AddOptions<SessionOptions>();
         services.AddOptions<ToolApprovalOptions>();
         services.AddOptions<PricingOptions>();

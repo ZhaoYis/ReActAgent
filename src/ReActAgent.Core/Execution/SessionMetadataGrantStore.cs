@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Models;
 
 namespace ReActAgent.Core.Execution;
 
@@ -90,9 +91,7 @@ public sealed class SessionMetadataGrantStore : IToolGrantStore
     /// </summary>
     private async Task UpdateAsync(string sessionId, Action<List<string>> mutate, CancellationToken ct)
     {
-        await _sessions.UpdateAsync(
-            sessionId,
-            session =>
+        await _sessions.UpdateAsync(sessionId, session =>
             {
                 var grants = ReadGrants(session);
                 mutate(grants);
@@ -116,7 +115,7 @@ public sealed class SessionMetadataGrantStore : IToolGrantStore
     /// 元数据内容损坏时按"没有授权"处理：
     /// 授权记录解析失败不该让会话不可用，代价只是多问一次。
     /// </remarks>
-    private static List<string> ReadGrants(Abstractions.Models.AgentSession session)
+    private static List<string> ReadGrants(AgentSession session)
     {
         if (!session.Metadata.TryGetValue(MetadataKey, out var raw) || string.IsNullOrWhiteSpace(raw))
         {
