@@ -107,7 +107,7 @@ bash scripts/check-secrets.sh     # 密钥扫描
 | [REVIEW.md](REVIEW.md) | 评审规则：失败红线、必审区域、分档输出 |
 | [docs/REVIEW_CHECKLIST.md](docs/REVIEW_CHECKLIST.md) | AI 评审者的逐条执行清单 |
 | [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | 路线图、里程碑、验收标准、风险表 |
-| [docs/DEVELOPMENT_PLAN-STATUS.md](docs/DEVELOPMENT_PLAN-STATUS.md) | 执行进度、与原计划的差异、已知限制 |
+| [docs/DEVELOPMENT_PLAN-STATUS.md](docs/DEVELOPMENT_PLAN-STATUS.md) | 当前实现进度、与原计划的差异、已知限制；历史计划中的状态变更以本文为准 |
 | [docs/REMEDIATION_PLAN.md](docs/REMEDIATION_PLAN.md) | 遗留问题修复计划与执行记录 |
 | [docs/SKILL_DESIGN.md](docs/SKILL_DESIGN.md) | 技能注入与使用的设计方案 |
 | [docs/SKILL_IMPLEMENTATION_PLAN.md](docs/SKILL_IMPLEMENTATION_PLAN.md) | 技能支持的实施任务计划 |

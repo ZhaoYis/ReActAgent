@@ -1,5 +1,7 @@
 # 下一阶段必须能力清单（N1–N6）
 
+> **状态说明：** 本文记录 N1–N6 制定时的范围与验收口径，不是当前待办列表；文中已完成状态及后续变化以 [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 为准，当前代码行为以仓库实现为准。
+
 > 来源：[GAP_ANALYSIS_AND_ROADMAP.md](GAP_ANALYSIS_AND_ROADMAP.md) 的推后项，
 > 结合本仓库 2026-12 第四轮整改后的实际代码状态重新判定。
 > 前置：[CURRENT_MUST_HAVE_SCOPE.md](CURRENT_MUST_HAVE_SCOPE.md)（M1–M3，已全部落地）。

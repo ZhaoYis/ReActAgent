@@ -1,5 +1,7 @@
 # 剩余能力执行计划（H1 / H2 / I1 / I3）
 
+> **状态说明：** 本文是 H1、H2、I1、I3 的历史实施计划，表格中的完成状态是计划执行记录；后续架构演进以 [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 与当前代码为准。
+
 > 范围：[NEXT_MUST_HAVE_SCOPE.md](NEXT_MUST_HAVE_SCOPE.md) 第 3 节中**除多模态与 RAG 外**的推后项。
 > 多模态（B2）与 RAG（F）按用户要求跳过，不在本计划内。
 > 每个任务一个提交序列：契约 → 实现 → 测试 → 文档。

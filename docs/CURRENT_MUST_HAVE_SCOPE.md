@@ -1,5 +1,7 @@
 # 当前必须能力清单（从 GAP_ANALYSIS_AND_ROADMAP 收敛）
 
+> **状态说明：** 本文保留能力收敛时的范围、优先级与设计理由，属于历史计划快照；清单中的“待做/推后”不代表当前状态。已落地状态以 [DEVELOPMENT_PLAN-STATUS.md](DEVELOPMENT_PLAN-STATUS.md) 为准，当前代码行为以仓库实现为准。
+
 > 来源：[GAP_ANALYSIS_AND_ROADMAP.md](GAP_ANALYSIS_AND_ROADMAP.md) 的 Phase A–I 全量路线。
 > 本文只回答一个问题：**在当前阶段，哪些能力不做就不能算"可用的通用 ReAct Agent"，哪些可以推后。**
 > 判断依据：项目定位（通用 ReAct 库 + CLI 演示宿主，见 AGENTS.md §1）、
