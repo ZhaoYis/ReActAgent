@@ -1,4 +1,4 @@
-namespace ReActAgent.Abstractions;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 表示一次护栏判定的结果。
