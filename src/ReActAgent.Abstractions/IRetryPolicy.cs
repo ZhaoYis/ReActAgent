@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Resilience;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象失败重试策略。
