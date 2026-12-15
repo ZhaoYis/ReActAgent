@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -47,13 +48,13 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
     /// <param name="skills">技能来源。</param>
     /// <param name="options">技能配置，提供资源开关与长度上限。</param>
     /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
-    public LoadSkillTool(ISkillProvider skills, SkillOptions options)
+    public LoadSkillTool(ISkillProvider skills, IOptions<SkillOptions> options)
     {
         ArgumentNullException.ThrowIfNull(skills);
         ArgumentNullException.ThrowIfNull(options);
 
         _skills = skills;
-        _options = options;
+        _options = options.Value;
     }
 
     /// <summary>

@@ -124,7 +124,10 @@ public sealed class HostExtensionsTests
 
         var builder = provider.GetRequiredService<IPromptBuilder>();
 
-        builder.Should().BeOfType<ReActPromptBuilder>();
+        // 技能未启用时构建器仍带技能装饰：技能来源返回空清单，
+        // 提示词与基础构建器逐字节相同。
+        builder.Should().BeOfType<SkillAwarePromptBuilder>();
+        builder.BuildSystemPrompt([]).Should().NotContain("可用技能");
     }
 
     [Fact]
@@ -284,9 +287,14 @@ public sealed class HostExtensionsTests
             services.AddSingleton(mcpRegistry);
         }
 
-        services.AddReActHostServices(
-            BuildConfiguration(key, value),
-            new HostServiceOptions { ConfirmationProvider = confirmation });
+        if (confirmation is not null)
+        {
+            // 宿主自己注册确认器：实例一律由容器构造。
+            // 先于共用装配注册，默认实现便不会顶替它。
+            services.AddSingleton(confirmation);
+        }
+
+        services.AddReActHostServices(BuildConfiguration(key, value), new HostServiceOptions());
 
         return services.BuildServiceProvider();
     }
@@ -310,6 +318,7 @@ public sealed class HostExtensionsTests
         if (mcpRegistry is not null)
         {
             services.AddSingleton(mcpRegistry);
+            services.AddSingleton<ISubToolRegistry>(mcpRegistry);
         }
 
         services.AddReActHostServices(BuildConfiguration(key, value));

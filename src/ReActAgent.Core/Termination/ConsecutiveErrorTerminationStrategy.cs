@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace ReActAgent.Core.Termination;
 
 /// <summary>
@@ -8,12 +10,15 @@ public sealed class ConsecutiveErrorTerminationStrategy : ITerminationStrategy
     private readonly int _maxConsecutiveErrors;
 
     /// <summary>
-    /// 使用给定的阈值初始化策略。
+    /// 使用运行参数中的连续错误阈值初始化策略。
     /// </summary>
-    /// <param name="maxConsecutiveErrors">连续错误次数阈值；小于 1 表示不启用该策略。</param>
-    public ConsecutiveErrorTerminationStrategy(int maxConsecutiveErrors)
+    /// <param name="options">运行参数；阈值小于 1 表示不启用该策略。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public ConsecutiveErrorTerminationStrategy(IOptions<AgentOptions> options)
     {
-        _maxConsecutiveErrors = maxConsecutiveErrors;
+        ArgumentNullException.ThrowIfNull(options);
+
+        _maxConsecutiveErrors = options.Value.MaxConsecutiveErrors;
     }
 
     /// <summary>

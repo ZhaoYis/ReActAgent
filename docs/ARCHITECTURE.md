@@ -36,6 +36,7 @@ Core / OpenAI / Tools / Mcp ─> Abstractions
 ### 会话持久化与上下文
 
 会话存储有两个实现：`InMemorySessionStore`（进程内，默认）与 `FileSystemSessionStore`（落盘，跨进程可续接）。
+两者各自声明自己的存储方式（`ISessionStoreBackend.Mode`），由 `SessionStoreFactory` 按配置挑选。
 两者使用同一套裁剪规则：按**完整回合**丢弃最旧的消息，系统提示词永不裁剪——
 按条数硬截断会切出"工具结果找不到对应调用请求"的非法序列。
 
@@ -259,10 +260,10 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 |---|---|
 | 新模型协议 | 新建 `src/ReActAgent.<Vendor>/`，实现 `IChatModel` + `IModelProvider` |
 | 新工具来源 | 实现 `IToolRegistry`，用 `CompositeToolRegistry` 合并 |
-| 新推理方式 | 实现 `IReasoningStrategy`，在 `ReasoningStrategyFactory` 注册 |
+| 新推理方式 | 实现 `IReasoningStrategy` 并声明自己的 `Mode`，在容器里登记为 `IReasoningStrategy`；`ReasoningStrategyFactory` 据此挑选 |
 | 新 Agent 范式 | 继承 `AgentBase`，在其 `RunAsync` / `ResumeAsync` 中调用 `ExecuteTaskAsync` |
 | 新终止条件 | 实现 `ITerminationStrategy`，加入 `CompositeTerminationStrategy` |
-| 持久化会话 | 实现 `ISessionStore`，替换 `InMemorySessionStore` |
+| 持久化会话 | 实现 `ISessionStoreBackend` 并声明 `SessionStorageMode`，在容器里登记；`SessionStoreFactory` 据此挑选 |
 | 新技能来源 | 实现 `ISkillProvider`，替换 `FileSystemSkillProvider` |
 | 外部观测平台 | 实现 `ITraceSink`，如 Langfuse / OpenTelemetry |
 | 流程拦截与审批 | 实现 `IAgentHooks`（观察/拒绝）与 `IConfirmationProvider`（人工确认），在 `ToolCallGuard` 处生效 |

@@ -86,11 +86,11 @@ public sealed class OpenAiEmbeddingModelTests
 
     private static OpenAiEmbeddingModel CreateModel(StubHttpMessageHandler handler) =>
         new(
-            new HttpClient(handler),
-            new OpenAiEmbeddingOptions
+            new StubHttpClientFactory(new HttpClient(handler)),
+            Options.Create(new OpenAiEmbeddingOptions
             {
                 BaseUrl = "https://example.test/v1",
                 ApiKey = "test-key",
                 Model = "text-embedding-test",
-            });
+            }));
 }

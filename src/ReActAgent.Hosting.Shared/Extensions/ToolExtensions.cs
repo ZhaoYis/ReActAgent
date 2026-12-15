@@ -2,7 +2,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReActAgent.Abstractions;
-using ReActAgent.Mcp;
 using ReActAgent.Tools;
 using ReActAgent.Tools.Extensions;
 using ReActAgent.Tools.Options;
@@ -38,40 +37,9 @@ internal static class ToolExtensions
         services.AddSkills(skill =>
             configuration.GetSection(SkillOptions.SectionName).Bind(skill));
 
-        services.Replace(ServiceDescriptor.Singleton<IToolRegistry>(provider =>
-        {
-            var registries = CreateSharedToolRegistries(provider);
-
-            // 委派工具单独放在最后：它只在配置了子代理时存在，
-            // 且不应出现在子代理自己的工具集合里。
-            var subAgentTools = provider.GetService<SubAgentToolRegistry>();
-
-            if (subAgentTools is not null)
-            {
-                registries.Add(subAgentTools);
-            }
-
-            return new CompositeToolRegistry(registries);
-        }));
+        // 组合注册表由容器构造：各来源在容器里注册，组合层不再手工拼装。
+        services.Replace(ServiceDescriptor.Singleton<IToolRegistry, CompositeToolRegistry>());
 
         return services;
-    }
-
-    internal static List<IToolRegistry> CreateSharedToolRegistries(IServiceProvider provider)
-    {
-        var registries = new List<IToolRegistry>
-        {
-            provider.GetRequiredService<ToolRegistry>(),
-            provider.GetRequiredService<SkillToolRegistry>(),
-        };
-
-        var mcpRegistry = provider.GetService<McpToolRegistry>();
-
-        if (mcpRegistry is not null)
-        {
-            registries.Add(mcpRegistry);
-        }
-
-        return registries;
     }
 }

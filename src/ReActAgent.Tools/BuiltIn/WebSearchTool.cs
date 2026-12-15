@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -26,7 +27,7 @@ public sealed record WebSearchParameters
 /// 检索外部资料的工具。
 /// </summary>
 [Tool]
-public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMetadata
+public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMetadata, IToolAvailability
 {
     /// <summary>
     /// 最多跟随的重定向跳数。
@@ -56,7 +57,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// 使用给定的配置初始化工具。
     /// </summary>
     /// <param name="options">工具配置，提供搜索端点、白名单与超时设置。</param>
-    public WebSearchTool(ToolOptions options)
+    public WebSearchTool(IOptions<ToolOptions> options)
         : this(options, SharedClient)
     {
     }
@@ -68,12 +69,12 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// <param name="client">发起请求的 HTTP 客户端；由调用方负责其生命周期。
     /// 客户端必须关闭自动重定向，否则本工具的逐跳白名单校验会被绕过。</param>
     /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
-    public WebSearchTool(ToolOptions options, HttpClient client)
+    public WebSearchTool(IOptions<ToolOptions> options, HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(client);
 
-        _options = options;
+        _options = options.Value;
         _client = client;
     }
 
@@ -85,6 +86,16 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// 自动跟随会绕过本工具逐跳执行的域名白名单校验。
     /// </remarks>
     internal static bool SharedClientAutoRedirects => SharedHandler.AllowAutoRedirect;
+
+    /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    /// <remarks>
+    /// 搜索工具需要同时具备端点与域名白名单：
+    /// 白名单为空时工具不注册，避免模型发出无处可去的请求。
+    /// </remarks>
+    public bool IsAvailable =>
+        !string.IsNullOrWhiteSpace(_options.SearchEndpoint) && _options.AllowedHosts.Count > 0;
 
     /// <summary>
     /// 获取工具名称。

@@ -180,7 +180,7 @@ public sealed class LoadSkillToolTests : IDisposable
 
         var options = new SkillOptions();
         options.Directories.Add(_root);
-        var tool = new LoadSkillTool(new FileSystemSkillProvider(options), options);
+        var tool = new LoadSkillTool(new FileSystemSkillProvider(Options.Create(options)), Options.Create(options));
 
         var result = await tool.ExecuteAsync(new ToolCall
         {
@@ -195,10 +195,10 @@ public sealed class LoadSkillToolTests : IDisposable
     [Fact]
     public void 构造_参数为null_抛出ArgumentNullException()
     {
-        var skillsAct = () => new LoadSkillTool(null!, new SkillOptions());
+        var skillsAct = () => new LoadSkillTool(null!, Options.Create(new SkillOptions()));
         skillsAct.Should().Throw<ArgumentNullException>();
 
-        var optionsAct = () => new LoadSkillTool(new FileSystemSkillProvider(new SkillOptions()), null!);
+        var optionsAct = () => new LoadSkillTool(new FileSystemSkillProvider(Options.Create(new SkillOptions())), null!);
         optionsAct.Should().Throw<ArgumentNullException>();
     }
 
@@ -242,7 +242,7 @@ public sealed class LoadSkillToolTests : IDisposable
         var options = new SkillOptions { ExposeResources = exposeResources };
         options.Directories.Add(_root);
 
-        return new LoadSkillTool(new FileSystemSkillProvider(options), options);
+        return new LoadSkillTool(new FileSystemSkillProvider(Options.Create(options)), Options.Create(options));
     }
 
     private void WriteSkill()

@@ -59,169 +59,48 @@ public static class ServiceCollectionExtensions
                 execution.MaxOutputChars = agent.Value.MaxToolOutputChars;
             });
 
-        services.TryAddSingleton<ITraceSink>(NullTraceSink.Instance);
+        services.TryAddSingleton<ITraceSink, NullTraceSink>();
 
         // 灵魂来源：默认按配置装配（含可选的 SOUL.md 文件）。
         // 宿主可注册自己的实现替换它——TryAdd 保证宿主优先。
-        services.TryAddSingleton<ISoulProvider>(provider => new SoulProvider(
-            provider.GetRequiredService<IOptions<SoulOptions>>().Value,
-            provider.GetService<ILogger<SoulProvider>>()));
+        services.TryAddSingleton<ISoulProvider, SoulProvider>();
 
         // 生命周期钩子默认不做任何事：宿主可自行注册实现来拦截工具调用或观察流程。
-        services.TryAddSingleton<IAgentHooks>(NoOpAgentHooks.Instance);
+        services.TryAddSingleton<IAgentHooks, NoOpAgentHooks>();
 
         // 确认器默认一律拒绝：审批能力缺失时不应等于默认放行。
-        services.TryAddSingleton<IConfirmationProvider>(DenyByDefaultConfirmationProvider.Instance);
+        services.TryAddSingleton<IConfirmationProvider, DenyByDefaultConfirmationProvider>();
 
         // 费用估算器：配置里的单价覆盖内置默认值，其余模型沿用内置表。
-        services.TryAddSingleton<CostEstimator>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<PricingOptions>>().Value;
-            var prices = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var (name, price) in new CostEstimator().Prices)
-            {
-                prices[name] = price;
-            }
-
-            foreach (var (name, price) in options.Prices)
-            {
-                prices[name] = price;
-            }
-
-            return new CostEstimator(prices);
-        });
+        services.TryAddSingleton<ICostEstimator, CostEstimator>();
 
         // 长时任务登记表：进程内实现，任务号不跨进程存活。
         services.TryAddSingleton<IJobRegistry, InMemoryJobRegistry>();
 
         // 会话级授权记录：复用会话元数据，不额外引入持久化机制。
-        services.TryAddSingleton<IToolGrantStore>(provider =>
-            new SessionMetadataGrantStore(provider.GetRequiredService<ISessionStore>()));
+        services.TryAddSingleton<IToolGrantStore, SessionMetadataGrantStore>();
 
-        // 会话存储必须注册：否则 Agent 拿到的会是 null，会话记忆形同虚设。
-        // 默认仍是内存存储：落盘是有副作用的行为，必须由配置显式开启。
-        services.TryAddSingleton<ISessionStore>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
+        RegisterSessionStore(services);
 
-            ISessionStore store = options.Storage == SessionStorageMode.FileSystem
-                ? new FileSystemSessionStore(
-                    options.StoragePath,
-                    options.MaxSessionFileBytes,
-                    options.TimeToLive,
-                    options.MaxMessagesPerSession,
-                    options.LockTimeout)
-                : new InMemorySessionStore(
-                    options.MaxSessions,
-                    options.MaxMessagesPerSession,
-                    options.TimeToLive);
+        services.TryAddSingleton<ReActPromptBuilder>();
 
-            if (options.SummarizeAfterMessages > 0)
-            {
-                var model = provider.GetService<IChatModel>();
+        services.TryAddSingleton<IPromptBuilder>(provider => provider.GetRequiredService<ReActPromptBuilder>());
+        services.TryAddSingleton<IRetryPolicy, ExponentialBackoffRetryPolicy>();
+        services.TryAddSingleton<ITerminationStrategy, DefaultTerminationStrategy>();
+        // 基础推理策略：每个策略自述其推理模式，工厂据此挑选。
+        // 新增一种推理方式只需实现 IReasoningStrategy 并在这里登记。
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IReasoningStrategy, NativeToolCallStrategy>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IReasoningStrategy, TextualReasoningStrategy>());
+        services.TryAddSingleton<IReasoningStrategyFactory, ReasoningStrategyFactory>();
+        services.TryAddSingleton<IToolCallGuard, ToolCallGuard>();
+        services.TryAddSingleton<IToolExecutor, ToolExecutor>();
 
-                if (model is null)
-                {
-                    // 没有模型客户端就没有摘要能力：保持原样的会话存储，
-                    // 而不是让装配过程在解析阶段抛异常。
-                    return store;
-                }
+        // 配置驱动的默认护栏：未配置约束时实现自身放行，
+        // 因此可以无条件注册，不必按配置决定是否创建实例。
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IInputGuardrail, KeywordInputGuardrail>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutputGuardrail, LengthLimitOutputGuardrail>());
 
-                var logger = provider.GetService<ILogger<SummarizingSessionStore>>();
-
-                store = new SummarizingSessionStore(
-                    store,
-                    new ModelMessageSummarizer(model, options.MaxSummaryChars),
-                    options.SummarizeAfterMessages,
-                    options.KeepRecentMessages,
-                    options.KeepOriginalMessages,
-                    provider.GetService<ITraceSink>(),
-                    logger);
-            }
-
-            return store;
-        });
-
-        services.TryAddSingleton<IPromptBuilder>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-            return new ReActPromptBuilder(options.Mode);
-        });
-
-        services.TryAddSingleton<IRetryPolicy>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-            var logger = provider.GetService<ILogger<ExponentialBackoffRetryPolicy>>();
-            var trace = provider.GetService<ITraceSink>();
-            return new ExponentialBackoffRetryPolicy(
-                options.MaxModelRetries,
-                options.RetryBaseDelay,
-                logger: logger,
-                trace: trace);
-        });
-
-        services.TryAddSingleton<ITerminationStrategy>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-            return new CompositeTerminationStrategy(
-            [
-                new FinalAnswerTerminationStrategy(),
-                new MaxIterationsTerminationStrategy(options.MaxIterations),
-                new ConsecutiveErrorTerminationStrategy(options.MaxConsecutiveErrors),
-            ]);
-        });
-
-        services.TryAddSingleton<ToolExecutor>(provider =>
-        {
-            var registry = provider.GetRequiredService<IToolRegistry>();
-            var options = provider.GetRequiredService<IOptions<ToolExecutionOptions>>().Value;
-
-            return ToolExecutorFactory.Create(provider, registry, options);
-        });
-
-        services.TryAddSingleton<IReasoningStrategy>(provider =>
-        {
-            var model = provider.GetRequiredService<IChatModel>();
-            var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-            var providerInfo = provider.GetService<IModelProvider>();
-            var loggerFactory = provider.GetService<ILoggerFactory>();
-            return ReasoningStrategyFactory.Create(options.Mode, model, options, providerInfo, loggerFactory);
-        });
-
-        // 护栏：默认不注册任何实现，宿主要拦截时自行注册 IInputGuardrail / IOutputGuardrail。
-        // 配置里的关键词清单与输出长度上限在装配 Agent 时转成默认实现。
-        services.TryAddSingleton<IAgent>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<AgentOptions>>().Value;
-            var logger = provider.GetService<ILogger<ReActAgent>>();
-
-            var inputGuardrails = provider.GetServices<IInputGuardrail>().ToArray();
-            var outputGuardrails = provider.GetServices<IOutputGuardrail>().ToArray();
-
-            // 配置驱动的默认护栏：只在配置给出了约束时才生效，
-            // 避免空实现的代理对象在每次判定时都被调用。
-            inputGuardrails = [.. inputGuardrails, .. GuardrailFactory.CreateInputGuardrails(options)];
-            outputGuardrails = [.. outputGuardrails, .. GuardrailFactory.CreateOutputGuardrails(options)];
-
-            return new ReActAgent(
-                provider.GetRequiredService<IReasoningStrategy>(),
-                provider.GetRequiredService<IToolRegistry>(),
-                provider.GetRequiredService<ITerminationStrategy>(),
-                provider.GetRequiredService<ToolExecutor>(),
-                provider.GetRequiredService<IPromptBuilder>(),
-                provider.GetRequiredService<IRetryPolicy>(),
-                options,
-                provider.GetRequiredService<ITraceSink>(),
-                provider.GetService<ISessionStore>(),
-                logger,
-                new AgentCollaborators(
-                    provider.GetService<IAgentHooks>(),
-                    provider.GetService<CostEstimator>(),
-                    provider.GetService<ISoulProvider>(),
-                    inputGuardrails,
-                    outputGuardrails));
-        });
+        services.TryAddSingleton<IAgent, ReActAgent>();
 
         return services;
     }
@@ -246,8 +125,42 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(registrations);
 
-        services.AddSingleton<ISubAgentRegistry>(provider => new SubAgentRegistry(provider, registrations(provider)));
+        services.AddSingleton<ISubAgentRegistry>(provider => new SubAgentRegistry(registrations(provider)));
 
         return services;
+    }
+
+    /// <summary>
+    /// 注册会话存储：候选实现按存储方式登记，由工厂按配置挑选。
+    /// </summary>
+    /// <param name="services">服务集合。</param>
+    /// <remarks>
+    /// <para>候选实现由容器提供（各自声明存储方式），工厂按配置挑选；
+    /// 注册 lambda 只负责"选哪一个"，不构造任何实例。</para>
+    /// <para>候选实现以具体类型登记、按需交给工厂：若它们也以
+    /// <see cref="ISessionStore"/> 登记，工厂枚举候选时会把"生效的存储"本身
+    /// 一并枚举进去，而生效的存储又依赖工厂——形成循环依赖。</para>
+    /// </remarks>
+    private static void RegisterSessionStore(IServiceCollection services)
+    {
+        services.TryAddSingleton<InMemorySessionStore>();
+        services.TryAddSingleton<FileSystemSessionStore>();
+
+        services.TryAddSingleton<ISessionStoreFactory>(provider => new SessionStoreFactory(
+            [
+                provider.GetRequiredService<InMemorySessionStore>(),
+                provider.GetRequiredService<FileSystemSessionStore>(),
+            ],
+            provider.GetRequiredService<IOptions<SessionOptions>>(),
+            provider.GetService<IChatModel>(),
+            provider.GetService<ITraceSink>(),
+            provider.GetService<ILogger<SummarizingSessionStore>>()));
+
+        services.TryAddSingleton<ISessionStore>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
+
+            return provider.GetRequiredService<ISessionStoreFactory>().Create(options.Storage);
+        });
     }
 }

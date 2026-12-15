@@ -12,10 +12,10 @@ public sealed class AgentCostTests
     public async Task RunAsync_模型已知_结果携带估算费用()
     {
         var model = new ScriptedChatModel().Enqueue(new ChatResponse { Content = "回答", Model = "gpt-4o-mini" });
-        var estimator = new CostEstimator(new Dictionary<string, ModelPrice>
+        var estimator = new CostEstimator(TestAgentFactory.Pricing(new Dictionary<string, ModelPrice>
         {
             ["gpt-4o-mini"] = new ModelPrice { InputPerMillion = 1.00m, OutputPerMillion = 2.00m },
-        });
+        }));
 
         var agent = TestAgentFactory.Create(
             model,

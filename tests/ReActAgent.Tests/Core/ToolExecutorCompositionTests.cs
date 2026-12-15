@@ -1,32 +1,30 @@
 namespace ReActAgent.Tests.Core;
 
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Execution;
+using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Tests.Fakes;
 
 /// <summary>
-/// 验证工具执行器的共享装配路径。
+/// 验证工具执行器从容器解析时的协作者装配。
 /// </summary>
 /// <remarks>
-/// 主代理与子代理都从这条路径拿执行器。任何一处漏装配协作者，
+/// 主代理与子代理都依赖容器里的执行器装配。任何一处漏装配协作者，
 /// 宿主钩子、审批策略与会话授权就会对那个执行体静默失效。
 /// </remarks>
-public sealed class ToolExecutorFactoryTests
+public sealed class ToolExecutorCompositionTests
 {
     [Fact]
-    public async Task Create_宿主钩子否决工具调用_调用被拒绝()
+    public async Task Resolve_宿主钩子否决工具调用_调用被拒绝()
     {
-        var provider = BuildProvider(hooks: new DenyingHooks());
         var tool = new MutatingStubTool();
+        var provider = BuildProvider(ToolRegistryBuilder.Build(tool), hooks: new DenyingHooks());
 
-        var executor = ToolExecutorFactory.Create(
-            provider,
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions());
+        var executor = provider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [
@@ -39,15 +37,15 @@ public sealed class ToolExecutorFactoryTests
     }
 
     [Fact]
-    public async Task Create_审批策略要求确认_没有确认器时调用被拒绝()
+    public async Task Resolve_审批策略要求确认_没有确认器时调用被拒绝()
     {
-        var provider = BuildProvider(approval: new ToolApprovalOptions { RequireApproval = true });
         var tool = new MutatingStubTool();
-
-        var executor = ToolExecutorFactory.Create(
-            provider,
+        var provider = BuildProvider(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions());
+            approval: new ToolApprovalOptions { RequireApproval = true });
+
+        // 容器里没有可放行的确认器，默认实现一律拒绝。
+        var executor = provider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [
@@ -59,17 +57,16 @@ public sealed class ToolExecutorFactoryTests
     }
 
     [Fact]
-    public async Task Create_审批策略关闭_有副作用的工具直接放行()
+    public async Task Resolve_审批策略关闭_有副作用的工具直接放行()
     {
         // 审批策略取自容器：配置关掉审批时，执行器必须读到关闭后的值，
         // 而不是回落到默认的"需要确认"。
-        var provider = BuildProvider(approval: new ToolApprovalOptions { RequireApproval = false });
         var tool = new MutatingStubTool();
-
-        var executor = ToolExecutorFactory.Create(
-            provider,
+        var provider = BuildProvider(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions());
+            approval: new ToolApprovalOptions { RequireApproval = false });
+
+        var executor = provider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [
@@ -81,18 +78,18 @@ public sealed class ToolExecutorFactoryTests
     }
 
     [Fact]
-    public async Task Create_会话已授权_有副作用的工具跳过确认()
+    public async Task Resolve_会话已授权_有副作用的工具跳过确认()
     {
-        var grants = new SessionMetadataGrantStore(new InMemorySessionStore());
+        var grants = new SessionMetadataGrantStore(new InMemorySessionStore(Options.Create(new SessionOptions())));
         await grants.GrantAsync("s1", "mutating");
 
-        var provider = BuildProvider(grants: grants);
         var tool = new MutatingStubTool();
-
-        var executor = ToolExecutorFactory.Create(
-            provider,
+        var provider = BuildProvider(
             ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions());
+            grants: grants,
+            approval: new ToolApprovalOptions { RequireApproval = true });
+
+        var executor = provider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [
@@ -107,36 +104,41 @@ public sealed class ToolExecutorFactoryTests
     /// <summary>
     /// 构造一个带齐各项协作方的服务提供者。
     /// </summary>
+    /// <param name="registry">被测执行器使用的工具注册表。</param>
     /// <param name="hooks">可选的宿主钩子。</param>
     /// <param name="grants">可选的会话授权记录。</param>
     /// <param name="approval">可选的审批策略；为 <see langword="null"/> 时用默认值。</param>
     /// <returns>服务提供者。</returns>
     private static ServiceProvider BuildProvider(
+        IToolRegistry registry,
         IAgentHooks? hooks = null,
         IToolGrantStore? grants = null,
         ToolApprovalOptions? approval = null)
     {
         var services = new ServiceCollection();
-        services.AddOptions<AgentHooksOptions>();
-        services.Configure<AgentHooksOptions>(_ => { });
+        services.AddLogging();
+        services.AddReActAgent();
+
+        services.Replace(ServiceDescriptor.Singleton(registry));
 
         if (hooks is not null)
         {
-            services.AddSingleton(hooks);
+            services.Replace(ServiceDescriptor.Singleton<IAgentHooks>(hooks));
         }
 
         if (grants is not null)
         {
-            services.AddSingleton(grants);
+            services.Replace(ServiceDescriptor.Singleton<IToolGrantStore>(grants));
         }
 
-        var approvalOptions = approval ?? new ToolApprovalOptions();
-        services.AddOptions<ToolApprovalOptions>();
-        services.Configure<ToolApprovalOptions>(options =>
+        if (approval is not null)
         {
-            options.RequireApproval = approvalOptions.RequireApproval;
-            options.ApprovalTimeout = approvalOptions.ApprovalTimeout;
-        });
+            services.Configure<ToolApprovalOptions>(options =>
+            {
+                options.RequireApproval = approval.RequireApproval;
+                options.ApprovalTimeout = approval.ApprovalTimeout;
+            });
+        }
 
         return services.BuildServiceProvider();
     }

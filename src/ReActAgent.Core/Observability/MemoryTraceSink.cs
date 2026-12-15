@@ -8,7 +8,7 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把轨迹保存在内存中的实现。
 /// </summary>
-public sealed class MemoryTraceSink : ITraceSink
+public sealed class MemoryTraceSink : ITraceSinkContributor
 {
     private readonly ConcurrentQueue<AgentStep> _steps = new();
     private readonly ConcurrentQueue<TraceEvent> _events = new();
@@ -28,6 +28,14 @@ public sealed class MemoryTraceSink : ITraceSink
     /// 获取已记录的全部内容增量拼接后的文本。
     /// </summary>
     public string Content => _content.ToString();
+
+    /// <summary>
+    /// 获取该来源当前是否启用。
+    /// </summary>
+    /// <remarks>
+    /// 恒为 <see langword="true"/>：内存记录不依赖任何配置。
+    /// </remarks>
+    public bool IsEnabled => true;
 
     /// <summary>
     /// 记录一个轨迹步骤。

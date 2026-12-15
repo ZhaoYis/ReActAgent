@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -34,18 +35,20 @@ public sealed class FileSystemSkillProvider : ISkillProvider
     /// <param name="options">技能配置，提供扫描目录与各项上限。</param>
     /// <param name="logger">可选的日志记录器，用于记录被跳过的技能。</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
-    public FileSystemSkillProvider(SkillOptions options, ILogger? logger = null)
+    public FileSystemSkillProvider(IOptions<SkillOptions> options, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(options);
+
+        var value = options.Value;
 
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
         var skills = new List<AgentSkill>();
         var byName = new Dictionary<string, AgentSkill>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var directory in options.Directories)
+        foreach (var directory in value.Directories)
         {
-            foreach (var skill in ScanDirectory(directory, options))
+            foreach (var skill in ScanDirectory(directory, value))
             {
                 if (!byName.TryAdd(skill.Name, skill))
                 {
@@ -60,7 +63,7 @@ public sealed class FileSystemSkillProvider : ISkillProvider
             }
         }
 
-        var filtered = ApplyFilters(skills, options);
+        var filtered = ApplyFilters(skills, value);
 
         _skills = filtered;
         _byName = filtered.ToDictionary(skill => skill.Name, StringComparer.OrdinalIgnoreCase);

@@ -23,21 +23,26 @@ public sealed record JobStatusParameters
 /// 查询长时任务状态的工具。
 /// </summary>
 [Tool]
-public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
+public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>, IToolAvailability
 {
-    private readonly IJobRegistry _jobs;
+    private readonly IJobRegistry? _jobs;
 
     /// <summary>
     /// 使用给定的任务登记表初始化工具。
     /// </summary>
-    /// <param name="jobs">任务登记表。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="jobs"/> 为 <see langword="null"/> 时抛出。</exception>
-    public GetJobStatusTool(IJobRegistry jobs)
-    {
-        ArgumentNullException.ThrowIfNull(jobs);
+    /// <param name="jobs">
+    /// 任务登记表；为 <see langword="null"/> 时工具不可用：
+    /// 没有登记表就没有可查询的任务。
+    /// </param>
+    public GetJobStatusTool(IJobRegistry? jobs = null) => _jobs = jobs;
 
-        _jobs = jobs;
-    }
+    /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    /// <remarks>
+    /// 依赖任务登记表：没有登记表的宿主不会看到该工具。
+    /// </remarks>
+    public bool IsAvailable => _jobs is not null;
 
     /// <summary>
     /// 获取工具名称。
@@ -64,6 +69,11 @@ public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
         if (string.IsNullOrEmpty(jobId))
         {
             throw new ToolExecutionException("任务号不能为空。", null) { ToolName = Name };
+        }
+
+        if (_jobs is null)
+        {
+            throw new ToolExecutionException("当前进程没有任务登记表，无法查询后台任务。", null) { ToolName = Name };
         }
 
         var job = await _jobs.GetAsync(jobId, ct).ConfigureAwait(false);

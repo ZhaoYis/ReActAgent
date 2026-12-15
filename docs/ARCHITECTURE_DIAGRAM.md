@@ -31,7 +31,7 @@ flowchart TB
         DTOAPI["请求/响应契约<br/>ChatRequestDto / ChatResponseDto"]
         SSF["SseEventFormatter<br/>轨迹/增量 → SSE 帧"]
         STS["SseTraceSink<br/>轨迹回调 → SSE 通道"]
-        AF["HttpApiAgentFactory<br/>按请求创建 Agent"]
+        AF["HttpApiAgentFactory<br/>: IAgentFactory<br/>按请求创建 Agent"]
         SWG["Swagger 文档与 UI<br/>默认关闭"]
     end
 
@@ -58,18 +58,19 @@ flowchart TB
     subgraph CORE["ReActAgent.Core — 引擎层"]
         AGT["ReActAgent : AgentBase<br/>ReAct 循环编排"]
         AB["AgentBase<br/>预算 / 会话 / 消息装配 / 结果组装"]
-        RS["推理策略<br/>NativeToolCallStrategy / TextualReasoningStrategy"]
+        ABLD["AgentBuilder : IAgentBuilder<br/>按协作者组装 Agent"]
+        RS["推理策略<br/>NativeToolCallStrategy / TextualReasoningStrategy<br/>ReasoningStrategyFactory 按模式挑选"]
         TSY["终止策略<br/>Composite（FinalAnswer / MaxIterations / ConsecutiveError）"]
-        TEX["ToolExecutor<br/>执行 + 错误转观测"]
+        TEX["ToolExecutor : IToolExecutor<br/>执行 + 错误转观测"]
         GUARD["ToolCallGuard<br/>钩子否决 + 人工确认 + 授权"]
-        SESS["会话存储实现<br/>InMemory / FileSystem / Summarizing"]
+        SESS["会话存储实现<br/>InMemory / FileSystem / Summarizing<br/>SessionStoreFactory 按存储方式挑选"]
         TRIM["ContextTrimmer<br/>字符预算裁剪"]
         PROMPT["提示词构建器<br/>ReActPromptBuilder / SkillAwarePromptBuilder"]
         SOUL["人设来源<br/>SoulProvider（人设前置注入）"]
         HOOKS["钩子实现<br/>NoOpAgentHooks / 宿主实现"]
         RETRY["重试策略<br/>ExponentialBackoffRetryPolicy"]
         OBS["可观测：CostEstimator / JsonlTraceSink<br/>TrajectoryProjection / SecretRedactor"]
-        CPORTS["Core 内部端口：IReasoningStrategy / ITerminationStrategy / IRetryPolicy"]
+        CPORTS["Core 内部端口：IReasoningStrategy / IReasoningStrategyFactory<br/>ITerminationStrategy / IRetryPolicy / IToolExecutor"]
     end
 
     subgraph OAI["ReActAgent.OpenAI — 协议适配层"]
@@ -115,6 +116,7 @@ flowchart TB
 | `IToolRegistry` | `ToolRegistry` / `SkillToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | Tools / Mcp |
 | `IToolRiskMetadata` | 全部内置工具 + `McpTool`（决定是否需要人工确认） | Tools / Mcp |
 | `ISessionStore` | `InMemorySessionStore` / `FileSystemSessionStore` / `SummarizingSessionStore` | Core |
+| `ISessionStoreBackend` | `InMemorySessionStore` / `FileSystemSessionStore`（自述存储方式，供 `SessionStoreFactory` 挑选） | Core |
 | `IMessageSummarizer` | `ModelMessageSummarizer` | Core |
 | `IPromptBuilder` | `ReActPromptBuilder` / `SkillAwarePromptBuilder` | Core |
 | `ISoulProvider` | `SoulProvider`（读 `SOUL.md`） | Core |
@@ -262,7 +264,7 @@ flowchart TB
     TXT --> SAME
 ```
 
-两种模式对 Agent 暴露**完全相同的语义**：推理步骤只有 `Action`（工具调用集合）与 `FinalAnswer`（文本）两种终态。新增第三种推理方式只需实现 `IReasoningStrategy` 并在 `ReasoningStrategyFactory` 注册。
+两种模式对 Agent 暴露**完全相同的语义**：推理步骤只有 `Action`（工具调用集合）与 `FinalAnswer`（文本）两种终态。新增第三种推理方式只需实现 `IReasoningStrategy`、声明自己的 `Mode`，并在容器里登记为 `IReasoningStrategy`；`ReasoningStrategyFactory` 按模式从中挑选。
 
 ---
 
@@ -351,8 +353,9 @@ flowchart LR
 ```mermaid
 flowchart TB
     REQ["用户输入"] --> LOAD["ISessionStore.GetOrCreateAsync"]
-    LOAD --> INM["InMemorySessionStore（默认，进程内）"]
-    LOAD --> FS["FileSystemSessionStore（落盘，文件锁 + 体积上限）"]
+    LOAD --> PICK["SessionStoreFactory.Create(SessionStorageMode)<br/>按存储方式挑选候选"]
+    PICK --> INM["InMemorySessionStore（默认，进程内）"]
+    PICK --> FS["FileSystemSessionStore（落盘，文件锁 + 体积上限）"]
     LOAD --> SUM["SummarizingSessionStore（装饰器）"]
     SUM --> SUMR["ModelMessageSummarizer<br/>IMessageSummarizer"]
     SUM --> SUME["OnEvent(SessionSummary) 摘要入轨迹"]
@@ -407,7 +410,7 @@ flowchart TB
     E3["新工具来源"] --> P3["实现 IToolRegistry<br/>与内置工具组合成 CompositeToolRegistry"]
     E4["新推理方式"] --> P4["实现 IReasoningStrategy<br/>主循环零改动"]
     E5["新终止条件"] --> P5["实现 ITerminationStrategy<br/>挂到 CompositeTerminationStrategy"]
-    E6["新会话存储"] --> P6["实现 ISessionStore"]
+    E6["新会话存储"] --> P6["实现 ISessionStoreBackend 并声明存储方式"]
     E7["新轨迹输出"] --> P7["实现 ITraceSink"]
     E8["新提示词"] --> P8["实现 IPromptBuilder"]
     E9["新技能来源"] --> P9["实现 ISkillProvider"]

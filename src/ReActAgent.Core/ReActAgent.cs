@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -17,12 +18,12 @@ public sealed class ReActAgent : AgentBase
 {
     private readonly IReasoningStrategy _strategy;
     private readonly ITerminationStrategy _termination;
-    private readonly ToolExecutor _executor;
+    private readonly IToolExecutor _executor;
 
     /// <summary>
     /// 使用给定的协作对象初始化智能体。
     /// </summary>
-    /// <param name="strategy">推理策略。</param>
+    /// <param name="strategyFactory">推理策略工厂；按运行参数中的推理模式取策略。</param>
     /// <param name="tools">工具注册表。</param>
     /// <param name="termination">终止策略。</param>
     /// <param name="executor">工具执行器。</param>
@@ -32,35 +33,48 @@ public sealed class ReActAgent : AgentBase
     /// <param name="trace">可选的轨迹输出目标。</param>
     /// <param name="sessions">可选的会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
     /// <param name="logger">可选的日志记录器。</param>
-    /// <param name="collaborators">可选的可插拔协作者（生命周期钩子、费用估算器）。</param>
+    /// <param name="hooks">生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
+    /// <param name="costEstimator">费用估算器；为 <see langword="null"/> 时不给出费用估算。</param>
+    /// <param name="souls">人设来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
+    /// <param name="inputGuardrails">输入侧护栏；为空时不检查用户输入。</param>
+    /// <param name="outputGuardrails">输出侧护栏；为空时不检查模型输出。</param>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
     public ReActAgent(
-        IReasoningStrategy strategy,
+        IReasoningStrategyFactory strategyFactory,
         IToolRegistry tools,
         ITerminationStrategy termination,
-        ToolExecutor executor,
+        IToolExecutor executor,
         IPromptBuilder promptBuilder,
         IRetryPolicy retryPolicy,
-        AgentOptions options,
+        IOptions<AgentOptions> options,
         ITraceSink? trace = null,
         ISessionStore? sessions = null,
         ILogger<ReActAgent>? logger = null,
-        AgentCollaborators? collaborators = null)
+        IAgentHooks? hooks = null,
+        ICostEstimator? costEstimator = null,
+        ISoulProvider? souls = null,
+        IEnumerable<IInputGuardrail>? inputGuardrails = null,
+        IEnumerable<IOutputGuardrail>? outputGuardrails = null)
         : base(
             options,
             tools,
             promptBuilder,
             retryPolicy,
             sessions,
-            collaborators,
             trace,
-            logger)
+            logger,
+            hooks,
+            costEstimator,
+            souls,
+            inputGuardrails,
+            outputGuardrails)
     {
-        ArgumentNullException.ThrowIfNull(strategy);
+        ArgumentNullException.ThrowIfNull(strategyFactory);
         ArgumentNullException.ThrowIfNull(termination);
         ArgumentNullException.ThrowIfNull(executor);
 
-        _strategy = strategy;
+        // 推理模式在进程生命周期内不变，策略在构造时定下即可。
+        _strategy = strategyFactory.Create(options.Value.Mode);
         _termination = termination;
         _executor = executor;
     }

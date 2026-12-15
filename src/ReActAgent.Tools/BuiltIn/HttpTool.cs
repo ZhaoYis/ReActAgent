@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -78,7 +79,7 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
     /// 使用给定的工具配置初始化工具。
     /// </summary>
     /// <param name="options">工具配置，提供域名白名单、方法白名单与超时设置。</param>
-    public HttpTool(ToolOptions options)
+    public HttpTool(IOptions<ToolOptions> options)
         : this(options, SharedClient)
     {
     }
@@ -90,12 +91,12 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
     /// <param name="client">发起请求的 HTTP 客户端；由调用方负责其生命周期。
     /// 客户端必须关闭自动重定向，否则本工具的逐跳白名单校验会被绕过。</param>
     /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
-    public HttpTool(ToolOptions options, HttpClient client)
+    public HttpTool(IOptions<ToolOptions> options, HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(client);
 
-        _options = options;
+        _options = options.Value;
         _client = client;
     }
 

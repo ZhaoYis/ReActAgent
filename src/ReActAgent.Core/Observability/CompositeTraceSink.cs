@@ -9,20 +9,25 @@ namespace ReActAgent.Core.Observability;
 /// </summary>
 public sealed class CompositeTraceSink : ITraceSink
 {
-    private readonly IReadOnlyList<ITraceSink> _sinks;
+    private readonly IReadOnlyList<ITraceSinkContributor> _sinks;
     private readonly ILogger _logger;
 
     /// <summary>
     /// 使用给定的轨迹输出目标列表初始化汇聚器。
     /// </summary>
-    /// <param name="sinks">目标列表；为空时本实现不产生任何输出。</param>
+    /// <param name="sinks">
+    /// 目标列表；为空时本实现不产生任何输出。
+    /// 取贡献者而非 <see cref="ITraceSink"/>：汇聚结果本身也是输出目标，
+    /// 同类型注入会形成循环依赖。
+    /// </param>
     /// <param name="logger">可选的日志记录器，用于记录单个目标的输出异常。</param>
     /// <exception cref="ArgumentNullException"><paramref name="sinks"/> 为 <see langword="null"/> 时抛出。</exception>
-    public CompositeTraceSink(IEnumerable<ITraceSink> sinks, ILogger? logger = null)
+    public CompositeTraceSink(IEnumerable<ITraceSinkContributor> sinks, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(sinks);
 
-        _sinks = sinks.Where(sink => sink is not null).ToArray();
+        // 未启用的来源不汇入：是否输出是来源自己的配置，组合层只负责取舍。
+        _sinks = sinks.Where(sink => sink is not null && sink.IsEnabled).ToArray();
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     }
 

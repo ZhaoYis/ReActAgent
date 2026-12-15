@@ -76,7 +76,7 @@ public sealed class LongRunningJobTests
         var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("echo");
 
-        var tool = new ShellTool(options, registry);
+        var tool = new ShellTool(Options.Create(options), registry);
 
         var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -105,7 +105,7 @@ public sealed class LongRunningJobTests
         var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("sh");
 
-        var tool = new ShellTool(options, registry);
+        var tool = new ShellTool(Options.Create(options), registry);
 
         var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -131,7 +131,7 @@ public sealed class LongRunningJobTests
         var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("echo");
 
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -152,7 +152,7 @@ public sealed class LongRunningJobTests
         var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("echo");
 
-        var tool = new ShellTool(options, registry);
+        var tool = new ShellTool(Options.Create(options), registry);
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -176,7 +176,7 @@ public sealed class LongRunningJobTests
         var options = new ReActAgent.Tools.Options.ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("sh");
 
-        var tool = new ShellTool(options, registry);
+        var tool = new ShellTool(Options.Create(options), registry);
 
         try
         {

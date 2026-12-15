@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -11,15 +12,15 @@ public sealed class KeywordInputGuardrail : IInputGuardrail
     private readonly IReadOnlyList<string> _keywords;
 
     /// <summary>
-    /// 使用给定的关键词清单初始化护栏。
+    /// 使用运行参数中的关键词清单初始化护栏。
     /// </summary>
-    /// <param name="keywords">禁止出现的关键词；为空表示不拦截任何输入。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="keywords"/> 为 <see langword="null"/> 时抛出。</exception>
-    public KeywordInputGuardrail(IEnumerable<string> keywords)
+    /// <param name="options">运行参数；清单为空时护栏放行任何输入。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public KeywordInputGuardrail(IOptions<AgentOptions> options)
     {
-        ArgumentNullException.ThrowIfNull(keywords);
+        ArgumentNullException.ThrowIfNull(options);
 
-        _keywords = keywords
+        _keywords = options.Value.BlockedInputKeywords
             .Where(k => !string.IsNullOrWhiteSpace(k))
             .Select(k => k.Trim())
             .ToArray();

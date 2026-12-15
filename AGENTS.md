@@ -556,11 +556,11 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的模型协议 | `IModelProvider` / `IChatModel` | 新建 `src/ReActAgent.<Vendor>/` |
 | 新的工具 | `ITool` + `ToolRegistry` | `src/ReActAgent.Tools/BuiltIn/` |
 | 新的工具来源（MCP/自定义） | `IToolRegistry` + `CompositeToolRegistry` | `src/ReActAgent.Mcp/` |
-| 新的 ReAct 推理方式 | `IReasoningStrategy` | `src/ReActAgent.Core/Reasoning/` |
+| 新的 ReAct 推理方式 | `IReasoningStrategy`（声明 `Mode`）+ `IReasoningStrategyFactory` | `src/ReActAgent.Core/Reasoning/` |
 | 新的终止条件 | `ITerminationStrategy` | `src/ReActAgent.Core/Termination/` |
 | 新的重试/熔断策略 | `IRetryPolicy` | `src/ReActAgent.Core/Resilience/` |
-| 新的会话存储 | `ISessionStore` | `src/ReActAgent.Core/Sessions/` |
-| 新的追踪输出 | `ITraceSink` | `src/ReActAgent.Abstractions/ITraceSink.cs` |
+| 新的会话存储 | `ISessionStore`（声明 `Mode`）+ `ISessionStoreFactory` | `src/ReActAgent.Core/Sessions/` |
+| 新的追踪输出 | `ITraceSink` / `ITraceSinkContributor`（声明 `IsEnabled`） | `src/ReActAgent.Abstractions/ITraceSink.cs` |
 | 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Abstractions/IPromptBuilder.cs` |
 | 新的 Agent 范式（规划、多智能体等） | `AgentBase` | `src/ReActAgent.Core/AgentBase.cs` |
 | 新的技能来源 | `ISkillProvider` | `src/ReActAgent.Tools/Skills/` |
@@ -578,6 +578,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的 HTTP 端点 | Controller + DTO（`[ApiController]` + 特性路由，**禁用 Minimal API**） | `src/ReActAgent.HttpApi/Controllers/` |
 | 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
+| 新的工具调用判定策略 | `IToolCallGuard` | `src/ReActAgent.Core/Execution/IToolCallGuard.cs` |
 | 新的上下文压缩方式 | `IMessageSummarizer` | `src/ReActAgent.Abstractions/IMessageSummarizer.cs` |
 | 新的向量化来源 | `IEmbeddingModel` | `src/ReActAgent.Abstractions/IEmbeddingModel.cs` |
 
@@ -590,6 +591,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | `docs/DEVELOPMENT_PLAN.md` | 路线图、架构设计、里程碑、验收标准、风险表 |
 | `docs/DEVELOPMENT_PLAN-STATUS.md` | 执行进度、与原计划的差异、过程中修复的缺陷、已知限制 |
 | `docs/REMEDIATION_PLAN.md` | 遗留问题的逐项修复计划与执行记录 |
+| `docs/DI_REFACTOR_AUDIT.md` | 依赖注入审计与分阶段改造记录（服务装配、工厂化、组合根收口） |
 | `docs/SKILL_DESIGN.md` | 技能注入与使用的设计方案 |
 | `docs/SKILL_IMPLEMENTATION_PLAN.md` | 技能支持的实施任务计划 |
 | `docs/MCP_SDK_REFACTOR_PLAN.md` | MCP 接入官方 SDK 的实施计划 |

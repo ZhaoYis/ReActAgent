@@ -29,38 +29,17 @@ internal static class TraceExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(options);
 
-        // JSONL 写入器用工厂注册，容器才能在退出时关闭文件句柄。
-        services.TryAddSingleton<JsonlTraceSink>(provider =>
-        {
-            var tracing = provider.GetRequiredService<IOptions<TracingOptions>>().Value;
+        // JSONL 写入器：容器负责释放文件句柄。
+        services.TryAddSingleton<JsonlTraceSink>();
 
-            if (string.IsNullOrWhiteSpace(tracing.JsonlPath))
-            {
-                throw new InvalidOperationException("未配置 Tracing:JsonlPath，无法创建 JSONL 轨迹写入器。");
-            }
+        // 文件输出以"贡献者"端口汇入：是否写出由写入器自身按配置判断。
+        services.AddSingleton<ITraceSinkContributor>(
+            provider => provider.GetRequiredService<JsonlTraceSink>());
 
-            return new JsonlTraceSink(tracing.JsonlPath, tracing);
-        });
-
-        services.Replace(ServiceDescriptor.Singleton<ITraceSink>(provider =>
-        {
-            var tracing = provider.GetRequiredService<IOptions<TracingOptions>>().Value;
-            var sinks = new List<ITraceSink>();
-
-            if (tracing.Console && options.ConsoleTraceSink is not null)
-            {
-                sinks.Add(options.ConsoleTraceSink);
-            }
-
-            if (!string.IsNullOrWhiteSpace(tracing.JsonlPath))
-            {
-                sinks.Add(provider.GetRequiredService<JsonlTraceSink>());
-            }
-
-            return sinks.Count == 0
-                ? NullTraceSink.Instance
-                : new CompositeTraceSink(sinks);
-        }));
+        // 组合输出目标由容器构造：各贡献者都在容器里注册，
+        // 装配处不再手工拼装列表。宿主若要输出到控制台，
+        // 自行注册一个 ITraceSinkContributor 即可。
+        services.Replace(ServiceDescriptor.Singleton<ITraceSink, CompositeTraceSink>());
 
         return services;
     }

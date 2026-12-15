@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -21,17 +22,20 @@ public sealed class ModelMessageSummarizer : IMessageSummarizer
     private readonly int _maxSummaryChars;
 
     /// <summary>
-    /// 使用给定的模型客户端初始化摘要器。
+    /// 使用给定的模型客户端与会话配置初始化摘要器。
     /// </summary>
     /// <param name="model">模型客户端。</param>
-    /// <param name="maxSummaryChars">摘要文本的最大字符数；小于 1 时使用默认值。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="model"/> 为 <see langword="null"/> 时抛出。</exception>
-    public ModelMessageSummarizer(IChatModel model, int maxSummaryChars = DefaultMaxSummaryChars)
+    /// <param name="options">会话配置；提供摘要文本的最大字符数。</param>
+    /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
+    public ModelMessageSummarizer(IChatModel model, IOptions<SessionOptions> options)
     {
         ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(options);
 
         _model = model;
-        _maxSummaryChars = maxSummaryChars > 0 ? maxSummaryChars : DefaultMaxSummaryChars;
+        _maxSummaryChars = options.Value.MaxSummaryChars > 0
+            ? options.Value.MaxSummaryChars
+            : DefaultMaxSummaryChars;
     }
 
     /// <summary>

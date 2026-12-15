@@ -11,7 +11,7 @@ public sealed class ContextBudgetTests
     [Fact]
     public async Task ResumeAsync_上下文超出预算_模型收到裁剪后的历史但会话保留完整内容()
     {
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var model = new ScriptedChatModel().EnqueueText("好的");
         var agent = TestAgentFactory.Create(
             model,
@@ -46,7 +46,7 @@ public sealed class ContextBudgetTests
     [Fact]
     public async Task ResumeAsync_未设置预算_模型收到完整历史()
     {
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var model = new ScriptedChatModel().EnqueueText("好的");
         var agent = TestAgentFactory.Create(
             model,

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -9,12 +10,15 @@ namespace ReActAgent.Core.Execution;
 public sealed class LengthLimitOutputGuardrail : IOutputGuardrail
 {
     /// <summary>
-    /// 使用给定的长度上限初始化护栏。
+    /// 使用运行参数中的输出长度上限初始化护栏。
     /// </summary>
-    /// <param name="maxChars">允许的最大字符数；小于等于零表示不限制。</param>
-    public LengthLimitOutputGuardrail(int maxChars)
+    /// <param name="options">运行参数；上限小于等于零表示不限制。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public LengthLimitOutputGuardrail(IOptions<AgentOptions> options)
     {
-        MaxChars = maxChars;
+        ArgumentNullException.ThrowIfNull(options);
+
+        MaxChars = options.Value.MaxOutputChars;
     }
 
     /// <summary>

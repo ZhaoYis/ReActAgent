@@ -32,17 +32,10 @@ public static class OtlpServiceCollectionExtensions
         services.AddOptions<OtlpTraceOptions>()
             .Configure(options => configure?.Invoke(options));
 
-        services.TryAddSingleton<OtlpTraceSink>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<OtlpTraceOptions>>().Value;
-            var factory = provider.GetRequiredService<IHttpClientFactory>();
-            var logger = provider.GetService<ILogger<OtlpTraceSink>>();
+        services.TryAddSingleton<OtlpTraceSink>();
 
-            return new OtlpTraceSink(
-                factory.CreateClient(OtlpTraceSink.HttpClientName),
-                options,
-                logger: logger);
-        });
+        // 导出目标以"贡献者"端口暴露：组合轨迹输出目标由容器直接构造。
+        services.AddSingleton<ITraceSinkContributor>(provider => provider.GetRequiredService<OtlpTraceSink>());
 
         return services;
     }

@@ -31,7 +31,6 @@ internal static class Program
         }
 
         var configuration = BuildConfiguration();
-        var renderer = new ConsoleRenderer();
 
         using var bootstrapLoggerFactory = LoggerFactory.Create(builder => builder.AddSimpleConsole(options =>
         {
@@ -43,23 +42,31 @@ internal static class Program
 
         services.AddSingleton<IConfiguration>(configuration);
 
+        // 控制台渲染器由容器构造：轨迹输出与时间轴渲染共用同一个实例。
+        services.AddSingleton<ConsoleRenderer>();
+        services.AddSingleton<ITraceSinkContributor>(provider => provider.GetRequiredService<ConsoleRenderer>());
+
         services.AddLogging(builder => builder.AddSimpleConsole(options =>
         {
             options.SingleLine = true;
             options.TimestampFormat = "HH:mm:ss ";
         }));
 
+        // 人工确认器：宿主自己注册进容器，共用装配里的默认实现不会覆盖它。
+        AddConsoleConfirmationProvider(services, configuration);
+
         // MCP 建立、工具发现与其余服务装配共用一个异步入口。
         await using var mcpRegistry = await services
             .AddReActHostServicesAsync(
                 configuration,
                 bootstrapLoggerFactory,
-                BuildHostServiceOptions(configuration, cli, renderer))
+                BuildHostServiceOptions(cli))
             .ConfigureAwait(false);
 
         await using var provider = services.BuildServiceProvider();
 
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ReActAgent.Cli");
+        var renderer = provider.GetRequiredService<ConsoleRenderer>();
 
         // 轨迹配置从容器取单一来源：手工再绑一份会与容器里的那份产生分叉。
         var tracingOptions = provider.GetRequiredService<IOptions<TracingOptions>>().Value;
@@ -163,46 +170,15 @@ internal static class Program
     /// <summary>
     /// 组装全部依赖。
     /// </summary>
-    /// <param name="configuration">配置根对象。</param>
     /// <param name="cli">命令行参数。</param>
-    /// <param name="renderer">控制台轨迹渲染器。</param>
     /// <returns>演示宿主覆盖的配置。</returns>
-    private static HostServiceOptions BuildHostServiceOptions(
-        IConfiguration configuration,
-        CommandLineOptions cli,
-        ITraceSink renderer)
+    private static HostServiceOptions BuildHostServiceOptions(CommandLineOptions cli)
     {
-        // 人工确认：只有在交互式终端里才注册控制台确认器。
-        // 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
-        // 因此这种情况下继续沿用默认的"一律拒绝"实现。
-        var approvalOptions = new ToolApprovalOptions();
-        configuration.GetSection(ToolApprovalOptions.SectionName).Bind(approvalOptions);
-
-        IConfirmationProvider? confirmation = null;
-
-        if (approvalOptions.RequireApproval)
-        {
-            if (!Console.IsInputRedirected)
-            {
-                confirmation = new ConsoleConfirmationProvider();
-            }
-            else
-            {
-                // 非交互环境下危险工具会被直接拒绝，必须提前说清楚，
-                // 否则用户只会看到"工具未获确认"却不知道原因。
-                Console.WriteLine("提示：已启用危险操作人工确认，但当前输入被重定向（非交互终端），");
-                Console.WriteLine("      有副作用的工具调用会被直接拒绝。需要执行时请在交互式终端运行，");
-                Console.WriteLine("      或在配置中设置 Approval:RequireApproval=false 关闭审批。");
-                Console.WriteLine();
-            }
-        }
-
         // 能力装配由共用库统一完成：模型、工具来源、记忆、护栏、轨迹与配置段绑定。
-        // 演示宿主只提供自己的差异点——命令行覆盖、控制台轨迹与人工确认。
+        // 演示宿主只提供自己的差异点——命令行覆盖。
+        // 控制台轨迹与人工确认由宿主自己注册进容器：实例一律由容器构造。
         return new HostServiceOptions
         {
-            ConsoleTraceSink = renderer,
-            ConfirmationProvider = confirmation,
             ConfigureAgentOptions = options =>
             {
                 if (!string.IsNullOrWhiteSpace(cli.Mode))
@@ -236,6 +212,45 @@ internal static class Program
                 }
             },
         };
+    }
+
+    /// <summary>
+    /// 按运行环境决定是否注册控制台人工确认器。
+    /// </summary>
+    /// <param name="services">服务集合。</param>
+    /// <param name="configuration">配置根对象。</param>
+    /// <remarks>
+    /// 人工确认：只有在交互式终端里才注册控制台确认器。
+    /// 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
+    /// 因此这种情况下继续沿用默认的"一律拒绝"实现。
+    /// </remarks>
+    private static void AddConsoleConfirmationProvider(IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var approvalOptions = new ToolApprovalOptions();
+        configuration.GetSection(ToolApprovalOptions.SectionName).Bind(approvalOptions);
+
+        if (!approvalOptions.RequireApproval)
+        {
+            return;
+        }
+
+        if (Console.IsInputRedirected)
+        {
+            // 非交互环境下危险工具会被直接拒绝，必须提前说清楚，
+            // 否则用户只会看到"工具未获确认"却不知道原因。
+            Console.WriteLine("提示：已启用危险操作人工确认，但当前输入被重定向（非交互终端），");
+            Console.WriteLine("      有副作用的工具调用会被直接拒绝。需要执行时请在交互式终端运行，");
+            Console.WriteLine("      或在配置中设置 Approval:RequireApproval=false 关闭审批。");
+            Console.WriteLine();
+
+            return;
+        }
+
+        // 确认器由容器构造：宿主先注册，共用装配里的默认实现便不会覆盖它。
+        services.AddSingleton<IConfirmationProvider, ConsoleConfirmationProvider>();
     }
 
     /// <summary>

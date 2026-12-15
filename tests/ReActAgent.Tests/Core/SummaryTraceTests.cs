@@ -15,10 +15,9 @@ public sealed class SummaryTraceTests
     {
         var trace = new MemoryTraceSink();
         var store = new SummarizingSessionStore(
-            new InMemorySessionStore(),
+            new InMemorySessionStore(Options.Create(new SessionOptions())),
             new StubSummarizer("摘要正文"),
-            summarizeAfterMessages: 3,
-            keepRecentMessages: 2,
+            Options.Create(new SessionOptions { SummarizeAfterMessages = 3, KeepRecentMessages = 2 }),
             trace: trace);
 
         await store.SaveAsync(new AgentSession
@@ -50,11 +49,14 @@ public sealed class SummaryTraceTests
     public async Task SaveAsync_开启保留原文_摘要与原始消息并存()
     {
         var store = new SummarizingSessionStore(
-            new InMemorySessionStore(),
+            new InMemorySessionStore(Options.Create(new SessionOptions())),
             new StubSummarizer("摘要正文"),
-            summarizeAfterMessages: 3,
-            keepRecentMessages: 2,
-            keepOriginalMessages: true);
+            Options.Create(new SessionOptions
+            {
+                SummarizeAfterMessages = 3,
+                KeepRecentMessages = 2,
+                KeepOriginalMessages = true,
+            }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -82,10 +84,10 @@ public sealed class SummaryTraceTests
     {
         var trace = new MemoryTraceSink();
         var model = new ScriptedChatModel().Enqueue(new ChatResponse { Content = "回答", Model = "gpt-4o-mini" });
-        var estimator = new CostEstimator(new Dictionary<string, ModelPrice>
+        var estimator = new CostEstimator(TestAgentFactory.Pricing(new Dictionary<string, ModelPrice>
         {
             ["gpt-4o-mini"] = new ModelPrice { InputPerMillion = 1.00m, OutputPerMillion = 2.00m },
-        });
+        }));
 
         var agent = TestAgentFactory.Create(
             model,

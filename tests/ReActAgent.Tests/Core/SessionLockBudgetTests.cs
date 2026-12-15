@@ -11,11 +11,13 @@ public sealed class SessionLockBudgetTests
     public async Task AcquireAsync_预算极大_不会因整数溢出而立即失败()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(
-            sandbox.Root,
-            maxSessionFileBytes: 1024 * 1024,
-            timeToLive: TimeSpan.Zero,
-            lockTimeout: TimeSpan.FromDays(30));
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions
+        {
+            StoragePath = sandbox.Root,
+            MaxSessionFileBytes = 1024 * 1024,
+            TimeToLive = TimeSpan.Zero,
+            LockTimeout = TimeSpan.FromDays(30),
+        }));
 
         await store.SaveAsync(new AgentSession
         {

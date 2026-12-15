@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -7,7 +8,7 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 判定一次工具调用是否允许执行。
 /// </summary>
-internal sealed class ToolCallGuard
+public sealed class ToolCallGuard : IToolCallGuard
 {
     private readonly IAgentHooks _hooks;
     private readonly AgentHooksOptions _hooksOptions;
@@ -17,24 +18,27 @@ internal sealed class ToolCallGuard
     private readonly ILogger _logger;
 
     /// <summary>
-    /// 使用给定的协作者与配置初始化判定器。
+    /// 使用给定的钩子、确认器、授权记录与审批配置初始化判定器。
     /// </summary>
-    /// <param name="collaborators">可插拔协作者；为 <see langword="null"/> 时使用空实现。</param>
-    /// <param name="approvalOptions">审批策略配置。</param>
+    /// <param name="hooks">生命周期钩子；为 <see langword="null"/> 时使用空实现。</param>
+    /// <param name="hooksOptions">钩子的异常处理策略；为 <see langword="null"/> 时使用默认值。</param>
+    /// <param name="confirmation">人工确认器；为 <see langword="null"/> 时按审批配置拒绝或挂起。</param>
+    /// <param name="grants">会话级授权记录；为 <see langword="null"/> 时不跳过重复确认。</param>
+    /// <param name="approvalOptions">审批策略配置；为 <see langword="null"/> 时使用默认值。</param>
     /// <param name="logger">可选的日志记录器。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="approvalOptions"/> 为 <see langword="null"/> 时抛出。</exception>
     public ToolCallGuard(
-        ToolExecutionCollaborators? collaborators,
-        ToolApprovalOptions approvalOptions,
+        IAgentHooks? hooks,
+        IOptions<AgentHooksOptions>? hooksOptions,
+        IConfirmationProvider? confirmation,
+        IToolGrantStore? grants,
+        IOptions<ToolApprovalOptions>? approvalOptions,
         ILogger? logger = null)
     {
-        ArgumentNullException.ThrowIfNull(approvalOptions);
-
-        _hooks = collaborators?.Hooks ?? NoOpAgentHooks.Instance;
-        _hooksOptions = collaborators?.HooksOptions ?? new AgentHooksOptions();
-        _confirmation = collaborators?.Confirmation;
-        _grants = collaborators?.Grants;
-        _approvalOptions = approvalOptions;
+        _hooks = hooks ?? NoOpAgentHooks.Instance;
+        _hooksOptions = hooksOptions?.Value ?? new AgentHooksOptions();
+        _confirmation = confirmation;
+        _grants = grants;
+        _approvalOptions = approvalOptions?.Value ?? new ToolApprovalOptions();
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     }
 

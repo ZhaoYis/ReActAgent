@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
+using ReActAgent.Tools.Options;
 
 namespace ReActAgent.Tools.BuiltIn;
 
@@ -29,8 +31,27 @@ public sealed record AskUserParameters
 /// 向用户提问、等待人工输入的工具。
 /// </summary>
 [Tool]
-public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
+public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata, IToolAvailability
 {
+    private readonly ToolOptions _options;
+
+    /// <summary>
+    /// 使用给定的工具配置初始化工具。
+    /// </summary>
+    /// <param name="options">
+    /// 工具配置；提供追问开关。为 <see langword="null"/> 时沿用默认配置。
+    /// </param>
+    public AskUserTool(IOptions<ToolOptions>? options = null) =>
+        _options = options?.Value ?? new ToolOptions();
+
+    /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    /// <remarks>
+    /// 追问工具默认开启；宿主可以关掉它，让 Agent 不再向用户提问。
+    /// </remarks>
+    public bool IsAvailable => _options.EnableAskUserTool;
+
     /// <summary>
     /// 获取工具名称。
     /// </summary>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -98,7 +99,7 @@ public sealed class LiveModelTests
 
         var model = CreateModel(environment);
         var options = new AgentOptions { Stream = false, MaxIterations = 3 };
-        var store = new InMemorySessionStore();
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
 
         var agent = CreateAgent(model, new ToolRegistry(), options, sessions: store);
 
@@ -127,8 +128,8 @@ public sealed class LiveModelTests
         {
             var toolOptions = new ToolOptions { SandboxRoot = sandbox };
             var tools = new ToolRegistry();
-            tools.Register(new WriteFileTool(toolOptions));
-            tools.Register(new ReadFileTool(toolOptions));
+            tools.Register(new WriteFileTool(Options.Create(toolOptions)));
+            tools.Register(new ReadFileTool(Options.Create(toolOptions)));
 
             var model = CreateModel(environment);
             var options = new AgentOptions { Stream = false, MaxIterations = 6 };
@@ -142,7 +143,7 @@ public sealed class LiveModelTests
 
             // 越权路径必须被沙箱拒绝，不能写到临时目录之外。
             var escaped = Path.Combine(Path.GetTempPath(), $"escaped-{Guid.NewGuid():N}.txt");
-            var readTool = new ReadFileTool(toolOptions);
+            var readTool = new ReadFileTool(Options.Create(toolOptions));
 
             var act = async () => await readTool.ExecuteAsync(new ToolCall
             {
@@ -200,29 +201,29 @@ public sealed class LiveModelTests
         ITraceSink? trace = null,
         ISessionStore? sessions = null)
     {
-        var strategy = ReasoningStrategyFactory.Create(ReActMode.NativeToolCall, model, options);
+        var optionsAccessor = Options.Create(options);
 
-        var termination = new CompositeTerminationStrategy(
-        [
-            new FinalAnswerTerminationStrategy(),
-            new MaxIterationsTerminationStrategy(options.MaxIterations),
-        ]);
-
-        var executor = new ToolExecutor(tools, new ToolExecutionOptions
+        var executor = new ToolExecutor(tools, Options.Create(new ToolExecutionOptions
         {
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
             MaxOutputChars = options.MaxToolOutputChars,
-        });
+        }), new ToolCallGuard(null, null, null, null, null));
 
         return new ReActAgent.Core.ReActAgent(
-            strategy,
+            new ReasoningStrategyFactory(
+                [
+                    new NativeToolCallStrategy(model, optionsAccessor),
+                    new TextualReasoningStrategy(model, optionsAccessor),
+                ],
+                optionsAccessor,
+                model),
             tools,
-            termination,
+            new DefaultTerminationStrategy(optionsAccessor),
             executor,
-            new ReActPromptBuilder(ReActMode.NativeToolCall),
-            new ExponentialBackoffRetryPolicy(1, TimeSpan.FromSeconds(2)),
-            options,
+            new ReActPromptBuilder(optionsAccessor),
+            new ExponentialBackoffRetryPolicy(optionsAccessor),
+            optionsAccessor,
             trace ?? NullTraceSink.Instance,
             sessions);
     }

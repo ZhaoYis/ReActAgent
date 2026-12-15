@@ -62,7 +62,7 @@ public sealed class SoulInjectionTests
         await agent.RunAsync("问题");
 
         var system = model.Requests[0].Messages.First(m => m.Role == ChatRole.System);
-        var expected = new ReActPromptBuilder(ReActMode.NativeToolCall).BuildSystemPrompt(tools.Definitions);
+        var expected = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })).BuildSystemPrompt(tools.Definitions);
 
         system.Content.Should().Be(expected);
     }
@@ -87,7 +87,7 @@ public sealed class SoulInjectionTests
     [Fact]
     public async Task ResumeAsync_会话已有系统消息_灵魂不重复叠加()
     {
-        var store = new InMemorySessionStore();
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var model = new ScriptedChatModel().EnqueueText("答案一").EnqueueText("答案二");
         var agent = TestAgentFactory.Create(
             model,

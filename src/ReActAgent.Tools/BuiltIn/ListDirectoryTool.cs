@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -32,11 +33,11 @@ public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>, ITool
     /// 使用给定的工具配置初始化工具。
     /// </summary>
     /// <param name="options">工具配置，提供沙箱根目录。</param>
-    public ListDirectoryTool(ToolOptions options)
+    public ListDirectoryTool(IOptions<ToolOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        _resolver = new SandboxPathResolver(options.SandboxRoot);
+        _resolver = new SandboxPathResolver(options.Value.SandboxRoot);
     }
 
     /// <summary>

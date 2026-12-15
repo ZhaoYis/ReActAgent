@@ -172,7 +172,7 @@ public sealed class ReActAgentTests
     [Fact]
     public async Task ResumeAsync_传入相同会话标识_第二次请求带上历史消息()
     {
-        var store = new ReActAgent.Core.Sessions.InMemorySessionStore();
+        var store = new ReActAgent.Core.Sessions.InMemorySessionStore(Options.Create(new ReActAgent.Core.Sessions.SessionOptions()));
         var model = new ScriptedChatModel()
             .EnqueueText("第一个回答")
             .EnqueueText("第二个回答");
@@ -377,7 +377,7 @@ public sealed class ReActAgentTests
     {
         // 会话提交必须是“只追加本次新增”：
         // 用本地全量消息覆盖会话，会把并发续接时另一方写入的消息整段丢掉。
-        var store = new InMemorySessionStore();
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
 
         var first = new ScriptedChatModel().EnqueueText("答案一");
         var second = new ScriptedChatModel().EnqueueText("答案二");
@@ -409,7 +409,7 @@ public sealed class ReActAgentTests
     [Fact]
     public async Task ResumeAsync_连续多轮_消息按顺序累积()
     {
-        var store = new InMemorySessionStore();
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
 
         var model = new ScriptedChatModel().EnqueueText("答案一").EnqueueText("答案二");
         var agent = TestAgentFactory.Create(

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace ReActAgent.Core.Termination;
 
 /// <summary>
@@ -8,12 +10,15 @@ public sealed class MaxIterationsTerminationStrategy : ITerminationStrategy
     private readonly int _maxIterations;
 
     /// <summary>
-    /// 使用给定的迭代上限初始化策略。
+    /// 使用运行参数中的迭代上限初始化策略。
     /// </summary>
-    /// <param name="maxIterations">迭代上限；小于 1 视为 1。</param>
-    public MaxIterationsTerminationStrategy(int maxIterations)
+    /// <param name="options">运行参数；迭代上限小于 1 时按 1 处理。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public MaxIterationsTerminationStrategy(IOptions<AgentOptions> options)
     {
-        _maxIterations = Math.Max(1, maxIterations);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _maxIterations = Math.Max(1, options.Value.MaxIterations);
     }
 
     /// <summary>

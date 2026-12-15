@@ -11,8 +11,10 @@ public sealed class SkillToolRegistryTests
     [Fact]
     public void 构造_包含load_skill工具_定义中可见该工具()
     {
-        var options = new SkillOptions();
-        var registry = new SkillToolRegistry([new LoadSkillTool(new FileSystemSkillProvider(options), options)]);
+        var options = new SkillOptions { Enabled = true };
+        var registry = new SkillToolRegistry(
+            new LoadSkillTool(new FileSystemSkillProvider(Options.Create(options)), Options.Create(options)),
+            Options.Create(options));
 
         registry.Count.Should().Be(1);
         registry.Definitions.Should().ContainSingle();
@@ -33,8 +35,10 @@ public sealed class SkillToolRegistryTests
     [Fact]
     public void Resolve_工具存在_返回对应实例()
     {
-        var options = new SkillOptions();
-        var registry = new SkillToolRegistry([new LoadSkillTool(new FileSystemSkillProvider(options), options)]);
+        var options = new SkillOptions { Enabled = true };
+        var registry = new SkillToolRegistry(
+            new LoadSkillTool(new FileSystemSkillProvider(Options.Create(options)), Options.Create(options)),
+            Options.Create(options));
 
         var tool = registry.Resolve("load_skill");
 
@@ -64,7 +68,7 @@ public sealed class SkillToolRegistryTests
     [Fact]
     public void 构造_工具集合为null_抛出ArgumentNullException()
     {
-        var act = () => new SkillToolRegistry(null!);
+        var act = () => new SkillToolRegistry(null!, Options.Create(new SkillOptions()));
 
         act.Should().Throw<ArgumentNullException>();
     }

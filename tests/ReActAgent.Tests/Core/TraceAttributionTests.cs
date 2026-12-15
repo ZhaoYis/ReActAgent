@@ -97,10 +97,10 @@ public sealed class TraceAttributionTests
     {
         public ProbeAgent(AgentOptions options, ITraceSink trace)
             : base(
-                options,
+                Microsoft.Extensions.Options.Options.Create(options),
                 ToolRegistryBuilder.Build(),
-                new ReActPromptBuilder(options.Mode),
-                new ExponentialBackoffRetryPolicy(0, TimeSpan.Zero),
+                new ReActPromptBuilder(Microsoft.Extensions.Options.Options.Create(options)),
+                new ExponentialBackoffRetryPolicy(Microsoft.Extensions.Options.Options.Create(options)),
                 trace: trace)
         {
         }

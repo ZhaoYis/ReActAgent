@@ -17,14 +17,14 @@ namespace ReActAgent.HttpApi.Controllers;
 [Route("chat")]
 public sealed class ChatController : ControllerBase
 {
-    private readonly HttpApiAgentFactory _factory;
+    private readonly IAgentFactory _factory;
 
     /// <summary>
     /// 使用 Agent 工厂初始化控制器。
     /// </summary>
     /// <param name="factory">按请求创建 Agent 的工厂。</param>
     /// <exception cref="ArgumentNullException"><paramref name="factory"/> 为 <see langword="null"/> 时抛出。</exception>
-    public ChatController(HttpApiAgentFactory factory)
+    public ChatController(IAgentFactory factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
 

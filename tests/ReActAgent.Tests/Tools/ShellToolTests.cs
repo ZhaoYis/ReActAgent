@@ -11,7 +11,7 @@ public sealed class ShellToolTests
     [Fact]
     public async Task ExecuteAsync_工具未启用_被拒绝()
     {
-        var tool = new ShellTool(new ToolOptions { EnableShellTool = false });
+        var tool = new ShellTool(Options.Create(new ToolOptions { EnableShellTool = false }));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -28,7 +28,7 @@ public sealed class ShellToolTests
     public async Task ExecuteAsync_命令命中黑名单_被拒绝()
     {
         var options = new ToolOptions { EnableShellTool = true };
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -45,7 +45,7 @@ public sealed class ShellToolTests
     public async Task ExecuteAsync_命令为空_被拒绝()
     {
         var options = new ToolOptions { EnableShellTool = true };
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -61,7 +61,7 @@ public sealed class ShellToolTests
     public async Task ExecuteAsync_命令不存在_抛出工具执行异常()
     {
         var options = new ToolOptions { EnableShellTool = true };
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -78,7 +78,7 @@ public sealed class ShellToolTests
     public async Task ExecuteAsync_命令执行超时_抛出工具执行异常()
     {
         var options = new ToolOptions { EnableShellTool = true, ShellTimeoutSeconds = 1 };
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -95,7 +95,7 @@ public sealed class ShellToolTests
     public async Task ExecuteAsync_命令正常结束_返回退出码与输出()
     {
         var options = new ToolOptions { EnableShellTool = true };
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -130,7 +130,7 @@ public sealed class ShellToolTests
         // 命令名黑名单只看得见 arguments[0]，
         // 解释器与启动器会把真正的危险命令包在参数里——这类入口必须单独拦截。
         var options = new ToolOptions { EnableShellTool = true };
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -149,7 +149,7 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("ls");
 
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -168,7 +168,7 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("echo");
 
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {
@@ -189,7 +189,7 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         options.ShellAllowedCommands.Add("sh");
 
-        var tool = new ShellTool(options);
+        var tool = new ShellTool(Options.Create(options));
 
         var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
         {

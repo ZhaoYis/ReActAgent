@@ -97,7 +97,7 @@ public sealed class WebSearchToolTests
         options.SearchApiKeyHeader = "Authorization";
         options.SearchApiKeyPrefix = "Bearer ";
 
-        var tool = new WebSearchTool(options, client);
+        var tool = new WebSearchTool(Options.Create(options), client);
 
         await tool.ExecuteAsync(Call("ReAct"));
 
@@ -129,7 +129,7 @@ public sealed class WebSearchToolTests
         options.SearchApiKey = "secret-value";
         options.SearchApiKeyHeader = "Authorization";
 
-        var tool = new WebSearchTool(options, client);
+        var tool = new WebSearchTool(Options.Create(options), client);
 
         var act = async () => await tool.ExecuteAsync(Call("ReAct"));
 
@@ -228,5 +228,5 @@ public sealed class WebSearchToolTests
     /// <param name="endpoint">搜索端点。</param>
     /// <returns>工具实例。</returns>
     private static WebSearchTool CreateTool(HttpClient client, string endpoint) =>
-        new(CreateOptions(endpoint), client);
+        new(Options.Create(CreateOptions(endpoint)), client);
 }

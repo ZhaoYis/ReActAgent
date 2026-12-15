@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -25,25 +26,25 @@ public sealed class InMemorySessionStore : ISessionStore
     private readonly TimeSpan _timeToLive;
 
     /// <summary>
-    /// 使用默认容量参数初始化存储。
+    /// 使用会话配置中的容量参数初始化存储。
     /// </summary>
-    public InMemorySessionStore()
-        : this(maxSessions: 1000, maxMessagesPerSession: 500, timeToLive: TimeSpan.FromHours(24))
+    /// <param name="options">会话配置；提供会话数量上限、单会话消息上限与存活时长。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public InMemorySessionStore(IOptions<SessionOptions> options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var value = options.Value;
+
+        _maxSessions = Math.Max(1, value.MaxSessions);
+        _maxMessagesPerSession = Math.Max(1, value.MaxMessagesPerSession);
+        _timeToLive = value.TimeToLive;
     }
 
     /// <summary>
-    /// 使用给定的容量参数初始化存储。
+    /// 获取该实现对应的存储方式。
     /// </summary>
-    /// <param name="maxSessions">最大会话数量；小于 1 视为 1。</param>
-    /// <param name="maxMessagesPerSession">单会话最大消息数；小于 1 视为 1。</param>
-    /// <param name="timeToLive">会话过期时长；小于等于零表示永不过期。</param>
-    public InMemorySessionStore(int maxSessions, int maxMessagesPerSession, TimeSpan timeToLive)
-    {
-        _maxSessions = Math.Max(1, maxSessions);
-        _maxMessagesPerSession = Math.Max(1, maxMessagesPerSession);
-        _timeToLive = timeToLive;
-    }
+    public SessionStorageMode Mode => SessionStorageMode.Memory;
 
     /// <summary>
     /// 获取指定会话；会话不存在时创建一个空会话。

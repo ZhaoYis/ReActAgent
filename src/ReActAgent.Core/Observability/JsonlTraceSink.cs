@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -9,7 +10,7 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把轨迹以 JSON Lines 格式追加写入文件的实现。
 /// </summary>
-public sealed class JsonlTraceSink : ITraceSink, IDisposable
+public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
 {
     /// <summary>
     /// 当前轨迹文件格式版本。
@@ -29,35 +30,39 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
     };
 
     private readonly Lock _gate = new();
-    private readonly StreamWriter _writer;
     private readonly TracingOptions _options;
+    private readonly string _path;
+    private StreamWriter? _writer;
     private long _sequence;
     private bool _disposed;
 
     /// <summary>
-    /// 创建指向指定路径的轨迹输出。
+    /// 使用轨迹配置初始化输出目标。
     /// </summary>
-    /// <param name="path">目标文件路径；父目录不存在时会自动创建。</param>
-    /// <param name="options">可选的轨迹配置；为 <see langword="null"/> 时使用默认配置。</param>
-    /// <exception cref="ArgumentException"><paramref name="path"/> 为空时抛出。</exception>
-    /// <exception cref="IOException">无法创建或打开目标文件时抛出。</exception>
-    public JsonlTraceSink(string path, TracingOptions? options = null)
+    /// <param name="options">
+    /// 轨迹配置；提供目标文件路径与截断、脱敏开关。
+    /// 路径为空时本实现不产生任何输出。
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <remarks>
+    /// 文件在首次写入时才打开：构造阶段不产生文件系统副作用，
+    /// 未配置路径时也不会留下空文件。
+    /// </remarks>
+    public JsonlTraceSink(IOptions<TracingOptions> options)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(options);
 
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        _options = options ?? new TracingOptions();
-        _writer = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read))
-        {
-            // 内容增量逐行写入但不做自动刷新：AutoFlush 会把每次写入都变成一次写系统调用。
-            AutoFlush = false,
-        };
+        _options = options.Value;
+        _path = _options.JsonlPath ?? string.Empty;
     }
+
+    /// <summary>
+    /// 获取该来源当前是否启用。
+    /// </summary>
+    /// <remarks>
+    /// 未配置目标文件时不启用：没有目标文件的轨迹写入器没有意义。
+    /// </remarks>
+    public bool IsEnabled => !string.IsNullOrWhiteSpace(_path);
 
     /// <summary>
     /// 记录一个轨迹步骤。
@@ -213,8 +218,36 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
             }
 
             _disposed = true;
-            _writer.Dispose();
+            _writer?.Dispose();
+            _writer = null;
         }
+    }
+
+    /// <summary>
+    /// 打开目标文件；尚未写入过内容时才真正创建。
+    /// </summary>
+    /// <returns>可写入的流写入器。</returns>
+    /// <exception cref="IOException">无法创建或打开目标文件时抛出。</exception>
+    private StreamWriter EnsureWriter()
+    {
+        if (_writer is not null)
+        {
+            return _writer;
+        }
+
+        var directory = Path.GetDirectoryName(Path.GetFullPath(_path));
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        _writer = new StreamWriter(new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.Read))
+        {
+            // 内容增量逐行写入但不做自动刷新：AutoFlush 会把每次写入都变成一次写系统调用。
+            AutoFlush = false,
+        };
+
+        return _writer;
     }
 
     /// <summary>
@@ -318,6 +351,12 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
     /// <param name="flush">是否立即刷新到磁盘。</param>
     private void Write(Dictionary<string, object?> payload, bool flush)
     {
+        // 未配置路径时不产出任何输出：没有目标文件的轨迹写入器没有意义。
+        if (string.IsNullOrWhiteSpace(_path))
+        {
+            return;
+        }
+
         var json = JsonSerializer.Serialize(payload, SerializerOptions);
 
         lock (_gate)
@@ -327,11 +366,13 @@ public sealed class JsonlTraceSink : ITraceSink, IDisposable
                 return;
             }
 
-            _writer.WriteLine(json);
+            var writer = EnsureWriter();
+
+            writer.WriteLine(json);
 
             if (flush)
             {
-                _writer.Flush();
+                writer.Flush();
             }
         }
     }

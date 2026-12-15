@@ -132,7 +132,7 @@ public sealed class BehaviorRegressionTests
             model.EnqueueText($"第 {i} 轮答案，这是一段用于把上下文撑大的中文内容。");
         }
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var options = new AgentOptions { MaxContextChars = 200 };
 
         var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool), options, sessions: sessions);

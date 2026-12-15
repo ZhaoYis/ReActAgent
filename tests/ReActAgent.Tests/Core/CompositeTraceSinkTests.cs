@@ -113,8 +113,10 @@ public sealed class CompositeTraceSinkTests
     /// <summary>
     /// 始终抛出异常的目标，用于验证故障隔离。
     /// </summary>
-    private sealed class ThrowingTraceSink : ITraceSink
+    private sealed class ThrowingTraceSink : ITraceSinkContributor
     {
+        public bool IsEnabled => true;
+
         public void OnStep(AgentStep step) => throw new InvalidOperationException("写入失败");
 
         public void OnContentDelta(string delta) => throw new InvalidOperationException("写入失败");
@@ -125,8 +127,10 @@ public sealed class CompositeTraceSinkTests
     /// <summary>
     /// 只实现旧契约的目标，用于验证事件通道的向后兼容。
     /// </summary>
-    private sealed class LegacyOnlyTraceSink : ITraceSink
+    private sealed class LegacyOnlyTraceSink : ITraceSinkContributor
     {
+        public bool IsEnabled => true;
+
         public List<AgentStep> Steps { get; } = [];
 
         public void OnStep(AgentStep step) => Steps.Add(step);

@@ -8,6 +8,15 @@ namespace ReActAgent.Abstractions;
 public interface ISessionStore
 {
     /// <summary>
+    /// 获取该实现对应的存储方式。
+    /// </summary>
+    /// <remarks>
+    /// 工厂据此在多个实现中挑出与目标存储方式匹配的那一个：
+    /// 存储方式是实现与配置之间唯一需要对齐的约定。
+    /// </remarks>
+    SessionStorageMode Mode { get; }
+
+    /// <summary>
     /// 获取指定会话；会话不存在时创建一个空会话。
     /// </summary>
     /// <param name="sessionId">会话标识。</param>

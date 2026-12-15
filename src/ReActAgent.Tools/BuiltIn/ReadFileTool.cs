@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -39,12 +40,12 @@ public sealed class ReadFileTool : ToolBase<ReadFileParameters>, IToolRiskMetada
     /// 使用给定的工具配置初始化工具。
     /// </summary>
     /// <param name="options">工具配置，提供沙箱根目录与大小上限。</param>
-    public ReadFileTool(ToolOptions options)
+    public ReadFileTool(IOptions<ToolOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        _options = options;
-        _resolver = new SandboxPathResolver(options.SandboxRoot);
+        _options = options.Value;
+        _resolver = new SandboxPathResolver(_options.SandboxRoot);
     }
 
     /// <summary>

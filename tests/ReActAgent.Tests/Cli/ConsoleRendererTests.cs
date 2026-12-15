@@ -16,7 +16,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnContentDelta_记录增量_缓冲区保留已输出内容()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta("你好");
 
@@ -27,7 +27,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void Reset_清空流式内容与标记_状态回到初始态()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
         renderer.OnContentDelta("上一次任务的内容");
 
         renderer.Reset();
@@ -39,7 +39,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void Reset_多次调用_不抛异常且状态保持为空()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
         renderer.OnContentDelta("内容");
 
         renderer.Reset();
@@ -52,7 +52,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnContentDelta_内容为空_不改变状态()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta(string.Empty);
 
@@ -63,7 +63,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnStep_推理阶段_输出思考与耗时()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep
         {
@@ -83,7 +83,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnStep_观测失败_输出错误身份()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep
         {
@@ -104,7 +104,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnStep_迭代变化_输出轮次分隔行()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "一" });
         renderer.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.Reasoning, Thought = "二" });
@@ -116,7 +116,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnStep_最终答案_输出用量汇总与终止原因()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep
         {
@@ -136,7 +136,7 @@ public sealed class ConsoleRendererTests
     public void OnStep_子代理的步骤_带来源前缀()
     {
         // 主代理与子代理共用同一个渲染器：没有前缀就无法分辨哪一行是谁产生的。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep
         {
@@ -154,7 +154,7 @@ public sealed class ConsoleRendererTests
     public void OnStep_主代理的步骤_不带来源前缀()
     {
         // 主代理默认不命名：既有控制台输出的形态因此完全不变。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Action, ToolName = "read_file" });
 
@@ -166,7 +166,7 @@ public sealed class ConsoleRendererTests
     public void OnStep_两个代理的轮次_各自计数()
     {
         // 主代理的第 1 轮与子代理的第 1 轮是两件事，不能合并。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "主" });
         renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "子", AgentName = "researcher" });
@@ -180,7 +180,7 @@ public sealed class ConsoleRendererTests
     {
         // 子代理的收尾步骤无权清空主代理的活动流：
         // 清掉的话，主代理已经流式输出的答案会被判定为“未输出过”而重复打印。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta("主代理的答案");
         renderer.OnStep(new AgentStep
@@ -199,7 +199,7 @@ public sealed class ConsoleRendererTests
     public void OnStep_最终答案与流式内容相同_不重复打印答案正文()
     {
         // 流式输出过的答案再打印一遍正文，用户会看到同一段文本出现两次。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta("答案");
         renderer.OnStep(new AgentStep
@@ -216,7 +216,7 @@ public sealed class ConsoleRendererTests
     public void OnStep_命名主代理的最终答案与流式内容相同_不重复打印答案正文()
     {
         // 主代理被显式命名时同样要去重：归属不影响增量通道的判定。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta("答案");
         renderer.OnStep(new AgentStep
@@ -235,7 +235,7 @@ public sealed class ConsoleRendererTests
     {
         // 这是子代理接入共享轨迹后最容易回归的一处：
         // 子代理先收尾，主代理随后收尾；两者共用一条活动流。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta("主代理的答案");
         renderer.OnStep(new AgentStep
@@ -262,7 +262,7 @@ public sealed class ConsoleRendererTests
     {
         // 模型调用产出工具调用时，流式文本是中间产物：
         // 留着会与下一次调用的文本混在一起，让最终答案的比对失真。
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta("让我查一下");
         renderer.OnStep(new AgentStep
@@ -280,7 +280,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnEvent_重试事件_实时提示并收集事件()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnEvent(new TraceEvent
         {
@@ -297,7 +297,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void Reset_清空事件与已渲染行()
     {
-        var renderer = new ConsoleRenderer();
+        var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
         renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "一" });
         renderer.OnEvent(new TraceEvent { Type = TraceEventType.TurnStart, Timestamp = DateTimeOffset.UtcNow });
 

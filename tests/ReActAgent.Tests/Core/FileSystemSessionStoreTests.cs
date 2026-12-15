@@ -14,7 +14,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task SaveAsync_写入会话_重新读取内容一致()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         var session = new AgentSession
         {
@@ -46,7 +46,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task GetOrCreateAsync_会话不存在_创建空会话并落盘()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         var created = await store.GetOrCreateAsync("fresh");
 
@@ -60,7 +60,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task 会话标识含路径穿越_文件仍落在存储目录内()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -81,7 +81,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task UpdateAsync_并发更新同一会话_消息不丢失()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         var tasks = Enumerable.Range(0, 20)
             .Select(i => store.UpdateAsync("concurrent", session => session with
@@ -100,7 +100,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task UpdateAsync_基于最新快照更新_保留并发写入的消息()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.UpdateAsync("s", session => session with
         {
@@ -122,7 +122,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task GetOrCreateAsync_文件损坏_抛出存储异常而非返回空会话()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -143,7 +143,12 @@ public sealed class FileSystemSessionStoreTests
     public async Task GetOrCreateAsync_会话已过期_按不存在处理()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root, maxSessionFileBytes: 1024 * 1024, timeToLive: TimeSpan.FromMinutes(5));
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions
+        {
+            StoragePath = sandbox.Root,
+            MaxSessionFileBytes = 1024 * 1024,
+            TimeToLive = TimeSpan.FromMinutes(5),
+        }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -167,7 +172,12 @@ public sealed class FileSystemSessionStoreTests
     public async Task SaveAsync_内容超出体积上限_抛出存储异常()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root, maxSessionFileBytes: 64, timeToLive: TimeSpan.Zero);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions
+        {
+            StoragePath = sandbox.Root,
+            MaxSessionFileBytes = 64,
+            TimeToLive = TimeSpan.Zero,
+        }));
 
         var act = async () => await store.SaveAsync(new AgentSession
         {
@@ -184,7 +194,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task ListSessionIdsAsync_返回全部会话标识()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession { SessionId = "a", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
         await store.SaveAsync(new AgentSession { SessionId = "b", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
@@ -198,7 +208,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task ListSessionIdsAsync_会话文件很大_仍能正确列出标识()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         // 会话体积远大于读取缓冲：列举只读文件头部也能拿到标识。
         var messages = Enumerable.Range(0, 5000)
@@ -222,7 +232,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task RemoveAsync_删除已存在会话_返回true且不再列出()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession { SessionId = "a", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });
 
@@ -237,7 +247,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task 释放锁后_锁文件仍然保留_避免并发进程各自建锁导致互斥失效()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -254,7 +264,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task 挂起状态_落盘后重新读取仍然保留()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -284,7 +294,7 @@ public sealed class FileSystemSessionStoreTests
     public async Task 元数据_往返后保持不变()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession
         {

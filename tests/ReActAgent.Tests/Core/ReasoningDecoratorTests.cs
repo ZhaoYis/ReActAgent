@@ -17,7 +17,7 @@ public sealed class ReasoningDecoratorTests
         model.EnqueueToolCall("echo", """{"text":"a"}""", "call_1");
 
         var strategy = new PlanAndExecuteStrategy(
-            new NativeToolCallStrategy(model, new AgentOptions()));
+            new NativeToolCallStrategy(model, Options.Create(new AgentOptions())));
 
         await strategy.NextStepAsync(new ReasoningContext { Messages = [ChatMessage.User("做点事")] });
 
@@ -33,7 +33,7 @@ public sealed class ReasoningDecoratorTests
         model.EnqueueToolCall("echo", """{"text":"a"}""", "call_1");
 
         var strategy = new PlanAndExecuteStrategy(
-            new NativeToolCallStrategy(model, new AgentOptions()));
+            new NativeToolCallStrategy(model, Options.Create(new AgentOptions())));
 
         var messages = new List<ChatMessage>
         {
@@ -57,7 +57,7 @@ public sealed class ReasoningDecoratorTests
         model.EnqueueText("完成");
 
         var strategy = new PlanAndExecuteStrategy(
-            new NativeToolCallStrategy(model, new AgentOptions()));
+            new NativeToolCallStrategy(model, Options.Create(new AgentOptions())));
 
         var messages = new List<ChatMessage>
         {
@@ -79,9 +79,9 @@ public sealed class ReasoningDecoratorTests
         model.EnqueueText("## 评审\n无\n## 改进答案\n");
 
         var strategy = new ReflectionStrategy(
-            new NativeToolCallStrategy(model, new AgentOptions()),
+            new NativeToolCallStrategy(model, Options.Create(new AgentOptions())),
             model,
-            new AgentOptions());
+            Options.Create(new AgentOptions()));
 
         var step = await strategy.NextStepAsync(new ReasoningContext { Messages = [ChatMessage.User("问题")] });
 
@@ -96,9 +96,9 @@ public sealed class ReasoningDecoratorTests
         model.EnqueueText("## 评审\n缺少数据来源\n## 改进答案\n这是改进后的答案");
 
         var strategy = new ReflectionStrategy(
-            new NativeToolCallStrategy(model, new AgentOptions()),
+            new NativeToolCallStrategy(model, Options.Create(new AgentOptions())),
             model,
-            new AgentOptions());
+            Options.Create(new AgentOptions()));
 
         var step = await strategy.NextStepAsync(new ReasoningContext { Messages = [ChatMessage.User("问题")] });
 
@@ -113,9 +113,9 @@ public sealed class ReasoningDecoratorTests
         model.EnqueueException(new InvalidOperationException("模型不可用"));
 
         var strategy = new ReflectionStrategy(
-            new NativeToolCallStrategy(model, new AgentOptions()),
+            new NativeToolCallStrategy(model, Options.Create(new AgentOptions())),
             model,
-            new AgentOptions());
+            Options.Create(new AgentOptions()));
 
         var step = await strategy.NextStepAsync(new ReasoningContext { Messages = [ChatMessage.User("问题")] });
 
@@ -129,9 +129,9 @@ public sealed class ReasoningDecoratorTests
         model.EnqueueToolCall("echo", """{"text":"a"}""", "call_1");
 
         var strategy = new ReflectionStrategy(
-            new NativeToolCallStrategy(model, new AgentOptions()),
+            new NativeToolCallStrategy(model, Options.Create(new AgentOptions())),
             model,
-            new AgentOptions());
+            Options.Create(new AgentOptions()));
 
         var step = await strategy.NextStepAsync(new ReasoningContext { Messages = [ChatMessage.User("问题")] });
 
@@ -145,7 +145,7 @@ public sealed class ReasoningDecoratorTests
         var model = new ScriptedChatModel();
         var options = new AgentOptions { EnablePlanning = true, EnableReflection = true };
 
-        var strategy = ReasoningStrategyFactory.Create(ReActMode.NativeToolCall, model, options);
+        var strategy = CreateFactory(model, options).Create(ReActMode.NativeToolCall);
 
         strategy.Should().BeOfType<ReflectionStrategy>();
     }
@@ -155,8 +155,126 @@ public sealed class ReasoningDecoratorTests
     {
         var model = new ScriptedChatModel();
 
-        var strategy = ReasoningStrategyFactory.Create(ReActMode.NativeToolCall, model, new AgentOptions());
+        var strategy = CreateFactory(model, new AgentOptions()).Create(ReActMode.NativeToolCall);
 
         strategy.Should().BeOfType<NativeToolCallStrategy>();
+    }
+
+    [Fact]
+    public void 工厂_按模式取策略_文本模式取到文本协议策略()
+    {
+        var model = new ScriptedChatModel();
+
+        var strategy = CreateFactory(model, new AgentOptions()).Create(ReActMode.Textual);
+
+        strategy.Should().BeOfType<TextualReasoningStrategy>();
+    }
+
+    [Fact]
+    public void 策略_自述模式_原生与文本策略各自声明()
+    {
+        var model = new ScriptedChatModel();
+        var options = Options.Create(new AgentOptions());
+
+        new NativeToolCallStrategy(model, options).Mode.Should().Be(ReActMode.NativeToolCall);
+        new TextualReasoningStrategy(model, options).Mode.Should().Be(ReActMode.Textual);
+    }
+
+    [Fact]
+    public void 工厂_模式没有对应策略_抛出异常()
+    {
+        var model = new ScriptedChatModel();
+
+        var factory = new ReasoningStrategyFactory(
+            [new NativeToolCallStrategy(model, Options.Create(new AgentOptions()))],
+            Options.Create(new AgentOptions()),
+            model);
+
+        var act = () => factory.Create(ReActMode.Textual);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Textual*");
+    }
+
+    [Fact]
+    public void 工厂_自动模式_提供方支持原生工具调用时取原生策略()
+    {
+        var model = new ScriptedChatModel();
+
+        var strategy = CreateFactory(model, new AgentOptions(), new StubModelProvider(true))
+            .Create(ReActMode.Auto);
+
+        strategy.Should().BeOfType<NativeToolCallStrategy>();
+    }
+
+    [Fact]
+    public void 工厂_自动模式_提供方不支持原生工具调用时取文本策略()
+    {
+        var model = new ScriptedChatModel();
+
+        var strategy = CreateFactory(model, new AgentOptions(), new StubModelProvider(false))
+            .Create(ReActMode.Auto);
+
+        strategy.Should().BeOfType<TextualReasoningStrategy>();
+    }
+
+    [Fact]
+    public void 工厂_自动模式_没有提供方时取文本策略()
+    {
+        var model = new ScriptedChatModel();
+
+        var strategy = CreateFactory(model, new AgentOptions()).Create(ReActMode.Auto);
+
+        strategy.Should().BeOfType<TextualReasoningStrategy>();
+    }
+
+    /// <summary>
+    /// 构造只含原生与文本两种基础策略的工厂。
+    /// </summary>
+    /// <param name="model">模型替身。</param>
+    /// <param name="options">运行参数。</param>
+    /// <param name="provider">可选的模型提供方；用于自动模式择优。</param>
+    /// <returns>策略工厂。</returns>
+    private static ReasoningStrategyFactory CreateFactory(
+        ScriptedChatModel model,
+        AgentOptions options,
+        IModelProvider? provider = null)
+    {
+        var accessor = Options.Create(options);
+
+        return new ReasoningStrategyFactory(
+            [
+                new NativeToolCallStrategy(model, accessor),
+                new TextualReasoningStrategy(model, accessor),
+            ],
+            accessor,
+            model,
+            provider);
+    }
+
+    /// <summary>
+    /// 固定能力声明的模型提供方替身。
+    /// </summary>
+    private sealed class StubModelProvider : IModelProvider
+    {
+        private readonly bool _supportsNativeToolCalls;
+
+        /// <summary>
+        /// 使用给定的原生工具调用能力初始化提供方。
+        /// </summary>
+        /// <param name="supportsNativeToolCalls">是否支持原生工具调用。</param>
+        public StubModelProvider(bool supportsNativeToolCalls) =>
+            _supportsNativeToolCalls = supportsNativeToolCalls;
+
+        /// <inheritdoc/>
+        public string Name => "stub";
+
+        /// <inheritdoc/>
+        public bool SupportsStreaming => true;
+
+        /// <inheritdoc/>
+        public bool SupportsNativeToolCalls => _supportsNativeToolCalls;
+
+        /// <inheritdoc/>
+        public IChatModel CreateChatModel(ModelProfile profile) => throw new NotSupportedException();
     }
 }

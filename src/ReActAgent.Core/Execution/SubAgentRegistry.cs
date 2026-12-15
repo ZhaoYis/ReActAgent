@@ -9,25 +9,20 @@ namespace ReActAgent.Core.Execution;
 /// </summary>
 public sealed class SubAgentRegistry : ISubAgentRegistry
 {
-    private readonly IServiceProvider _provider;
-    private readonly IReadOnlyDictionary<string, Func<IServiceProvider, IAgent>> _factories;
+    private readonly IReadOnlyDictionary<string, Func<IAgent>> _factories;
     private readonly IReadOnlyList<SubAgentInfo> _infos;
 
     /// <summary>
     /// 使用给定的注册项初始化注册表。
     /// </summary>
-    /// <param name="provider">创建子代理实例时使用的服务提供者。</param>
     /// <param name="registrations">子代理注册项；名字重复时抛异常。</param>
-    /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="registrations"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <exception cref="ArgumentException">存在空名字或重复名字时抛出。</exception>
-    public SubAgentRegistry(IServiceProvider provider, IEnumerable<SubAgentRegistration> registrations)
+    public SubAgentRegistry(IEnumerable<SubAgentRegistration> registrations)
     {
-        ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(registrations);
 
-        _provider = provider;
-
-        var factories = new Dictionary<string, Func<IServiceProvider, IAgent>>(StringComparer.OrdinalIgnoreCase);
+        var factories = new Dictionary<string, Func<IAgent>>(StringComparer.OrdinalIgnoreCase);
         var infos = new List<SubAgentInfo>();
 
         foreach (var registration in registrations)
@@ -78,7 +73,7 @@ public sealed class SubAgentRegistry : ISubAgentRegistry
             throw new ToolNotFoundException($"未找到子代理 '{name}'。可用子代理：{DescribeAvailable()}。");
         }
 
-        return factory(_provider)
+        return factory()
             ?? throw new ToolNotFoundException($"子代理 '{name}' 的工厂没有返回实例。");
     }
 

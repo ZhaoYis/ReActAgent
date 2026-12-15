@@ -14,7 +14,7 @@ public sealed class SessionLockTests
     public async Task GetLockPath_锁文件与会话文件同目录_命名规则稳定()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -34,11 +34,13 @@ public sealed class SessionLockTests
     public async Task AcquireAsync_等待预算耗尽_抛出存储异常而不是无限等待()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(
-            sandbox.Root,
-            maxSessionFileBytes: 1024 * 1024,
-            timeToLive: TimeSpan.Zero,
-            lockTimeout: TimeSpan.FromMilliseconds(300));
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions
+        {
+            StoragePath = sandbox.Root,
+            MaxSessionFileBytes = 1024 * 1024,
+            TimeToLive = TimeSpan.Zero,
+            LockTimeout = TimeSpan.FromMilliseconds(300),
+        }));
 
         await store.SaveAsync(new AgentSession
         {

@@ -1,10 +1,12 @@
 namespace ReActAgent.Tests.Core;
 
+using Microsoft.Extensions.DependencyInjection;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
+using ReActAgent.Core.Extensions;
 
 /// <summary>
 /// 验证护栏（输入准入、输出校验）与最终答案的密钥脱敏。
@@ -20,7 +22,7 @@ public sealed class GuardrailTests
         var agent = Fakes.TestAgentFactory.Create(
             model,
             Fakes.ToolRegistryBuilder.Build(),
-            inputGuardrails: [new KeywordInputGuardrail(["违禁词"])]);
+            inputGuardrails: [new KeywordInputGuardrail(Options.Create(new AgentOptions { BlockedInputKeywords = ["违禁词"] }))]);
 
         var act = () => agent.RunAsync("这个请求包含违禁词");
 
@@ -38,7 +40,7 @@ public sealed class GuardrailTests
         var agent = Fakes.TestAgentFactory.Create(
             model,
             Fakes.ToolRegistryBuilder.Build(),
-            inputGuardrails: [new KeywordInputGuardrail(["违禁词"])]);
+            inputGuardrails: [new KeywordInputGuardrail(Options.Create(new AgentOptions { BlockedInputKeywords = ["违禁词"] }))]);
 
         var result = await agent.RunAsync("一个正常问题");
 
@@ -54,7 +56,7 @@ public sealed class GuardrailTests
         var agent = Fakes.TestAgentFactory.Create(
             model,
             Fakes.ToolRegistryBuilder.Build(),
-            outputGuardrails: [new LengthLimitOutputGuardrail(10)]);
+            outputGuardrails: [new LengthLimitOutputGuardrail(Options.Create(new AgentOptions { MaxOutputChars = 10 }))]);
 
         var act = () => agent.RunAsync("问题");
 
@@ -109,7 +111,7 @@ public sealed class GuardrailTests
     [Fact]
     public void KeywordInputGuardrail_关键词清单为空_放行一切()
     {
-        var guardrail = new KeywordInputGuardrail([]);
+        var guardrail = new KeywordInputGuardrail(Options.Create(new AgentOptions()));
 
         guardrail.Evaluate("任意内容").IsAllowed.Should().BeTrue();
     }
@@ -117,40 +119,83 @@ public sealed class GuardrailTests
     [Fact]
     public void LengthLimitOutputGuardrail_上限为零_不限制()
     {
-        var guardrail = new LengthLimitOutputGuardrail(0);
+        var guardrail = new LengthLimitOutputGuardrail(Options.Create(new AgentOptions { MaxOutputChars = 0 }));
 
         guardrail.Evaluate(new string('x', 10_000)).IsAllowed.Should().BeTrue();
     }
 
     [Fact]
-    public void GuardrailFactory_配置了关键词_生成输入侧护栏()
+    public void 护栏装配_配置了关键词_输入侧护栏拒绝命中输入()
     {
-        var guardrails = GuardrailFactory.CreateInputGuardrails(
-            new AgentOptions { BlockedInputKeywords = ["违禁词"] });
+        var guardrails = ResolveInputGuardrails(new AgentOptions { BlockedInputKeywords = ["违禁词"] });
 
         guardrails.Should().ContainSingle();
         guardrails[0].Evaluate("包含违禁词的输入").IsAllowed.Should().BeFalse();
     }
 
     [Fact]
-    public void GuardrailFactory_未配置关键词_不生成护栏()
+    public void 护栏装配_未配置关键词_输入侧护栏放行一切()
     {
-        // 空护栏集合意味着每次判定都少走一次调用：没有约束就不该创建实现。
-        GuardrailFactory.CreateInputGuardrails(new AgentOptions()).Should().BeEmpty();
+        // 护栏实现自身在清单为空时放行：不必按配置决定是否创建实例。
+        var guardrails = ResolveInputGuardrails(new AgentOptions());
+
+        guardrails.Should().ContainSingle();
+        guardrails[0].Evaluate("任意输入").IsAllowed.Should().BeTrue();
     }
 
     [Fact]
-    public void GuardrailFactory_配置了长度上限_生成输出侧护栏()
+    public void 护栏装配_配置了长度上限_输出侧护栏拒绝超长输出()
     {
-        var guardrails = GuardrailFactory.CreateOutputGuardrails(new AgentOptions { MaxOutputChars = 10 });
+        var guardrails = ResolveOutputGuardrails(new AgentOptions { MaxOutputChars = 10 });
 
         guardrails.Should().ContainSingle();
         guardrails[0].Evaluate(new string('x', 20)).IsAllowed.Should().BeFalse();
     }
 
     [Fact]
-    public void GuardrailFactory_未配置长度上限_不生成护栏()
+    public void 护栏装配_未配置长度上限_输出侧护栏放行一切()
     {
-        GuardrailFactory.CreateOutputGuardrails(new AgentOptions()).Should().BeEmpty();
+        var guardrails = ResolveOutputGuardrails(new AgentOptions());
+
+        guardrails.Should().ContainSingle();
+        guardrails[0].Evaluate(new string('x', 20)).IsAllowed.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// 从组合根解析输入侧护栏。
+    /// </summary>
+    /// <param name="options">运行参数。</param>
+    /// <returns>输入侧护栏集合。</returns>
+    private static IReadOnlyList<IInputGuardrail> ResolveInputGuardrails(AgentOptions options)
+    {
+        var services = new ServiceCollection();
+
+        services.AddReActAgent(o =>
+        {
+            o.BlockedInputKeywords = options.BlockedInputKeywords;
+        });
+
+        using var provider = services.BuildServiceProvider();
+
+        return provider.GetServices<IInputGuardrail>().ToArray();
+    }
+
+    /// <summary>
+    /// 从组合根解析输出侧护栏。
+    /// </summary>
+    /// <param name="options">运行参数。</param>
+    /// <returns>输出侧护栏集合。</returns>
+    private static IReadOnlyList<IOutputGuardrail> ResolveOutputGuardrails(AgentOptions options)
+    {
+        var services = new ServiceCollection();
+
+        services.AddReActAgent(o =>
+        {
+            o.MaxOutputChars = options.MaxOutputChars;
+        });
+
+        using var provider = services.BuildServiceProvider();
+
+        return provider.GetServices<IOutputGuardrail>().ToArray();
     }
 }

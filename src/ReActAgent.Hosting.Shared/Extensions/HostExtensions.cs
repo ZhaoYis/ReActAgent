@@ -36,25 +36,15 @@ public static class HostExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        var mcpRegistry = await services
+        // 内置与技能工具先注册：组合注册表按注册顺序收集来源，
+        // 内置工具必须排在 MCP 工具之前，同名时以优先级高者为准。
+        services.AddReActHostServices(configuration, options);
+
+        // MCP 最后注册：连接建立与工具发现都可能失败，
+        // 放在后面可以让失败发生在其余能力装配完成之后。
+        return await services
             .AddMcpToolRegistryAsync(configuration, loggerFactory, ct)
             .ConfigureAwait(false);
-
-        try
-        {
-            services.AddReActHostServices(configuration, options);
-
-            return mcpRegistry;
-        }
-        catch
-        {
-            if (mcpRegistry is not null)
-            {
-                await mcpRegistry.DisposeAsync().ConfigureAwait(false);
-            }
-
-            throw;
-        }
     }
 
     /// <summary>
@@ -93,12 +83,6 @@ public static class HostExtensions
         services.AddSkillAwarePromptBuilder();
 
         services.AddTraceSink(configuration, options);
-
-        // 人工确认器在 AddReActAgent 之后替换：那里注册的是"一律拒绝"的默认实现。
-        if (options.ConfirmationProvider is not null)
-        {
-            services.Replace(ServiceDescriptor.Singleton<IConfirmationProvider>(options.ConfirmationProvider));
-        }
 
         return services;
     }

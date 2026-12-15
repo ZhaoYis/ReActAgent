@@ -14,9 +14,13 @@ public sealed class CompositeToolRegistry : IToolRegistry
     /// <summary>
     /// 使用给定的注册表集合初始化组合注册表。
     /// </summary>
-    /// <param name="registries">子注册表集合，按优先级排列。</param>
+    /// <param name="registries">
+    /// 子注册表集合，按优先级排列。
+    /// 取子注册表而非 <see cref="IToolRegistry"/>：组合结果本身也是注册表，
+    /// 同类型注入会形成循环依赖。
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="registries"/> 为 <see langword="null"/> 时抛出。</exception>
-    public CompositeToolRegistry(IEnumerable<IToolRegistry> registries)
+    public CompositeToolRegistry(IEnumerable<ISubToolRegistry> registries)
     {
         ArgumentNullException.ThrowIfNull(registries);
 

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -24,35 +25,43 @@ public abstract class AgentBase : IAgent
     /// <param name="promptBuilder">系统提示词构建器。</param>
     /// <param name="retryPolicy">模型调用重试策略。</param>
     /// <param name="sessions">会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
-    /// <param name="collaborators">可选协作者（人设来源、生命周期钩子、费用估算器）。</param>
-    /// <param name="trace">轨迹输出目标。</param>
+    /// <param name="trace">轨迹输出目标；为 <see langword="null"/> 时不产生轨迹。</param>
     /// <param name="logger">日志记录器。</param>
+    /// <param name="hooks">生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
+    /// <param name="costEstimator">费用估算器；为 <see langword="null"/> 时不给出费用估算。</param>
+    /// <param name="souls">人设来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
+    /// <param name="inputGuardrails">输入侧护栏；为 <see langword="null"/> 或空集合时不检查用户输入。</param>
+    /// <param name="outputGuardrails">输出侧护栏；为 <see langword="null"/> 或空集合时不检查模型输出。</param>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
     protected AgentBase(
-        AgentOptions options,
+        IOptions<AgentOptions> options,
         IToolRegistry tools,
         IPromptBuilder promptBuilder,
         IRetryPolicy retryPolicy,
         ISessionStore? sessions = null,
-        AgentCollaborators? collaborators = null,
         ITraceSink? trace = null,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        IAgentHooks? hooks = null,
+        ICostEstimator? costEstimator = null,
+        ISoulProvider? souls = null,
+        IEnumerable<IInputGuardrail>? inputGuardrails = null,
+        IEnumerable<IOutputGuardrail>? outputGuardrails = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(tools);
         ArgumentNullException.ThrowIfNull(promptBuilder);
         ArgumentNullException.ThrowIfNull(retryPolicy);
 
-        Options = options;
+        Options = options.Value;
         Tools = tools;
         PromptBuilder = promptBuilder;
         Sessions = sessions;
-        Souls = collaborators?.Souls;
-        InputGuardrails = collaborators?.InputGuardrails ?? [];
-        OutputGuardrails = collaborators?.OutputGuardrails ?? [];
+        Souls = souls;
+        InputGuardrails = inputGuardrails?.ToArray() ?? [];
+        OutputGuardrails = outputGuardrails?.ToArray() ?? [];
         Trace = trace ?? NullTraceSink.Instance;
-        Hooks = collaborators?.Hooks ?? NoOpAgentHooks.Instance;
-        CostEstimator = collaborators?.CostEstimator;
+        Hooks = hooks ?? NoOpAgentHooks.Instance;
+        CostEstimator = costEstimator;
         Logger = logger ?? NullLogger.Instance;
 
         _retryPolicy = retryPolicy;
@@ -106,7 +115,7 @@ public abstract class AgentBase : IAgent
     /// <summary>
     /// 获取费用估算器；为 <see langword="null"/> 时不给出费用估算。
     /// </summary>
-    protected CostEstimator? CostEstimator { get; }
+    protected ICostEstimator? CostEstimator { get; }
 
     /// <summary>
     /// 获取日志记录器。

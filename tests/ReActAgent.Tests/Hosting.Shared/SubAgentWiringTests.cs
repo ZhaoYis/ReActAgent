@@ -8,9 +8,11 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
+using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Hosting.Shared;
+using ReActAgent.Hosting.Shared.Agents;
 using ReActAgent.Tools;
 using ReActAgent.Tools.Skills;
 
@@ -35,14 +37,21 @@ public sealed class SubAgentWiringTests
         services.AddSingleton<IChatModel>(model);
         services.AddOptions<AgentOptions>();
         services.AddSingleton<ToolRegistry>(new ToolRegistry());
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
         services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
         services.AddSingleton<ITraceSink>(trace);
 
+        // 推理、终止、提示词与重试策略取自容器：子代理与主代理共用同一组实现。
+        services.AddReActAgent();
+
+        // 子代理工厂由容器构造：测试直接复用它创建子代理。
+        services.AddSingleton<SubAgentFactory>();
+
         await using var provider = services.BuildServiceProvider();
 
-        var agent = SubAgentExtensions.CreateSubAgent(
-            provider,
-            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
+        var agent = provider.GetRequiredService<SubAgentFactory>()
+            .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
 
@@ -70,14 +79,22 @@ public sealed class SubAgentWiringTests
             options.BlockedInputKeywords = ["违禁词"];
         });
         services.AddSingleton<ToolRegistry>(new ToolRegistry());
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
         services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
         services.AddSingleton<ITraceSink>(trace);
 
+        // 推理、终止、提示词与重试策略取自容器：子代理与主代理共用同一组实现；
+        // 护栏也由组合根注册，子代理与主代理走同一条约束路径。
+        services.AddReActAgent();
+
+        // 子代理工厂由容器构造：测试直接复用它创建子代理。
+        services.AddSingleton<SubAgentFactory>();
+
         await using var provider = services.BuildServiceProvider();
 
-        var agent = SubAgentExtensions.CreateSubAgent(
-            provider,
-            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
+        var agent = provider.GetRequiredService<SubAgentFactory>()
+            .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         // 关键词拦截随主 Agent 的配置一同继承：子代理不该成为绕过后门。
         var act = async () => await agent.RunAsync("这个请求包含违禁词");
@@ -100,17 +117,25 @@ public sealed class SubAgentWiringTests
         services.AddSingleton<IChatModel>(model);
         services.AddOptions<AgentOptions>();
         services.AddSingleton<IAgentHooks>(new DenyingHooks());
+        // 子代理的工具来源走同一组注册：内置注册表以"来源"端口登记。
         services.AddSingleton(new ToolRegistry());
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
         services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
         services.AddSingleton<ITraceSink>(new MemoryTraceSink());
+
+        // 推理、终止、提示词与重试策略取自容器：子代理与主代理共用同一组实现。
+        services.AddReActAgent();
+
+        // 子代理工厂由容器构造：测试直接复用它创建子代理。
+        services.AddSingleton<SubAgentFactory>();
 
         await using var provider = services.BuildServiceProvider();
 
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = SubAgentExtensions.CreateSubAgent(
-            provider,
-            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
+        var agent = provider.GetRequiredService<SubAgentFactory>()
+            .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
 
@@ -133,17 +158,25 @@ public sealed class SubAgentWiringTests
         services.AddOptions<AgentOptions>();
         services.AddOptions<ToolApprovalOptions>();
         services.Configure<ToolApprovalOptions>(options => options.RequireApproval = false);
+        // 子代理的工具来源走同一组注册：内置注册表以"来源"端口登记。
         services.AddSingleton(new ToolRegistry());
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
         services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
         services.AddSingleton<ITraceSink>(new MemoryTraceSink());
+
+        // 推理、终止、提示词与重试策略取自容器：子代理与主代理共用同一组实现。
+        services.AddReActAgent();
+
+        // 子代理工厂由容器构造：测试直接复用它创建子代理。
+        services.AddSingleton<SubAgentFactory>();
 
         await using var provider = services.BuildServiceProvider();
 
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = SubAgentExtensions.CreateSubAgent(
-            provider,
-            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
+        var agent = provider.GetRequiredService<SubAgentFactory>()
+            .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         await agent.RunAsync("查一下资料");
 
@@ -167,15 +200,24 @@ public sealed class SubAgentWiringTests
             options.EnablePlanning = true;
             options.MaxOutputChars = 128;
         });
+        // 子代理的工具来源走同一组注册：内置注册表以"来源"端口登记。
         services.AddSingleton(new ToolRegistry());
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
         services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
         services.AddSingleton<ITraceSink>(new MemoryTraceSink());
 
+        // 推理、终止、提示词与重试策略取自容器：子代理与主代理共用同一组实现；
+        // 护栏也由组合根注册，子代理与主代理走同一条约束路径。
+        services.AddReActAgent();
+
+        // 子代理工厂由容器构造：测试直接复用它创建子代理。
+        services.AddSingleton<SubAgentFactory>();
+
         await using var provider = services.BuildServiceProvider();
 
-        var agent = SubAgentExtensions.CreateSubAgent(
-            provider,
-            new SubAgentOptions { Name = "researcher", Description = "负责检索" });
+        var agent = provider.GetRequiredService<SubAgentFactory>()
+            .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var act = async () => await agent.RunAsync("查一下资料");
 

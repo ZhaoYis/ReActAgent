@@ -138,7 +138,7 @@ public sealed class SubAgentTests
     public async Task 转交_会话保留转交那一轮()
     {
         // 转交前后的对话都属于这次会话：不提交的话，接手的代理看到的历史缺了一轮。
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var registry = CreateRegistry("specialist", "处理专长问题", new ScriptedChatModel());
 
         var model = new ScriptedChatModel();
@@ -161,7 +161,7 @@ public sealed class SubAgentTests
     public async Task 迭代超限_会话保留已产生的对话()
     {
         // 迭代上限以异常收敛，但用户这一轮的输入与中间过程仍要落盘。
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
 
         var model = new ScriptedChatModel();
         model.EnqueueToolCall("echo", """{"text":"一"}""", "call_1");
@@ -201,7 +201,6 @@ public sealed class SubAgentTests
             trace: trace);
 
         var registry = new SubAgentRegistry(
-            new StubServiceProvider(),
             [new SubAgentRegistration("researcher", "负责检索", subAgent)]);
 
         var model = new ScriptedChatModel();
@@ -241,10 +240,9 @@ public sealed class SubAgentTests
     public void 子代理注册表_名字重复_抛出参数异常()
     {
         var act = () => new SubAgentRegistry(
-            new StubServiceProvider(),
             [
-                new SubAgentRegistration("a", "说明", _ => CreateStubAgent()),
-                new SubAgentRegistration("a", "说明", _ => CreateStubAgent()),
+                new SubAgentRegistration("a", "说明", () => CreateStubAgent()),
+                new SubAgentRegistration("a", "说明", () => CreateStubAgent()),
             ]);
 
         act.Should().Throw<ArgumentException>().WithMessage("*重复*");
@@ -253,7 +251,7 @@ public sealed class SubAgentTests
     [Fact]
     public void 子代理注册表_解析不存在的名字_抛出工具未找到异常()
     {
-        var registry = new SubAgentRegistry(new StubServiceProvider(), []);
+        var registry = new SubAgentRegistry([]);
 
         var act = () => registry.Resolve("nobody");
 
@@ -265,9 +263,7 @@ public sealed class SubAgentTests
     {
         var registry = CreateRegistry("researcher", "负责检索", new ScriptedChatModel());
 
-        var tools = new SubAgentToolRegistry();
-        tools.Register(new SubAgentTool(registry));
-        tools.Register(new HandoffTool(registry));
+        var tools = new SubAgentToolRegistry(new SubAgentTool(registry), new HandoffTool(registry));
 
         tools.Definitions.Select(d => d.Function.Name)
             .Should().BeEquivalentTo(["delegate_to_agent", "handoff_to_agent"]);
@@ -285,7 +281,6 @@ public sealed class SubAgentTests
         var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build());
 
         return new SubAgentRegistry(
-            new StubServiceProvider(),
             [new SubAgentRegistration(name, description, agent)]);
     }
 
@@ -299,13 +294,5 @@ public sealed class SubAgentTests
         model.EnqueueText("子代理的结论");
 
         return TestAgentFactory.Create(model, ToolRegistryBuilder.Build());
-    }
-
-    /// <summary>
-    /// 只提供子代理工厂所需的最小服务提供者。
-    /// </summary>
-    private sealed class StubServiceProvider : IServiceProvider
-    {
-        public object? GetService(Type serviceType) => null;
     }
 }

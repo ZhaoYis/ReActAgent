@@ -1,12 +1,15 @@
 namespace ReActAgent.Hosting.Shared;
 
-using ReActAgent.Abstractions;
 using ReActAgent.Core;
 using ReActAgent.OpenAI;
 
 /// <summary>
 /// 描述宿主与共用装配之间的差异点。
 /// </summary>
+/// <remarks>
+/// 本类型只承载**配置覆盖**，不承载已构造的服务实例：
+/// 实例一律由宿主自己注册进容器，组合根不再接收容器外造好的对象。
+/// </remarks>
 public sealed class HostServiceOptions
 {
     /// <summary>
@@ -24,22 +27,4 @@ public sealed class HostServiceOptions
     /// 在配置文件与环境变量之后执行：命令行参数的优先级最高。
     /// </remarks>
     public Action<OpenAiOptions>? ConfigureOpenAiOptions { get; set; }
-
-    /// <summary>
-    /// 获取或设置宿主提供的控制台轨迹输出目标。
-    /// </summary>
-    /// <remarks>
-    /// 为 <see langword="null"/> 时不产生控制台轨迹输出。
-    /// 仅当 <c>Tracing:Console</c> 为 <see langword="true"/> 时才会被接入。
-    /// </remarks>
-    public ITraceSink? ConsoleTraceSink { get; set; }
-
-    /// <summary>
-    /// 获取或设置宿主提供的人工确认器。
-    /// </summary>
-    /// <remarks>
-    /// 为 <see langword="null"/> 时沿用默认实现（一律拒绝）：
-    /// 审批能力缺失不应等于默认放行。
-    /// </remarks>
-    public IConfirmationProvider? ConfirmationProvider { get; set; }
 }

@@ -10,8 +10,8 @@ public sealed class SummarizingSessionStoreTests
     [Fact]
     public async Task SaveAsync_消息数超阈值_早期对话被摘要替换()
     {
-        var inner = new InMemorySessionStore();
-        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), 4, 2);
+        var inner = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), Options.Create(new SessionOptions { SummarizeAfterMessages = 4, KeepRecentMessages = 2 }));
 
         var session = new AgentSession
         {
@@ -42,8 +42,8 @@ public sealed class SummarizingSessionStoreTests
     [Fact]
     public async Task SaveAsync_消息数未超阈值_保持原样()
     {
-        var inner = new InMemorySessionStore();
-        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), 10, 2);
+        var inner = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), Options.Create(new SessionOptions { SummarizeAfterMessages = 10, KeepRecentMessages = 2 }));
 
         var session = new AgentSession
         {
@@ -62,8 +62,8 @@ public sealed class SummarizingSessionStoreTests
     [Fact]
     public async Task SaveAsync_摘要失败_降级为丢弃最早对话且不抛异常()
     {
-        var inner = new InMemorySessionStore();
-        var store = new SummarizingSessionStore(inner, new FailingSummarizer(), 3, 2);
+        var inner = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new SummarizingSessionStore(inner, new FailingSummarizer(), Options.Create(new SessionOptions { SummarizeAfterMessages = 3, KeepRecentMessages = 2 }));
 
         var session = new AgentSession
         {
@@ -92,8 +92,8 @@ public sealed class SummarizingSessionStoreTests
     [Fact]
     public async Task SaveAsync_压缩后保留部分以用户消息开头_不产生孤儿工具结果()
     {
-        var inner = new InMemorySessionStore();
-        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), 6, 2);
+        var inner = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), Options.Create(new SessionOptions { SummarizeAfterMessages = 6, KeepRecentMessages = 2 }));
 
         var session = new AgentSession
         {
@@ -134,8 +134,8 @@ public sealed class SummarizingSessionStoreTests
     [Fact]
     public async Task GetOrCreateAsync_委托给内层存储()
     {
-        var inner = new InMemorySessionStore();
-        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), 4, 2);
+        var inner = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new SummarizingSessionStore(inner, new StubSummarizer("摘要内容"), Options.Create(new SessionOptions { SummarizeAfterMessages = 4, KeepRecentMessages = 2 }));
 
         var session = await store.GetOrCreateAsync("s");
 

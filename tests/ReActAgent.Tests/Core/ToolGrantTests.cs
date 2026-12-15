@@ -14,7 +14,7 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task GrantAsync_授权后_查询结果为已授权()
     {
-        var grants = new SessionMetadataGrantStore(new InMemorySessionStore());
+        var grants = new SessionMetadataGrantStore(new InMemorySessionStore(Options.Create(new SessionOptions())));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -25,7 +25,7 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 授权只对同一会话生效()
     {
-        var grants = new SessionMetadataGrantStore(new InMemorySessionStore());
+        var grants = new SessionMetadataGrantStore(new InMemorySessionStore(Options.Create(new SessionOptions())));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -35,7 +35,7 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task RevokeAsync_撤销后_查询结果为未授权()
     {
-        var grants = new SessionMetadataGrantStore(new InMemorySessionStore());
+        var grants = new SessionMetadataGrantStore(new InMemorySessionStore(Options.Create(new SessionOptions())));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.RevokeAsync("s1", "write_file");
@@ -46,7 +46,7 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 重复授权同一工具_不会产生重复条目()
     {
-        var grants = new SessionMetadataGrantStore(new InMemorySessionStore());
+        var grants = new SessionMetadataGrantStore(new InMemorySessionStore(Options.Create(new SessionOptions())));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.GrantAsync("s1", "write_file");
@@ -57,19 +57,13 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 已授权工具_跳过人工确认()
     {
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var grants = new SessionMetadataGrantStore(sessions);
         await grants.GrantAsync("s1", "mutating");
 
         var tool = new MutatingStubTool();
         var confirmation = new CountingConfirmationProvider();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
-            collaborators: new ToolExecutionCollaborators(
-                Confirmation: confirmation,
-                Grants: grants));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, confirmation, grants, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         var results = await executor.ExecuteAsync(
         [
@@ -85,18 +79,12 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 未授权工具_仍然需要人工确认()
     {
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var grants = new SessionMetadataGrantStore(sessions);
 
         var tool = new MutatingStubTool();
         var confirmation = new CountingConfirmationProvider();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
-            collaborators: new ToolExecutionCollaborators(
-                Confirmation: confirmation,
-                Grants: grants));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, confirmation, grants, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         await executor.ExecuteAsync(
         [

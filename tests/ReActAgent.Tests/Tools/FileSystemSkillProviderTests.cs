@@ -109,7 +109,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         options.Directories.Add(_root);
         options.AllowedSkills.Add("skill-b");
 
-        var provider = new FileSystemSkillProvider(options);
+        var provider = new FileSystemSkillProvider(Options.Create(options));
 
         provider.List().Should().HaveCount(1);
         provider.List()[0].Name.Should().Be("skill-b");
@@ -127,7 +127,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         options.Directories.Add(_root);
         options.MaxSkills = 2;
 
-        var provider = new FileSystemSkillProvider(options);
+        var provider = new FileSystemSkillProvider(Options.Create(options));
 
         provider.List().Should().HaveCount(2);
     }
@@ -138,7 +138,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         var options = new SkillOptions();
         options.Directories.Add(Path.Combine(_root, "not-exist"));
 
-        var provider = new FileSystemSkillProvider(options);
+        var provider = new FileSystemSkillProvider(Options.Create(options));
 
         provider.List().Should().BeEmpty();
     }
@@ -149,7 +149,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         var options = new SkillOptions();
         options.Directories.Add("   ");
 
-        var provider = new FileSystemSkillProvider(options);
+        var provider = new FileSystemSkillProvider(Options.Create(options));
 
         provider.List().Should().BeEmpty();
     }
@@ -224,7 +224,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         options.Directories.Add(_root);
         options.MaxResourcesPerSkill = 2;
 
-        var provider = new FileSystemSkillProvider(options);
+        var provider = new FileSystemSkillProvider(Options.Create(options));
 
         provider.List()[0].Resources.Should().HaveCount(2);
     }
@@ -238,7 +238,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         options.Directories.Add(_root);
         options.MaxBodyChars = 100;
 
-        var provider = new FileSystemSkillProvider(options);
+        var provider = new FileSystemSkillProvider(Options.Create(options));
 
         provider.List()[0].Body.Should().Contain("已截断");
         provider.List()[0].Body.Should().Contain("514");
@@ -272,7 +272,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
     {
         var options = new SkillOptions();
         options.Directories.Add(_root);
-        return new FileSystemSkillProvider(options);
+        return new FileSystemSkillProvider(Options.Create(options));
     }
 
     private void WriteSkill(string directory, string name, string description, string body = "正文内容")

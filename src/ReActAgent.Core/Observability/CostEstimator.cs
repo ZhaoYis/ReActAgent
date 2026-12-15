@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
 namespace ReActAgent.Core.Observability;
@@ -5,7 +7,7 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 把 token 用量换算成估算费用。
 /// </summary>
-public sealed class CostEstimator
+public sealed class CostEstimator : ICostEstimator
 {
     /// <summary>
     /// 一百万 token 的换算基数。
@@ -23,27 +25,26 @@ public sealed class CostEstimator
     public IReadOnlyDictionary<string, ModelPrice> Prices => _prices;
 
     /// <summary>
-    /// 使用给定的单价表初始化估算器。
+    /// 由配置的单价表初始化估算器，配置项覆盖内置默认值。
     /// </summary>
-    /// <param name="prices">模型单价表；键为模型标识。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="prices"/> 为 <see langword="null"/> 时抛出。</exception>
-    public CostEstimator(IReadOnlyDictionary<string, ModelPrice> prices)
-    {
-        ArgumentNullException.ThrowIfNull(prices);
-
-        _prices = prices;
-    }
-
-    /// <summary>
-    /// 使用内置默认单价表初始化估算器。
-    /// </summary>
+    /// <param name="options">单价配置；配置中未出现的模型沿用内置默认值。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <remarks>
     /// 内置表覆盖常见模型，价格为公开档位的量级参考值，
     /// 随时可能过时；需要准确口径时应在配置中覆盖。
     /// </remarks>
-    public CostEstimator()
-        : this(CreateDefaultPrices())
+    public CostEstimator(IOptions<PricingOptions> options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var prices = CreateDefaultPrices();
+
+        foreach (var (name, price) in options.Value.Prices)
+        {
+            prices[name] = price;
+        }
+
+        _prices = prices;
     }
 
     /// <summary>

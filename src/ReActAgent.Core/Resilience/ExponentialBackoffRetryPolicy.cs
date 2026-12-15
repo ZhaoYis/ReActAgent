@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -18,23 +19,24 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     private readonly ITraceSink _trace;
 
     /// <summary>
-    /// 使用给定的参数初始化重试策略。
+    /// 使用运行参数中的重试配置初始化策略。
     /// </summary>
-    /// <param name="maxRetries">最大重试次数；小于 0 视为 0。</param>
-    /// <param name="baseDelay">基准延迟；小于等于零表示不等待。</param>
-    /// <param name="maxDelay">单次等待的上限；小于等于零时按基准延迟的 32 倍计算。</param>
+    /// <param name="options">运行参数；提供最大重试次数与基准延迟。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="trace">可选的轨迹输出目标；提供后重试事实会写入轨迹。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public ExponentialBackoffRetryPolicy(
-        int maxRetries,
-        TimeSpan baseDelay,
-        TimeSpan? maxDelay = null,
+        IOptions<AgentOptions> options,
         ILogger? logger = null,
         ITraceSink? trace = null)
     {
-        _maxRetries = Math.Max(0, maxRetries);
-        _baseDelay = baseDelay < TimeSpan.Zero ? TimeSpan.Zero : baseDelay;
-        _maxDelay = maxDelay.HasValue && maxDelay.Value > TimeSpan.Zero ? maxDelay.Value : _baseDelay * 32;
+        ArgumentNullException.ThrowIfNull(options);
+
+        var value = options.Value;
+
+        _maxRetries = Math.Max(0, value.MaxModelRetries);
+        _baseDelay = value.RetryBaseDelay < TimeSpan.Zero ? TimeSpan.Zero : value.RetryBaseDelay;
+        _maxDelay = _baseDelay * 32;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         _trace = trace ?? NullTraceSink.Instance;
     }

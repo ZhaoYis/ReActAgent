@@ -11,7 +11,7 @@ public sealed class SoulProviderTests
     [Fact]
     public void Current_未启用_返回null()
     {
-        var provider = new SoulProvider(new SoulOptions { Enabled = false });
+        var provider = new SoulProvider(Options.Create(new SoulOptions { Enabled = false }));
 
         provider.Current().Should().BeNull();
     }
@@ -19,7 +19,7 @@ public sealed class SoulProviderTests
     [Fact]
     public void Current_无任何自定义_使用内置人设()
     {
-        var provider = new SoulProvider(new SoulOptions());
+        var provider = new SoulProvider(Options.Create(new SoulOptions()));
 
         var soul = provider.Current();
 
@@ -34,7 +34,7 @@ public sealed class SoulProviderTests
         using var sandbox = new TempSandbox();
         var path = sandbox.WriteFile("SOUL.md", "你是「小王」。\n\n认真，但不啰嗦。");
 
-        var provider = new SoulProvider(new SoulOptions { Path = path });
+        var provider = new SoulProvider(Options.Create(new SoulOptions { Path = path }));
 
         var soul = provider.Current();
 
@@ -50,7 +50,7 @@ public sealed class SoulProviderTests
         using var sandbox = new TempSandbox();
         sandbox.WriteFile("SOUL.md", "目录里的灵魂。");
 
-        var provider = new SoulProvider(new SoulOptions { Path = sandbox.Root });
+        var provider = new SoulProvider(Options.Create(new SoulOptions { Path = sandbox.Root }));
 
         provider.Current()!.Description.Should().Be("目录里的灵魂。");
     }
@@ -60,7 +60,7 @@ public sealed class SoulProviderTests
     {
         using var sandbox = new TempSandbox();
 
-        var provider = new SoulProvider(new SoulOptions { Path = Path.Combine(sandbox.Root, "缺失.md") });
+        var provider = new SoulProvider(Options.Create(new SoulOptions { Path = Path.Combine(sandbox.Root, "缺失.md") }));
 
         provider.Current()!.Description.Should().Contain("你是「小艺」");
     }
@@ -71,7 +71,7 @@ public sealed class SoulProviderTests
         using var sandbox = new TempSandbox();
         var path = sandbox.WriteFile("SOUL.md", new string('x', 4096));
 
-        var provider = new SoulProvider(new SoulOptions { Path = path, MaxFileBytes = 128 });
+        var provider = new SoulProvider(Options.Create(new SoulOptions { Path = path, MaxFileBytes = 128 }));
 
         provider.Current()!.Description.Should().Contain("你是「小艺」");
     }
@@ -82,7 +82,7 @@ public sealed class SoulProviderTests
         using var sandbox = new TempSandbox();
         var path = sandbox.WriteFile("SOUL.md", new string('长', AgentSoul.MaxDescriptionChars + 500));
 
-        var provider = new SoulProvider(new SoulOptions { Path = path });
+        var provider = new SoulProvider(Options.Create(new SoulOptions { Path = path }));
 
         var description = provider.Current()!.Description;
 

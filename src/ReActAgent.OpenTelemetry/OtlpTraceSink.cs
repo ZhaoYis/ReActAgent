@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -11,7 +12,7 @@ namespace ReActAgent.OpenTelemetry;
 /// <summary>
 /// 把轨迹事件按 OTLP/HTTP + JSON 协议导出到观测后端。
 /// </summary>
-public sealed class OtlpTraceSink : ITraceSink, IDisposable
+public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
 {
     private readonly HttpClient _client;
     private readonly OtlpTraceOptions _options;
@@ -29,6 +30,25 @@ public sealed class OtlpTraceSink : ITraceSink, IDisposable
     /// </remarks>
     public const string HttpClientName = "otlp";
     private readonly Task _worker;
+
+    /// <summary>
+    /// 使用给定的客户端工厂与配置初始化导出目标。
+    /// </summary>
+    /// <param name="httpClientFactory">HTTP 客户端工厂；用于创建具名客户端。</param>
+    /// <param name="options">导出配置。</param>
+    /// <param name="logger">可选的日志记录器。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="httpClientFactory"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public OtlpTraceSink(
+        IHttpClientFactory httpClientFactory,
+        IOptions<OtlpTraceOptions> options,
+        ILogger? logger = null)
+        : this(
+            (httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory)))
+                .CreateClient(HttpClientName),
+            (options ?? throw new ArgumentNullException(nameof(options))).Value,
+            logger: logger)
+    {
+    }
 
     /// <summary>
     /// 使用给定的客户端与配置初始化导出目标。
@@ -54,6 +74,14 @@ public sealed class OtlpTraceSink : ITraceSink, IDisposable
 
         _worker = Task.Run(() => FlushLoopAsync(_shutdown.Token));
     }
+
+    /// <summary>
+    /// 获取该来源当前是否启用。
+    /// </summary>
+    /// <remarks>
+    /// 恒为 <see langword="true"/>：导出目标由宿主显式注册，本身即表示启用。
+    /// </remarks>
+    public bool IsEnabled => true;
 
     /// <summary>
     /// 记录一个轨迹步骤。

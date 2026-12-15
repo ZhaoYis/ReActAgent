@@ -30,12 +30,13 @@ public sealed class ServiceCollectionExtensionsTests
             .BuildServiceProvider();
 
         provider.GetService<IAgent>().Should().NotBeNull();
-        provider.GetService<IReasoningStrategy>().Should().NotBeNull();
+        provider.GetService<IReasoningStrategyFactory>().Should().NotBeNull();
+        provider.GetServices<IReasoningStrategy>().Should().HaveCount(2);
         provider.GetService<ITerminationStrategy>().Should().NotBeNull();
         provider.GetService<IRetryPolicy>().Should().NotBeNull();
         provider.GetService<IPromptBuilder>().Should().NotBeNull();
         provider.GetService<ITraceSink>().Should().NotBeNull();
-        provider.GetService<ToolExecutor>().Should().NotBeNull();
+        provider.GetService<IToolExecutor>().Should().NotBeNull();
     }
 
     [Fact]
@@ -60,6 +61,34 @@ public sealed class ServiceCollectionExtensionsTests
             .BuildServiceProvider();
 
         provider.GetRequiredService<ISessionStore>().Should().BeOfType<InMemorySessionStore>();
+    }
+
+    [Fact]
+    public void AddReActAgent_配置为文件存储_按存储方式挑出文件实现()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .Configure<SessionOptions>(options =>
+            {
+                options.Storage = SessionStorageMode.FileSystem;
+                options.StoragePath = "./.sessions-test";
+            })
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<ISessionStore>().Should().BeOfType<FileSystemSessionStore>();
+    }
+
+    [Fact]
+    public void AddReActAgent_解析存储工厂_按存储方式给出对应实现()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        var factory = provider.GetRequiredService<ISessionStoreFactory>();
+
+        factory.Create(SessionStorageMode.Memory).Should().BeOfType<InMemorySessionStore>();
+        factory.Create(SessionStorageMode.FileSystem).Should().BeOfType<FileSystemSessionStore>();
     }
 
     [Fact]

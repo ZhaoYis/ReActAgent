@@ -8,7 +8,7 @@ public sealed class HttpToolTests
     [Fact]
     public async Task ExecuteAsync_域名不在白名单_被拒绝()
     {
-        var tool = new HttpTool(new ToolOptions());
+        var tool = new HttpTool(Options.Create(new ToolOptions()));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -27,7 +27,7 @@ public sealed class HttpToolTests
         var options = new ToolOptions();
         options.AllowedHosts.Add("example.com");
 
-        var tool = new HttpTool(options);
+        var tool = new HttpTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -45,7 +45,7 @@ public sealed class HttpToolTests
         var options = new ToolOptions();
         options.AllowedHosts.Add("example.com");
 
-        var tool = new HttpTool(options);
+        var tool = new HttpTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -64,7 +64,7 @@ public sealed class HttpToolTests
         var options = new ToolOptions();
         options.AllowedHosts.Add("example.com");
 
-        var tool = new HttpTool(options);
+        var tool = new HttpTool(Options.Create(options));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -83,7 +83,7 @@ public sealed class HttpToolTests
         options.AllowedHosts.Add("example.com");
 
         var handler = new StubHttpMessageHandler().EnqueueText("ok");
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -105,7 +105,7 @@ public sealed class HttpToolTests
         options.AllowedMethods.Add("POST");
 
         var handler = new StubHttpMessageHandler().EnqueueText("已创建");
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var result = await tool.ExecuteAsync(new ToolCall
         {
@@ -128,7 +128,7 @@ public sealed class HttpToolTests
         options.AllowedMethods.Add("POST");
 
         var handler = new StubHttpMessageHandler().EnqueueText("ok");
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         await tool.ExecuteAsync(new ToolCall
         {
@@ -148,7 +148,7 @@ public sealed class HttpToolTests
         options.AllowedMethods.Add("POST");
 
         var handler = new StubHttpMessageHandler().EnqueueText("ok");
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         await tool.ExecuteAsync(new ToolCall
         {
@@ -167,7 +167,7 @@ public sealed class HttpToolTests
         options.AllowedHosts.Add("example.com");
 
         var handler = new StubHttpMessageHandler().EnqueueText("ok");
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         await tool.ExecuteAsync(new ToolCall
         {
@@ -188,7 +188,7 @@ public sealed class HttpToolTests
         options.MaxHttpResponseChars = 10;
 
         var handler = new StubHttpMessageHandler().EnqueueText(new string('x', 100));
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var result = await tool.ExecuteAsync(new ToolCall
         {
@@ -208,7 +208,7 @@ public sealed class HttpToolTests
         options.AllowedHosts.Add("example.com");
 
         var handler = new StubHttpMessageHandler().EnqueueText("ok");
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -228,7 +228,7 @@ public sealed class HttpToolTests
         options.AllowedHosts.Add("example.com");
 
         var handler = new StubHttpMessageHandler().EnqueueText("ok");
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -248,7 +248,7 @@ public sealed class HttpToolTests
         options.AllowedHosts.Add("example.com");
 
         var handler = new StubHttpMessageHandler().EnqueueText("不存在", System.Net.HttpStatusCode.NotFound);
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var result = await tool.ExecuteAsync(new ToolCall
         {
@@ -268,7 +268,7 @@ public sealed class HttpToolTests
 
         var handler = new StubHttpMessageHandler()
             .Enqueue(_ => throw new HttpRequestException("连接被重置"));
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -288,7 +288,7 @@ public sealed class HttpToolTests
 
         act.Should().Throw<ArgumentNullException>();
 
-        var clientAct = () => new HttpTool(new ToolOptions(), null!);
+        var clientAct = () => new HttpTool(Options.Create(new ToolOptions()), null!);
         clientAct.Should().Throw<ArgumentNullException>();
     }
 
@@ -314,7 +314,7 @@ public sealed class HttpToolTests
             return response;
         });
 
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -343,7 +343,7 @@ public sealed class HttpToolTests
             })
             .EnqueueText("最终内容");
 
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var result = await tool.ExecuteAsync(new ToolCall
         {
@@ -370,7 +370,7 @@ public sealed class HttpToolTests
             return response;
         });
 
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -398,7 +398,7 @@ public sealed class HttpToolTests
             })
             .EnqueueText("ok");
 
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         await tool.ExecuteAsync(new ToolCall
         {
@@ -427,7 +427,7 @@ public sealed class HttpToolTests
             })
             .EnqueueText("ok");
 
-        var tool = new HttpTool(options, new HttpClient(handler));
+        var tool = new HttpTool(Options.Create(options), new HttpClient(handler));
 
         await tool.ExecuteAsync(new ToolCall
         {

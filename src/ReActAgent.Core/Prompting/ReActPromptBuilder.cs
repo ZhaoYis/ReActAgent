@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Reasoning;
@@ -14,12 +15,15 @@ public sealed class ReActPromptBuilder : IPromptBuilder
     private readonly ReActMode _mode;
 
     /// <summary>
-    /// 使用给定的推理模式初始化构建器。
+    /// 使用运行参数中的推理模式初始化构建器。
     /// </summary>
-    /// <param name="mode">推理模式，决定提示词的内容形态。</param>
-    public ReActPromptBuilder(ReActMode mode)
+    /// <param name="options">运行参数；推理模式决定提示词的内容形态。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public ReActPromptBuilder(IOptions<AgentOptions> options)
     {
-        _mode = mode;
+        ArgumentNullException.ThrowIfNull(options);
+
+        _mode = options.Value.Mode;
     }
 
     /// <summary>

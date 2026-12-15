@@ -36,13 +36,10 @@ public static class ServiceCollectionExtensions
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });
 
-        services.AddSingleton<IModelProvider>(provider =>
-        {
-            var factory = provider.GetRequiredService<IHttpClientFactory>();
-            var loggerFactory = provider.GetRequiredService<ILoggerFactory>();
-            return new OpenAiModelProvider(factory, loggerFactory);
-        });
+        services.AddSingleton<IModelProvider, OpenAiModelProvider>();
 
+        // 主模型客户端：协议配置按模型实例不同（备用模型有各自的连接参数），
+        // 无法用容器的单例选项表达，因此在注册处构造。
         services.AddSingleton<IChatModel>(provider =>
         {
             var factory = provider.GetRequiredService<IHttpClientFactory>();
@@ -83,16 +80,7 @@ public static class ServiceCollectionExtensions
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });
 
-        services.AddSingleton<IEmbeddingModel>(provider =>
-        {
-            var factory = provider.GetRequiredService<IHttpClientFactory>();
-            OpenAiEmbeddingOptions options = provider.GetRequiredService<IOptions<OpenAiEmbeddingOptions>>().Value;
-            ILogger<OpenAiEmbeddingModel> logger = provider.GetRequiredService<ILogger<OpenAiEmbeddingModel>>();
-            return new OpenAiEmbeddingModel(
-                factory.CreateClient(OpenAiEmbeddingModel.HttpClientName),
-                options,
-                logger);
-        });
+        services.AddSingleton<IEmbeddingModel, OpenAiEmbeddingModel>();
 
         return services;
     }

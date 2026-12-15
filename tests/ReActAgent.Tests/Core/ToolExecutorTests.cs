@@ -9,7 +9,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_工具成功_返回成功结果()
     {
         var tool = new RecordingTool { Result = "ok" };
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -26,7 +26,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_工具抛异常_转换为失败结果而非上抛()
     {
         var tool = new RecordingTool { Failure = new InvalidOperationException("boom") };
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -40,7 +40,7 @@ public sealed class ToolExecutorTests
     [Fact]
     public async Task ExecuteAsync_工具不存在_转换为失败结果()
     {
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(new RecordingTool()), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(new RecordingTool()), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -55,7 +55,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_多个调用_结果顺序与输入一致()
     {
         var tool = new RecordingTool();
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -71,9 +71,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_输出超长_按上限截断()
     {
         var tool = new RecordingTool { Result = new string('x', 5000) };
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { MaxOutputChars = 100 });
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions { MaxOutputChars = 100 }), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -87,7 +85,7 @@ public sealed class ToolExecutorTests
     [Fact]
     public async Task ExecuteAsync_空输入_返回空结果()
     {
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(new RecordingTool()), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(new RecordingTool()), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync([]);
 
@@ -98,7 +96,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_工具成功_记录执行耗时()
     {
         var tool = new RecordingTool { Result = "ok" };
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -113,7 +111,7 @@ public sealed class ToolExecutorTests
     [Fact]
     public async Task ExecuteAsync_工具不存在_失败携带not_found身份()
     {
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(new RecordingTool()), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(new RecordingTool()), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -128,7 +126,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_工具抛未预期异常_失败携带unexpected身份()
     {
         var tool = new RecordingTool { Failure = new InvalidOperationException("boom") };
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -142,9 +140,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_输出超长_记录截断标记与原始长度()
     {
         var tool = new RecordingTool { Result = new string('x', 5000) };
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { MaxOutputChars = 100 });
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions { MaxOutputChars = 100 }), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [
@@ -159,9 +155,7 @@ public sealed class ToolExecutorTests
     public async Task ExecuteAsync_输出未超长_不标记截断()
     {
         var tool = new RecordingTool { Result = "ok" };
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions { MaxOutputChars = 100 });
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions { MaxOutputChars = 100 }), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync(
         [

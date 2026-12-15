@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.OpenAI.Dtos;
@@ -34,22 +35,22 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
     private readonly ILogger<OpenAiEmbeddingModel> _logger;
 
     /// <summary>
-    /// 使用给定的 HTTP 客户端与配置初始化向量化实现。
+    /// 使用 HTTP 客户端工厂与配置初始化向量化实现。
     /// </summary>
-    /// <param name="httpClient">用于发起请求的 HTTP 客户端；本类不会释放它。</param>
+    /// <param name="httpClientFactory">HTTP 客户端工厂；用于创建具名客户端，本类不会释放它。</param>
     /// <param name="options">连接参数；其中的 <see cref="OpenAiEmbeddingOptions.Model"/> 需指向嵌入模型。</param>
     /// <param name="logger">可选的日志记录器。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="httpClient"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="httpClientFactory"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public OpenAiEmbeddingModel(
-        HttpClient httpClient,
-        OpenAiEmbeddingOptions options,
+        IHttpClientFactory httpClientFactory,
+        IOptions<OpenAiEmbeddingOptions> options,
         ILogger<OpenAiEmbeddingModel>? logger = null)
     {
-        ArgumentNullException.ThrowIfNull(httpClient);
+        ArgumentNullException.ThrowIfNull(httpClientFactory);
         ArgumentNullException.ThrowIfNull(options);
 
-        _httpClient = httpClient;
-        _options = options;
+        _httpClient = httpClientFactory.CreateClient(HttpClientName);
+        _options = options.Value;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenAiEmbeddingModel>.Instance;
     }
 

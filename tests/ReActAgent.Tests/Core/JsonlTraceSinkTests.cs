@@ -16,7 +16,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer, FinalAnswer = "答案" });
                 sink.OnStep(new AgentStep { Iteration = 2, Phase = AgentStepPhase.Action, ToolName = "calculator" });
@@ -45,7 +45,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnStep(new AgentStep
                 {
@@ -87,7 +87,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Action, ToolName = "read_file" });
             }
@@ -108,7 +108,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path, new TracingOptions { IncludeContentDeltas = true }))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path, IncludeContentDeltas = true })))
             {
                 sink.OnContentDelta("你好");
             }
@@ -131,12 +131,13 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnContentDelta("你好");
             }
 
-            File.ReadAllLines(path).Should().BeEmpty();
+            // 增量默认关闭：文件不应被创建，写放大从源头避免。
+            File.Exists(path).Should().BeFalse();
         }
         finally
         {
@@ -151,7 +152,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer, FinalAnswer = "答案" });
                 sink.OnStep(new AgentStep { Iteration = 2, Phase = AgentStepPhase.Action, ToolName = "calculator" });
@@ -182,7 +183,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnStep(new AgentStep
                 {
@@ -211,7 +212,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnEvent(new TraceEvent
                 {
@@ -242,7 +243,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path, new TracingOptions { JsonlPath = path }))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnEvent(new TraceEvent
                 {
@@ -274,7 +275,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnStep(new AgentStep
                 {
@@ -301,7 +302,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path, new TracingOptions { MaxEventChars = 50 }))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path, MaxEventChars = 50 })))
             {
                 sink.OnStep(new AgentStep
                 {
@@ -330,7 +331,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path, new TracingOptions { RedactSecrets = false }))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path, RedactSecrets = false })))
             {
                 sink.OnStep(new AgentStep
                 {
@@ -355,7 +356,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using var sink = new JsonlTraceSink(path);
+            using var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path }));
 
             sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer, FinalAnswer = "答案" });
 
@@ -375,7 +376,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path, new TracingOptions { IncludeContentDeltas = true }))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path, IncludeContentDeltas = true })))
             {
                 sink.OnContentDelta("你好");
             }
@@ -396,12 +397,12 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnContentDelta(string.Empty);
             }
 
-            File.ReadAllLines(path).Should().BeEmpty();
+            File.Exists(path).Should().BeFalse();
         }
         finally
         {
@@ -416,7 +417,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            var sink = new JsonlTraceSink(path);
+            var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path }));
             sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer });
             sink.Dispose();
 
@@ -439,7 +440,7 @@ public sealed class JsonlTraceSinkTests
 
         try
         {
-            using (var sink = new JsonlTraceSink(path))
+            using (var sink = new JsonlTraceSink(Options.Create(new TracingOptions { JsonlPath = path })))
             {
                 sink.OnStep(new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer });
             }
@@ -456,11 +457,14 @@ public sealed class JsonlTraceSinkTests
     }
 
     [Fact]
-    public void 构造_路径为空_抛出ArgumentException()
+    public void 路径为空_不产出任何输出也不创建文件()
     {
-        var act = () => new JsonlTraceSink("   ");
+        // 路径来自配置：未配置时写入器保持空转，不该在启动阶段就抛异常。
+        using var sink = new JsonlTraceSink(Options.Create(new TracingOptions()));
 
-        act.Should().Throw<ArgumentException>();
+        var act = () => sink.OnEvent(new TraceEvent { Type = TraceEventType.TurnStart, Timestamp = DateTimeOffset.UtcNow });
+
+        act.Should().NotThrow();
     }
 
     /// <summary>

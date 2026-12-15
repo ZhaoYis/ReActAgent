@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -36,7 +37,7 @@ public sealed class ReflectionStrategy : IReasoningStrategy
     public ReflectionStrategy(
         IReasoningStrategy inner,
         IChatModel model,
-        AgentOptions options,
+        IOptions<AgentOptions> options,
         ILogger<ReflectionStrategy>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
@@ -45,9 +46,17 @@ public sealed class ReflectionStrategy : IReasoningStrategy
 
         _inner = inner;
         _model = model;
-        _options = options;
+        _options = options.Value;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ReflectionStrategy>.Instance;
     }
+
+    /// <summary>
+    /// 获取策略对应的推理模式；与被装饰的策略一致。
+    /// </summary>
+    /// <remarks>
+    /// 自检只改变最终答案，不改变推理协议：模式仍由内部策略决定。
+    /// </remarks>
+    public ReActMode Mode => _inner.Mode;
 
     /// <summary>
     /// 在内部策略产出最终答案后追加一次自检。

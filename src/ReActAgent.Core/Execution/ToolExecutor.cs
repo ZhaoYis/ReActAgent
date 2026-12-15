@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -9,36 +10,36 @@ namespace ReActAgent.Core.Execution;
 /// <summary>
 /// 负责解析并执行工具调用，把结果与失败统一转换为可回喂模型的观测。
 /// </summary>
-public sealed class ToolExecutor
+public sealed class ToolExecutor : IToolExecutor
 {
     private readonly IToolRegistry _registry;
     private readonly ToolExecutionOptions _options;
-    private readonly ToolCallGuard _guard;
+    private readonly IToolCallGuard _guard;
     private readonly ILogger<ToolExecutor> _logger;
 
     /// <summary>
-    /// 使用给定的注册表与执行参数初始化执行器。
+    /// 使用给定的注册表、执行参数与判定器初始化执行器。
     /// </summary>
     /// <param name="registry">工具注册表。</param>
     /// <param name="options">执行参数。</param>
+    /// <param name="guard">调用判定器；负责钩子否决、人工确认与授权查询。</param>
     /// <param name="logger">可选的日志记录器。</param>
-    /// <param name="collaborators">可选的可插拔协作者（钩子、确认器、授权记录）。</param>
-    /// <param name="approvalOptions">审批策略配置。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="registry"/>、<paramref name="options"/> 或 <paramref name="approvalOptions"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="registry"/>、<paramref name="options"/>
+    /// 或 <paramref name="guard"/> 为 <see langword="null"/> 时抛出。</exception>
     public ToolExecutor(
         IToolRegistry registry,
-        ToolExecutionOptions options,
-        ILogger<ToolExecutor>? logger = null,
-        ToolExecutionCollaborators? collaborators = null,
-        ToolApprovalOptions? approvalOptions = null)
+        IOptions<ToolExecutionOptions> options,
+        IToolCallGuard guard,
+        ILogger<ToolExecutor>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(guard);
 
         _registry = registry;
-        _options = options;
+        _options = options.Value;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolExecutor>.Instance;
-        _guard = new ToolCallGuard(collaborators, approvalOptions ?? new ToolApprovalOptions(), _logger);
+        _guard = guard;
     }
 
     /// <summary>
@@ -67,7 +68,16 @@ public sealed class ToolExecutor
         CancellationToken ct = default) =>
         await ExecuteCallsAsync(calls, sessionId, approvedCallId: null, ct).ConfigureAwait(false);
 
-    internal async Task<ToolResult> ExecuteApprovedAsync(ToolCall call, string sessionId, CancellationToken ct)
+    /// <summary>
+    /// 执行一次已获用户明确批准的工具调用。
+    /// </summary>
+    /// <param name="call">已获批准的工具调用。</param>
+    /// <param name="sessionId">会话标识；授权记录以会话为界。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>该次调用的执行结果。</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="call"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentException"><paramref name="sessionId"/> 为空时抛出。</exception>
+    public async Task<ToolResult> ExecuteApprovedAsync(ToolCall call, string sessionId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(call);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);

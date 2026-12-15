@@ -23,7 +23,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         var probePath = LocateProbeAssembly();
 
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         await store.SaveAsync(new AgentSession
         {
@@ -59,7 +59,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         var probePath = LocateProbeAssembly();
 
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
 
         // 先建一次会话让锁文件落地，随后删掉会话文件：
         // 制造"会话不存在、但锁已被别的进程持有"的局面。
@@ -100,7 +100,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         using var sandbox = new TempSandbox();
 
         // 先由当前进程写出会话，随后用另一个进程读取同一个文件。
-        var store = new FileSystemSessionStore(sandbox.Root);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }));
         await store.SaveAsync(new AgentSession
         {
             SessionId = "resume",

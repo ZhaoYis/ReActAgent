@@ -13,12 +13,16 @@ public sealed class SkillAwarePromptBuilder : IPromptBuilder
     private readonly ISkillProvider _skills;
 
     /// <summary>
-    /// 使用给定的内部构建器与技能来源初始化装饰器。
+    /// 使用基础构建器与技能来源初始化构建器。
     /// </summary>
-    /// <param name="inner">内部构建器，负责产出基础提示词。</param>
+    /// <param name="inner">
+    /// 基础提示词构建器。
+    /// 以具体类型注入而非 <see cref="IPromptBuilder"/>：对外暴露的构建器就是本实现，
+    /// 注入同一接口会形成循环依赖。
+    /// </param>
     /// <param name="skills">技能来源，提供可注入提示词的技能清单。</param>
     /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
-    public SkillAwarePromptBuilder(IPromptBuilder inner, ISkillProvider skills)
+    public SkillAwarePromptBuilder(ReActPromptBuilder inner, ISkillProvider skills)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(skills);

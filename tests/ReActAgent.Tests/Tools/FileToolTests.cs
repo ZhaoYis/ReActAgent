@@ -11,7 +11,7 @@ public sealed class FileToolTests
         using var sandbox = new TempSandbox();
         sandbox.WriteFile("notes/a.txt", "你好");
 
-        var tool = new ReadFileTool(new ToolOptions { SandboxRoot = sandbox.Root });
+        var tool = new ReadFileTool(Options.Create(new ToolOptions { SandboxRoot = sandbox.Root }));
 
         var result = await tool.ExecuteAsync(new ToolCall
         {
@@ -28,7 +28,7 @@ public sealed class FileToolTests
     {
         using var sandbox = new TempSandbox();
 
-        var tool = new ReadFileTool(new ToolOptions { SandboxRoot = sandbox.Root });
+        var tool = new ReadFileTool(Options.Create(new ToolOptions { SandboxRoot = sandbox.Root }));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -46,7 +46,7 @@ public sealed class FileToolTests
     {
         using var sandbox = new TempSandbox();
 
-        var tool = new ReadFileTool(new ToolOptions { SandboxRoot = sandbox.Root });
+        var tool = new ReadFileTool(Options.Create(new ToolOptions { SandboxRoot = sandbox.Root }));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -63,7 +63,7 @@ public sealed class FileToolTests
     {
         using var sandbox = new TempSandbox();
 
-        var tool = new ReadFileTool(new ToolOptions { SandboxRoot = sandbox.Root });
+        var tool = new ReadFileTool(Options.Create(new ToolOptions { SandboxRoot = sandbox.Root }));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -80,7 +80,7 @@ public sealed class FileToolTests
     {
         using var sandbox = new TempSandbox();
 
-        var tool = new WriteFileTool(new ToolOptions { SandboxRoot = sandbox.Root });
+        var tool = new WriteFileTool(Options.Create(new ToolOptions { SandboxRoot = sandbox.Root }));
 
         await tool.ExecuteAsync(new ToolCall
         {
@@ -97,7 +97,7 @@ public sealed class FileToolTests
     {
         using var sandbox = new TempSandbox();
 
-        var tool = new WriteFileTool(new ToolOptions { SandboxRoot = sandbox.Root });
+        var tool = new WriteFileTool(Options.Create(new ToolOptions { SandboxRoot = sandbox.Root }));
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
@@ -117,7 +117,7 @@ public sealed class FileToolTests
         sandbox.WriteFile("a.txt", "1");
         sandbox.WriteFile("sub/b.txt", "2");
 
-        var tool = new ListDirectoryTool(new ToolOptions { SandboxRoot = sandbox.Root });
+        var tool = new ListDirectoryTool(Options.Create(new ToolOptions { SandboxRoot = sandbox.Root }));
 
         var result = await tool.ExecuteAsync(new ToolCall
         {

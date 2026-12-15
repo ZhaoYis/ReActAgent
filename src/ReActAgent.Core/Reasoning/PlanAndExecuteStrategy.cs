@@ -31,6 +31,14 @@ public sealed class PlanAndExecuteStrategy : IReasoningStrategy
     }
 
     /// <summary>
+    /// 获取策略对应的推理模式；与被装饰的策略一致。
+    /// </summary>
+    /// <remarks>
+    /// 规划只改变指令，不改变推理协议：模式仍由内部策略决定。
+    /// </remarks>
+    public ReActMode Mode => _inner.Mode;
+
+    /// <summary>
     /// 在内部策略之上追加"先计划再执行"的指令。
     /// </summary>
     /// <param name="context">推理上下文；本实现从中读取已有计划与进度。</param>

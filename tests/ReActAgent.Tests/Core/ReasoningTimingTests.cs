@@ -17,7 +17,7 @@ public sealed class ReasoningTimingTests
             new ChatResponseChunk { ContentDelta = "思考" },
             new ChatResponseChunk { ContentDelta = "完毕" });
 
-        var strategy = new NativeToolCallStrategy(model, new AgentOptions { Stream = true });
+        var strategy = new NativeToolCallStrategy(model, Options.Create(new AgentOptions { Stream = true }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -30,7 +30,7 @@ public sealed class ReasoningTimingTests
     public async Task NativeToolCall_非流式调用_不虚构首字延迟()
     {
         var model = new ScriptedChatModel().EnqueueText("回答");
-        var strategy = new NativeToolCallStrategy(model, new AgentOptions { Stream = false });
+        var strategy = new NativeToolCallStrategy(model, Options.Create(new AgentOptions { Stream = false }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -49,7 +49,7 @@ public sealed class ReasoningTimingTests
             ResponseId = "resp-1",
         });
 
-        var strategy = new NativeToolCallStrategy(model, new AgentOptions { Stream = false });
+        var strategy = new NativeToolCallStrategy(model, Options.Create(new AgentOptions { Stream = false }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -64,7 +64,7 @@ public sealed class ReasoningTimingTests
             new ChatResponseChunk { ContentDelta = "Thought: 好" },
             new ChatResponseChunk { ContentDelta = "\nFinal Answer: 答案" });
 
-        var strategy = new TextualReasoningStrategy(model, new AgentOptions { Stream = true });
+        var strategy = new TextualReasoningStrategy(model, Options.Create(new AgentOptions { Stream = true }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -77,7 +77,7 @@ public sealed class ReasoningTimingTests
     public async Task Textual_非流式调用_不虚构首字延迟()
     {
         var model = new ScriptedChatModel().EnqueueText("Thought: 好\nFinal Answer: 答案");
-        var strategy = new TextualReasoningStrategy(model, new AgentOptions { Stream = false });
+        var strategy = new TextualReasoningStrategy(model, Options.Create(new AgentOptions { Stream = false }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -94,7 +94,7 @@ public sealed class ReasoningTimingTests
             new ChatResponseChunk { ContentDelta = "\nFinal Answer: 答案" },
             new ChatResponseChunk { Usage = new TokenUsage { TotalTokens = 42 } });
 
-        var strategy = new TextualReasoningStrategy(model, new AgentOptions { Stream = true });
+        var strategy = new TextualReasoningStrategy(model, Options.Create(new AgentOptions { Stream = true }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -110,7 +110,7 @@ public sealed class ReasoningTimingTests
             new ChatResponseChunk { ContentDelta = "回答", Usage = new TokenUsage { TotalTokens = 10 } },
             new ChatResponseChunk { Usage = new TokenUsage { TotalTokens = 25 } });
 
-        var strategy = new NativeToolCallStrategy(model, new AgentOptions { Stream = true });
+        var strategy = new NativeToolCallStrategy(model, Options.Create(new AgentOptions { Stream = true }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -123,7 +123,7 @@ public sealed class ReasoningTimingTests
     {
         // 空产出不能被当成最终答案：否则 Agent 会静默地以空字符串收敛。
         var model = new ScriptedChatModel().EnqueueText(string.Empty);
-        var strategy = new NativeToolCallStrategy(model, new AgentOptions { Stream = false });
+        var strategy = new NativeToolCallStrategy(model, Options.Create(new AgentOptions { Stream = false }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -135,7 +135,7 @@ public sealed class ReasoningTimingTests
     public async Task Textual_模型既无内容也无行动_产出Unknown()
     {
         var model = new ScriptedChatModel().EnqueueText("   ");
-        var strategy = new TextualReasoningStrategy(model, new AgentOptions { Stream = false });
+        var strategy = new TextualReasoningStrategy(model, Options.Create(new AgentOptions { Stream = false }));
 
         var step = await strategy.NextStepAsync(Context());
 
@@ -146,11 +146,11 @@ public sealed class ReasoningTimingTests
     public async Task 两种模式_模型给出有效内容_都产出最终答案()
     {
         var nativeModel = new ScriptedChatModel().EnqueueText("答案");
-        var native = await new NativeToolCallStrategy(nativeModel, new AgentOptions { Stream = false })
+        var native = await new NativeToolCallStrategy(nativeModel, Options.Create(new AgentOptions { Stream = false }))
             .NextStepAsync(Context());
 
         var textualModel = new ScriptedChatModel().EnqueueText("Final Answer: 答案");
-        var textual = await new TextualReasoningStrategy(textualModel, new AgentOptions { Stream = false })
+        var textual = await new TextualReasoningStrategy(textualModel, Options.Create(new AgentOptions { Stream = false }))
             .NextStepAsync(Context());
 
         native.Kind.Should().Be(ReasoningStepKind.FinalAnswer);

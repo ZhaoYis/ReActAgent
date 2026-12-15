@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ReActAgent.Abstractions;
 using ReActAgent.Mcp;
 
 namespace ReActAgent.Hosting.Shared.Extensions;
@@ -49,6 +50,9 @@ internal static class McpExtensions
         }
 
         services.AddSingleton(registry);
+
+        // MCP 工具是可被子代理共享的来源：子代理同样能调用 MCP 服务器上的工具。
+        services.AddSingleton<ISubToolRegistry>(registry);
 
         return registry;
     }

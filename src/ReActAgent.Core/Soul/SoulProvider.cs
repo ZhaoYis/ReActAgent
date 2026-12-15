@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
@@ -17,11 +18,11 @@ public sealed class SoulProvider : ISoulProvider
     /// <param name="options">人设配置，提供启用开关与文件路径。</param>
     /// <param name="logger">可选的日志记录器，用于记录文件装载失败的原因。</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
-    public SoulProvider(SoulOptions options, ILogger<SoulProvider>? logger = null)
+    public SoulProvider(IOptions<SoulOptions> options, ILogger<SoulProvider>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        _soul = Resolve(options, logger);
+        _soul = Resolve(options.Value, logger);
     }
 
     /// <summary>

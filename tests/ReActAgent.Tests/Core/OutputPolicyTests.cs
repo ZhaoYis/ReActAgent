@@ -37,7 +37,7 @@ public sealed class OutputPolicyTests
         model.EnqueueToolCall("transient_tool", """{"text":"完整正文内容"}""", "call_1");
         model.EnqueueText("已完成");
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var tool = new TransientTool();
         var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool), sessions: sessions);
 
@@ -57,7 +57,7 @@ public sealed class OutputPolicyTests
         model.EnqueueToolCall("transient_tool", """{"text":"正文"}""", "call_1");
         model.EnqueueText("已完成");
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var tool = new TransientTool();
         var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool), sessions: sessions);
 
@@ -87,7 +87,7 @@ public sealed class OutputPolicyTests
         model.EnqueueToolCall("echo", """{"text":"普通内容"}""", "call_1");
         model.EnqueueText("已完成");
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var tool = new RecordingTool { ToolName = "echo" };
         var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool), sessions: sessions);
 

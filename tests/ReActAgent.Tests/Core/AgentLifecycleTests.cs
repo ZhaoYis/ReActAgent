@@ -17,7 +17,7 @@ public sealed class AgentLifecycleTests
     [Fact]
     public async Task ResumeAsync_会话已有系统消息_沿用旧消息不重新拼装()
     {
-        var store = new InMemorySessionStore();
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var model = new ScriptedChatModel().EnqueueText("答案一").EnqueueText("答案二");
         var agent = TestAgentFactory.Create(
             model,
@@ -42,14 +42,14 @@ public sealed class AgentLifecycleTests
     [Fact]
     public async Task ResumeAsync_正常收敛_结果携带用量轮次会话与费用()
     {
-        var store = new InMemorySessionStore();
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var model = new ScriptedChatModel().EnqueueText("答案");
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new RecordingTool()),
             new AgentOptions { Stream = false },
             sessions: store,
-            costEstimator: new CostEstimator());
+            costEstimator: new CostEstimator(Options.Create(new PricingOptions())));
 
         var result = await agent.ResumeAsync("s", "问题");
 
@@ -89,7 +89,7 @@ public sealed class AgentLifecycleTests
     [Fact]
     public async Task ResumeAsync_含工具调用_助手与观测消息一并提交进会话()
     {
-        var store = new InMemorySessionStore();
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var model = new ScriptedChatModel()
             .EnqueueToolCall("echo", "{}")
             .EnqueueText("完成");

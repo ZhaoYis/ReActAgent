@@ -65,7 +65,7 @@ public sealed class HttpApiGuardrailTests
     /// <param name="model">模型替身。</param>
     /// <param name="configure">运行参数配置委托。</param>
     /// <returns>已就绪的 Agent 工厂。</returns>
-    private static HttpApiAgentFactory CreateFactory(ScriptedChatModel model, Action<AgentOptions> configure)
+    private static IAgentFactory CreateFactory(ScriptedChatModel model, Action<AgentOptions> configure)
     {
         var services = new ServiceCollection();
 
@@ -79,6 +79,6 @@ public sealed class HttpApiGuardrailTests
 
         var provider = services.BuildServiceProvider();
 
-        return provider.GetRequiredService<HttpApiAgentFactory>();
+        return provider.GetRequiredService<IAgentFactory>();
     }
 }

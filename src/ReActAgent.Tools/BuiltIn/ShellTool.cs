@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -31,7 +32,7 @@ public sealed record ShellCommandParameters
 /// 执行本机命令的工具。
 /// </summary>
 [Tool]
-public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetadata
+public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetadata, IToolAvailability
 {
     private readonly ToolOptions _options;
     private readonly IJobRegistry? _jobs;
@@ -43,13 +44,21 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
     /// <param name="jobs">
     /// 任务登记表；为 <see langword="null"/> 时不支持后台执行。
     /// </param>
-    public ShellTool(ToolOptions options, IJobRegistry? jobs = null)
+    public ShellTool(IOptions<ToolOptions> options, IJobRegistry? jobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        _options = options;
+        _options = options.Value;
         _jobs = jobs;
     }
+
+    /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    /// <remarks>
+    /// Shell 工具默认关闭：执行本机命令必须显式开启。
+    /// </remarks>
+    public bool IsAvailable => _options.EnableShellTool;
 
     /// <summary>
     /// 获取工具名称。

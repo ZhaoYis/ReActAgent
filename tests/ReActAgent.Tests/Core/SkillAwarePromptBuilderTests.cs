@@ -1,5 +1,6 @@
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
+using ReActAgent.Core;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 
@@ -13,8 +14,9 @@ public sealed class SkillAwarePromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_没有技能_与内部构建器逐字节相同()
     {
-        var inner = new ReActPromptBuilder(ReActMode.NativeToolCall);
-        var builder = new SkillAwarePromptBuilder(inner, new EmptySkillProvider());
+        var options = Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall });
+        var inner = new ReActPromptBuilder(options);
+        var builder = new SkillAwarePromptBuilder(new ReActPromptBuilder(options), new EmptySkillProvider());
 
         var prompt = builder.BuildSystemPrompt([]);
 
@@ -25,7 +27,7 @@ public sealed class SkillAwarePromptBuilderTests
     public void BuildSystemPrompt_有技能_追加技能清单与加载指引()
     {
         var builder = new SkillAwarePromptBuilder(
-            new ReActPromptBuilder(ReActMode.NativeToolCall),
+            new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })),
             new StubSkillProvider(
             [
                 new AgentSkill { Name = "demo-skill", Description = "演示技能", Body = "正文" },
@@ -42,7 +44,7 @@ public sealed class SkillAwarePromptBuilderTests
     public void BuildSystemPrompt_多个技能_按提供顺序编号()
     {
         var builder = new SkillAwarePromptBuilder(
-            new ReActPromptBuilder(ReActMode.NativeToolCall),
+            new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })),
             new StubSkillProvider(
             [
                 new AgentSkill { Name = "skill-a", Description = "技能 A", Body = "正文" },
@@ -59,7 +61,7 @@ public sealed class SkillAwarePromptBuilderTests
     public void BuildSystemPrompt_技能说明为空_该技能不进入清单()
     {
         var builder = new SkillAwarePromptBuilder(
-            new ReActPromptBuilder(ReActMode.NativeToolCall),
+            new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })),
             new StubSkillProvider(
             [
                 new AgentSkill { Name = "no-desc", Description = string.Empty, Body = "正文" },
@@ -75,9 +77,10 @@ public sealed class SkillAwarePromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_所有技能说明都为空_与内部构建器逐字节相同()
     {
-        var inner = new ReActPromptBuilder(ReActMode.NativeToolCall);
+        var options = Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall });
+        var inner = new ReActPromptBuilder(options);
         var builder = new SkillAwarePromptBuilder(
-            inner,
+            new ReActPromptBuilder(options),
             new StubSkillProvider([new AgentSkill { Name = "no-desc", Description = string.Empty, Body = "正文" }]));
 
         builder.BuildSystemPrompt([]).Should().Be(inner.BuildSystemPrompt([]));
@@ -87,7 +90,7 @@ public sealed class SkillAwarePromptBuilderTests
     public void BuildSystemPrompt_文本模式_技能清单同样追加()
     {
         var builder = new SkillAwarePromptBuilder(
-            new ReActPromptBuilder(ReActMode.Textual),
+            new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual })),
             new StubSkillProvider([new AgentSkill { Name = "demo", Description = "演示", Body = "正文" }]));
 
         var prompt = builder.BuildSystemPrompt([]);
@@ -100,7 +103,7 @@ public sealed class SkillAwarePromptBuilderTests
     public void BuildSystemPrompt_技能正文不进入提示词_只注入元数据()
     {
         var builder = new SkillAwarePromptBuilder(
-            new ReActPromptBuilder(ReActMode.NativeToolCall),
+            new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })),
             new StubSkillProvider([new AgentSkill { Name = "demo", Description = "演示", Body = "这是很长的正文内容" }]));
 
         var prompt = builder.BuildSystemPrompt([]);
@@ -114,7 +117,9 @@ public sealed class SkillAwarePromptBuilderTests
         var innerAct = () => new SkillAwarePromptBuilder(null!, new EmptySkillProvider());
         innerAct.Should().Throw<ArgumentNullException>();
 
-        var skillsAct = () => new SkillAwarePromptBuilder(new ReActPromptBuilder(ReActMode.NativeToolCall), null!);
+        var skillsAct = () => new SkillAwarePromptBuilder(
+            new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })),
+            null!);
         skillsAct.Should().Throw<ArgumentNullException>();
     }
 

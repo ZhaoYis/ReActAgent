@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core;
@@ -163,30 +164,33 @@ internal static class Program
     {
         var options = new AgentOptions { Mode = mode };
 
-        var termination = new CompositeTerminationStrategy(
-        [
-            new FinalAnswerTerminationStrategy(),
-            new MaxIterationsTerminationStrategy(options.MaxIterations),
-            new ConsecutiveErrorTerminationStrategy(options.MaxConsecutiveErrors),
-        ]);
+        // 统一用同一个参数视图装配策略与执行器，避免各协作者读到不同的运行参数。
+        var optionsAccessor = Options.Create(options);
 
         var executor = new ToolExecutor(
             registry,
-            new ToolExecutionOptions
+            Options.Create(new ToolExecutionOptions
             {
                 Timeout = options.ToolTimeout,
                 AllowParallel = options.ParallelToolCalls,
                 MaxOutputChars = options.MaxToolOutputChars,
-            });
+            }),
+            new ToolCallGuard(null, null, null, null, null));
 
         return new ReActAgent.Core.ReActAgent(
-            ReasoningStrategyFactory.Create(mode, model, options),
+            new ReasoningStrategyFactory(
+                [
+                    new NativeToolCallStrategy(model, optionsAccessor),
+                    new TextualReasoningStrategy(model, optionsAccessor),
+                ],
+                optionsAccessor,
+                model),
             registry,
-            termination,
+            new DefaultTerminationStrategy(optionsAccessor),
             executor,
-            new ReActPromptBuilder(mode),
-            new ExponentialBackoffRetryPolicy(0, TimeSpan.Zero),
-            options);
+            new ReActPromptBuilder(optionsAccessor),
+            new ExponentialBackoffRetryPolicy(optionsAccessor),
+            optionsAccessor);
     }
 
     /// <summary>

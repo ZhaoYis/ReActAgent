@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Reasoning.Textual;
@@ -23,15 +24,23 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
     /// <param name="options">运行参数。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <exception cref="ArgumentNullException"><paramref name="model"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
-    public TextualReasoningStrategy(IChatModel model, AgentOptions options, ILogger<TextualReasoningStrategy>? logger = null)
+    public TextualReasoningStrategy(
+        IChatModel model,
+        IOptions<AgentOptions> options,
+        ILogger<TextualReasoningStrategy>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(options);
 
         _model = model;
-        _options = options;
+        _options = options.Value;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<TextualReasoningStrategy>.Instance;
     }
+
+    /// <summary>
+    /// 获取策略对应的推理模式。
+    /// </summary>
+    public ReActMode Mode => ReActMode.Textual;
 
     /// <summary>
     /// 基于当前上下文推导下一步行动。

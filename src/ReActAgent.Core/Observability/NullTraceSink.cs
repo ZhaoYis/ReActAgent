@@ -6,12 +6,20 @@ namespace ReActAgent.Core.Observability;
 /// <summary>
 /// 不输出任何轨迹的空实现。
 /// </summary>
-public sealed class NullTraceSink : ITraceSink
+public sealed class NullTraceSink : ITraceSinkContributor
 {
     /// <summary>
     /// 获取共享的空轨迹输出实例。
     /// </summary>
     public static NullTraceSink Instance { get; } = new();
+
+    /// <summary>
+    /// 获取该来源当前是否启用。
+    /// </summary>
+    /// <remarks>
+    /// 恒为 <see langword="false"/>：空实现只是占位，不产出任何输出。
+    /// </remarks>
+    public bool IsEnabled => false;
 
     /// <summary>
     /// 记录一个轨迹步骤；本实现不产生任何输出。

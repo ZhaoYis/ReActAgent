@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Observability;
@@ -24,36 +25,44 @@ public sealed class SummarizingSessionStore : ISessionStore
     private readonly ILogger<SummarizingSessionStore> _logger;
 
     /// <summary>
-    /// 使用给定的参数初始化装饰器。
+    /// 使用被装饰的存储、摘要生成器与会话配置初始化装饰器。
     /// </summary>
     /// <param name="inner">被装饰的存储实现。</param>
     /// <param name="summarizer">摘要生成器。</param>
-    /// <param name="summarizeAfterMessages">消息条数超过该阈值时触发压缩；小于 1 表示不压缩。</param>
-    /// <param name="keepRecentMessages">压缩时保留的最近消息条数下限。</param>
-    /// <param name="keepOriginalMessages">压缩后是否保留被摘要的原始消息。</param>
+    /// <param name="options">会话配置；提供压缩阈值、保留条数与是否保留原文。</param>
     /// <param name="trace">可选的轨迹输出目标；用于记录摘要内容以便复核。</param>
     /// <param name="logger">可选的日志记录器。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="inner"/> 或 <paramref name="summarizer"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="inner"/>、<paramref name="summarizer"/>
+    /// 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public SummarizingSessionStore(
         ISessionStore inner,
         IMessageSummarizer summarizer,
-        int summarizeAfterMessages,
-        int keepRecentMessages,
-        bool keepOriginalMessages = false,
+        IOptions<SessionOptions> options,
         ITraceSink? trace = null,
         ILogger<SummarizingSessionStore>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(summarizer);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var value = options.Value;
 
         _inner = inner;
         _summarizer = summarizer;
-        _summarizeAfterMessages = summarizeAfterMessages;
-        _keepRecentMessages = keepRecentMessages > 0 ? keepRecentMessages : 20;
-        _keepOriginalMessages = keepOriginalMessages;
+        _summarizeAfterMessages = value.SummarizeAfterMessages;
+        _keepRecentMessages = value.KeepRecentMessages > 0 ? value.KeepRecentMessages : 20;
+        _keepOriginalMessages = value.KeepOriginalMessages;
         _trace = trace;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SummarizingSessionStore>.Instance;
     }
+
+    /// <summary>
+    /// 获取该实现对应的存储方式；与被装饰的存储一致。
+    /// </summary>
+    /// <remarks>
+    /// 摘要只改变写入内容，不改变落地方式：模式仍由被装饰的存储决定。
+    /// </remarks>
+    public SessionStorageMode Mode => _inner.Mode;
 
     /// <summary>
     /// 获取指定会话；会话不存在时创建一个空会话。

@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Sessions;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 标识会话存储的落地方式。

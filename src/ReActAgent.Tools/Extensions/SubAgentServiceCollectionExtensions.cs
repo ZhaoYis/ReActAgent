@@ -25,16 +25,13 @@ public static class SubAgentServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.TryAddSingleton<SubAgentToolRegistry>(provider =>
-        {
-            var registry = new SubAgentToolRegistry();
-            var subAgents = provider.GetRequiredService<ISubAgentRegistry>();
+        services.TryAddSingleton<SubAgentTool>();
+        services.TryAddSingleton<HandoffTool>();
+        services.TryAddSingleton<SubAgentToolRegistry>();
 
-            registry.Register(new SubAgentTool(subAgents));
-            registry.Register(new HandoffTool(subAgents));
-
-            return registry;
-        });
+        // 委派工具是组合注册表的一个来源：与内置工具、技能工具并列，
+        // 因此注册为来源端口而非对外的注册表端口。
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<SubAgentToolRegistry>());
 
         return services;
     }

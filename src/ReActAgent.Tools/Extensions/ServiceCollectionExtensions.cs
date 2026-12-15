@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Tools.BuiltIn;
@@ -32,50 +31,28 @@ public static class ServiceCollectionExtensions
         services.AddOptions<ToolOptions>()
             .Configure(options => configure?.Invoke(options));
 
-        // 具体类型单独注册，便于与其它工具来源组合成 CompositeToolRegistry。
-        services.TryAddSingleton<ToolRegistry>(provider =>
-        {
-            ToolOptions options = provider.GetRequiredService<IOptions<ToolOptions>>().Value;
-            var registry = new ToolRegistry();
+        // 每个工具都是独立的服务：依赖由容器注入，注册表只负责按配置筛选。
+        // 工具以 ITool 注册，工具集合由容器组装；工具是否进入清单
+        // 由工具自身的 IToolAvailability 声明。
+        services.AddSingleton<ITool, CalculatorTool>();
+        services.AddSingleton<ITool, DateTimeTool>();
+        services.AddSingleton<ITool, ReadFileTool>();
+        services.AddSingleton<ITool, WriteFileTool>();
+        services.AddSingleton<ITool, ListDirectoryTool>();
+        services.AddSingleton<ITool, HttpTool>();
+        services.AddSingleton<ITool, WebSearchTool>();
+        services.AddSingleton<ITool, AskUserTool>();
+        services.AddSingleton<ITool, GetJobStatusTool>();
+        services.AddSingleton<ITool, ShellTool>();
 
-            registry.Register(new CalculatorTool());
-            registry.Register(new DateTimeTool());
-            registry.Register(new ReadFileTool(options));
-            registry.Register(new WriteFileTool(options));
-            registry.Register(new ListDirectoryTool(options));
-            registry.Register(new HttpTool(options));
+        // 注册表由容器构造：候选工具集合来自容器，筛选规则由工具自身声明。
+        services.AddSingleton<ToolRegistry>();
 
-            if (!string.IsNullOrWhiteSpace(options.SearchEndpoint))
-            {
-                // 搜索端点必须命中域名白名单：白名单为空时工具不注册。
-                if (options.AllowedHosts.Count > 0)
-                {
-                    // 搜索工具用自带的共享客户端：它关闭了自动重定向，
-                    // 重定向由工具逐跳校验白名单，凭据不会被带到白名单外。
-                    registry.Register(new WebSearchTool(options));
-                }
-            }
-
-            if (options.EnableAskUserTool)
-            {
-                registry.Register(new AskUserTool());
-            }
-
-            var jobs = provider.GetService<IJobRegistry>();
-
-            if (jobs is not null)
-            {
-                registry.Register(new GetJobStatusTool(jobs));
-            }
-
-            if (options.EnableShellTool)
-            {
-                // 任务登记表用于 Shell 工具的后台执行；没有它时后台模式不可用。
-                registry.Register(new ShellTool(options, provider.GetService<IJobRegistry>()));
-            }
-
-            return registry;
-        });
+        // 注册表以"来源"端口暴露：组合注册表由容器直接构造，
+        // 不必在装配处手工 new 组合层。
+        // 这里用 Add 而非 TryAdd：同一服务类型下要容纳多个来源，
+        // TryAdd 只认服务类型，第二个来源会被静默丢弃。
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
 
         services.TryAddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
 
@@ -103,32 +80,23 @@ public static class ServiceCollectionExtensions
         services.AddOptions<SkillOptions>()
             .Configure(options => configure?.Invoke(options));
 
+        services.TryAddSingleton<FileSystemSkillProvider>();
+        services.TryAddSingleton<LoadSkillTool>();
+
         services.TryAddSingleton<ISkillProvider>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<SkillOptions>>().Value;
 
             // 未启用时直接返回空来源：既不扫描文件系统，也不向模型暴露技能。
-            if (!options.Enabled)
-            {
-                return EmptySkillProvider.Instance;
-            }
-
-            var logger = provider.GetService<ILoggerFactory>()?.CreateLogger<FileSystemSkillProvider>();
-            return new FileSystemSkillProvider(options, logger);
+            return options.Enabled
+                ? provider.GetRequiredService<FileSystemSkillProvider>()
+                : EmptySkillProvider.Instance;
         });
 
-        services.TryAddSingleton<SkillToolRegistry>(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<SkillOptions>>().Value;
+        services.TryAddSingleton<SkillToolRegistry>();
 
-            if (!options.Enabled)
-            {
-                return SkillToolRegistry.Empty();
-            }
-
-            var skills = provider.GetRequiredService<ISkillProvider>();
-            return new SkillToolRegistry([new LoadSkillTool(skills, options)]);
-        });
+        // 技能工具是可被子代理共享的来源：子代理同样能加载技能。
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<SkillToolRegistry>());
 
         return services;
     }

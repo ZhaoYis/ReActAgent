@@ -24,7 +24,7 @@ public sealed class UserInteractionTests
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new AskUserTool()),
-            sessions: new InMemorySessionStore());
+            sessions: new InMemorySessionStore(Options.Create(new SessionOptions())));
 
         var result = await agent.RunAsync("生成一份报告");
 
@@ -40,7 +40,7 @@ public sealed class UserInteractionTests
         model.EnqueueToolCall("ask_user", """{"question":"用哪种格式？"}""", "call_1");
         model.EnqueueText("已按 Markdown 输出。");
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new AskUserTool()),
@@ -68,7 +68,7 @@ public sealed class UserInteractionTests
         var model = new ScriptedChatModel();
         model.EnqueueToolCall("ask_user", """{"question":"需要确认"}""", "call_1");
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new AskUserTool()),
@@ -90,7 +90,7 @@ public sealed class UserInteractionTests
         model.EnqueueToolCall("ask_user", """{"question":"需要确认"}""", "call_1");
         model.EnqueueText("完成");
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new AskUserTool()),
@@ -112,7 +112,7 @@ public sealed class UserInteractionTests
         model.EnqueueToolCall("ask_user", """{"question":"需要确认"}""", "call_1");
         model.EnqueueText("完成");
 
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new AskUserTool()),
@@ -135,7 +135,7 @@ public sealed class UserInteractionTests
         var model = new ScriptedChatModel();
         model.EnqueueToolCall("ask_user", """{"question":"选择格式","options":["Markdown","HTML"]}""", "call_choice");
         model.EnqueueText("已选择 Markdown。");
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new AskUserTool()),
@@ -161,7 +161,7 @@ public sealed class UserInteractionTests
         model.EnqueueToolCall("mutate", """{"value":"change"}""", "call_approval");
         model.EnqueueText("操作已完成。");
         var tool = new MutatingTool();
-        var sessions = new InMemorySessionStore();
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(tool),
@@ -192,7 +192,7 @@ public sealed class UserInteractionTests
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(tool),
-            sessions: new InMemorySessionStore(),
+            sessions: new InMemorySessionStore(Options.Create(new SessionOptions())),
             approvalOptions: new ToolApprovalOptions { RequireApproval = true, SuspendForApproval = true });
 
         var suspended = await agent.RunAsync("执行变更");
@@ -212,7 +212,7 @@ public sealed class UserInteractionTests
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(new AskUserTool()),
-            sessions: new InMemorySessionStore());
+            sessions: new InMemorySessionStore(Options.Create(new SessionOptions())));
         var suspended = await agent.RunAsync("继续");
 
         var act = () => agent.ResumeWithDecisionAsync(

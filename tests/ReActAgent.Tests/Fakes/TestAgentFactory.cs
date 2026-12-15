@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core;
@@ -16,6 +17,23 @@ namespace ReActAgent.Tests.Fakes;
 /// </summary>
 public static class TestAgentFactory
 {
+    /// <summary>
+    /// 把单价表包装为费用估算器所需的配置视图。
+    /// </summary>
+    /// <param name="prices">模型单价表。</param>
+    /// <returns>包含给定单价的配置视图。</returns>
+    public static IOptions<PricingOptions> Pricing(IReadOnlyDictionary<string, ModelPrice> prices)
+    {
+        var options = new PricingOptions();
+
+        foreach (var (name, price) in prices)
+        {
+            options.Prices[name] = price;
+        }
+
+        return Options.Create(options);
+    }
+
     /// <summary>
     /// 按给定配置创建被测 Agent。
     /// </summary>
@@ -42,47 +60,46 @@ public static class TestAgentFactory
         ISessionStore? sessions = null,
         IRetryPolicy? retryPolicy = null,
         IAgentHooks? hooks = null,
-        CostEstimator? costEstimator = null,
+        ICostEstimator? costEstimator = null,
         ISoulProvider? souls = null,
-        IReadOnlyList<IInputGuardrail>? inputGuardrails = null,
-        IReadOnlyList<IOutputGuardrail>? outputGuardrails = null,
+        IEnumerable<IInputGuardrail>? inputGuardrails = null,
+        IEnumerable<IOutputGuardrail>? outputGuardrails = null,
         ToolApprovalOptions? approvalOptions = null)
     {
         options ??= new AgentOptions();
         options.Mode = mode;
 
-        var strategy = ReasoningStrategyFactory.Create(mode, model, options);
+        // 统一用同一个参数视图装配策略与执行器，避免各协作者读到不同的运行参数。
+        var optionsAccessor = Options.Create(options);
 
-        var termination = new CompositeTerminationStrategy(
-        [
-            new FinalAnswerTerminationStrategy(),
-            new MaxIterationsTerminationStrategy(options.MaxIterations),
-            new ConsecutiveErrorTerminationStrategy(options.MaxConsecutiveErrors),
-        ]);
-
-        var executor = new ToolExecutor(tools, new ToolExecutionOptions
+        var executor = new ToolExecutor(tools, Options.Create(new ToolExecutionOptions
         {
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
             MaxOutputChars = options.MaxToolOutputChars,
-        }, collaborators: new ToolExecutionCollaborators(Hooks: hooks), approvalOptions: approvalOptions);
+        }), new ToolCallGuard(hooks, null, null, null, approvalOptions is null ? null : Options.Create(approvalOptions)));
 
         return new ReActAgent.Core.ReActAgent(
-            strategy,
+            new ReasoningStrategyFactory(
+                [
+                    new NativeToolCallStrategy(model, optionsAccessor),
+                    new TextualReasoningStrategy(model, optionsAccessor),
+                ],
+                optionsAccessor,
+                model),
             tools,
-            termination,
+            new DefaultTerminationStrategy(optionsAccessor),
             executor,
-            new ReActPromptBuilder(mode),
-            retryPolicy ?? new ExponentialBackoffRetryPolicy(0, TimeSpan.Zero),
-            options,
+            new ReActPromptBuilder(optionsAccessor),
+            retryPolicy ?? new ExponentialBackoffRetryPolicy(optionsAccessor),
+            optionsAccessor,
             trace ?? NullTraceSink.Instance,
             sessions,
             NullLogger<ReActAgent.Core.ReActAgent>.Instance,
-            new AgentCollaborators(
-                Hooks: hooks,
-                CostEstimator: costEstimator,
-                Souls: souls,
-                InputGuardrails: inputGuardrails,
-                OutputGuardrails: outputGuardrails));
+            hooks,
+            costEstimator,
+            souls,
+            inputGuardrails,
+            outputGuardrails);
     }
 }

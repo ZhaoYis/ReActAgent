@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ReActAgent.Core;
 using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Reasoning;
 
@@ -12,7 +13,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_文本模式_工具清单只出现一次()
     {
-        var builder = new ReActPromptBuilder(ReActMode.Textual);
+        var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual }));
 
         var prompt = builder.BuildSystemPrompt([Tool("calculator", "计算表达式")]);
 
@@ -25,7 +26,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_原生模式_工具清单只出现一次()
     {
-        var builder = new ReActPromptBuilder(ReActMode.NativeToolCall);
+        var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }));
 
         var prompt = builder.BuildSystemPrompt([Tool("calculator", "计算表达式")]);
 
@@ -36,7 +37,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_文本模式_仍包含协议格式说明()
     {
-        var builder = new ReActPromptBuilder(ReActMode.Textual);
+        var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual }));
 
         var prompt = builder.BuildSystemPrompt([Tool("calculator", "计算表达式")]);
 
@@ -48,7 +49,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_无可用工具_提示模型直接作答()
     {
-        var builder = new ReActPromptBuilder(ReActMode.Textual);
+        var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual }));
 
         var prompt = builder.BuildSystemPrompt([]);
 
@@ -58,8 +59,8 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_两种模式_共用准则各只出现一次()
     {
-        var native = new ReActPromptBuilder(ReActMode.NativeToolCall).BuildSystemPrompt([]);
-        var textual = new ReActPromptBuilder(ReActMode.Textual).BuildSystemPrompt([]);
+        var native = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })).BuildSystemPrompt([]);
+        var textual = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual })).BuildSystemPrompt([]);
 
         // 共用准则只写一份：两处措辞漂移会让模型在不同模式下得到不同的行为约束。
         CountOccurrences(native, "工具返回错误时，根据错误信息调整参数后重试").Should().Be(1);
@@ -71,8 +72,8 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_两种模式_都含工作准则小节()
     {
-        var native = new ReActPromptBuilder(ReActMode.NativeToolCall).BuildSystemPrompt([]);
-        var textual = new ReActPromptBuilder(ReActMode.Textual).BuildSystemPrompt([]);
+        var native = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })).BuildSystemPrompt([]);
+        var textual = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual })).BuildSystemPrompt([]);
 
         native.Should().Contain("【工作准则】");
         textual.Should().Contain("【工作准则】");
@@ -81,7 +82,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_可选参数_显式标注可选()
     {
-        var builder = new ReActPromptBuilder(ReActMode.NativeToolCall);
+        var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }));
 
         var prompt = builder.BuildSystemPrompt([ToolWithParameter("query", "string", required: false)]);
 
@@ -91,7 +92,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_必填参数_不标注可选()
     {
-        var builder = new ReActPromptBuilder(ReActMode.NativeToolCall);
+        var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }));
 
         var prompt = builder.BuildSystemPrompt([ToolWithParameter("query", "string", required: true)]);
 

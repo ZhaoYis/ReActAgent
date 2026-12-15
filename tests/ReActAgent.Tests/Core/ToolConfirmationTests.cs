@@ -14,9 +14,7 @@ public sealed class ToolConfirmationTests
     public async Task 默认配置_有副作用的工具被拒绝_不执行()
     {
         var tool = new MutatingTool();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 
@@ -30,9 +28,7 @@ public sealed class ToolConfirmationTests
     public async Task 默认配置_只读工具仍然直接执行()
     {
         var tool = new ReadOnlyTool();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions());
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, null));
 
         var results = await executor.ExecuteAsync([Call("read_only")]);
 
@@ -44,12 +40,7 @@ public sealed class ToolConfirmationTests
     public async Task RequireApproval关闭_工具直接执行()
     {
         var tool = new RecordingTool();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = false },
-            collaborators: new ToolExecutionCollaborators(
-                Confirmation: new StubConfirmationProvider(true)));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, new StubConfirmationProvider(true), null, Options.Create(new ToolApprovalOptions { RequireApproval = false })));
 
         var results = await executor.ExecuteAsync([Call("echo")]);
 
@@ -62,11 +53,7 @@ public sealed class ToolConfirmationTests
     {
         var tool = new ReadOnlyTool();
         var confirmation = new StubConfirmationProvider(true);
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
-            collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, confirmation, null, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         await executor.ExecuteAsync([Call("read_only")]);
 
@@ -79,11 +66,7 @@ public sealed class ToolConfirmationTests
     {
         var tool = new MutatingTool();
         var confirmation = new StubConfirmationProvider(true);
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
-            collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, confirmation, null, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 
@@ -96,12 +79,7 @@ public sealed class ToolConfirmationTests
     public async Task RequireApproval开启且确认被拒_工具不执行并转为错误观测()
     {
         var tool = new MutatingTool();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
-            collaborators: new ToolExecutionCollaborators(
-                Confirmation: new StubConfirmationProvider(false)));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, new StubConfirmationProvider(false), null, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 
@@ -115,10 +93,7 @@ public sealed class ToolConfirmationTests
     public async Task RequireApproval开启但没有确认器_工具被拒绝()
     {
         var tool = new MutatingTool();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true });
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, null, null, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 
@@ -131,11 +106,7 @@ public sealed class ToolConfirmationTests
     {
         var tool = new UnknownRiskTool();
         var confirmation = new StubConfirmationProvider(false);
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
-            collaborators: new ToolExecutionCollaborators(Confirmation: confirmation));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, confirmation, null, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         var results = await executor.ExecuteAsync([Call("unknown")]);
 
@@ -148,12 +119,7 @@ public sealed class ToolConfirmationTests
     public async Task 确认器抛出异常_按拒绝处理且不中断流程()
     {
         var tool = new MutatingTool();
-        var executor = new ToolExecutor(
-            ToolRegistryBuilder.Build(tool),
-            new ToolExecutionOptions(),
-            approvalOptions: new ToolApprovalOptions { RequireApproval = true },
-            collaborators: new ToolExecutionCollaborators(
-                Confirmation: new ThrowingConfirmationProvider()));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, new ThrowingConfirmationProvider(), null, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         var results = await executor.ExecuteAsync([Call("mutating")]);
 

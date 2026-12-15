@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Core.Observability;
@@ -9,7 +10,7 @@ namespace ReActAgent.Cli;
 /// <summary>
 /// 把 Agent 轨迹渲染到控制台的输出目标。
 /// </summary>
-public sealed class ConsoleRenderer : ITraceSink
+public sealed class ConsoleRenderer : ITraceSinkContributor
 {
     private const int MaxDisplayChars = 500;
 
@@ -17,6 +18,30 @@ public sealed class ConsoleRenderer : ITraceSink
     private readonly List<string> _lines = [];
     private readonly List<TraceEvent> _events = [];
     private readonly Dictionary<string, int> _lastIterations = new(StringComparer.Ordinal);
+    private readonly TracingOptions _tracing;
+
+    /// <summary>
+    /// 使用轨迹配置初始化渲染器。
+    /// </summary>
+    /// <param name="options">
+    /// 轨迹配置；其中的 <see cref="TracingOptions.Console"/> 决定是否输出到控制台。
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public ConsoleRenderer(IOptions<TracingOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        _tracing = options.Value;
+    }
+
+    /// <summary>
+    /// 获取该来源当前是否启用。
+    /// </summary>
+    /// <remarks>
+    /// 由轨迹配置决定：关闭后不往控制台写轨迹，
+    /// 组合输出目标据此把它排除在外。
+    /// </remarks>
+    public bool IsEnabled => _tracing.Console;
 
     /// <summary>
     /// 活动流：最近一次模型调用已输出的增量文本。

@@ -1,5 +1,6 @@
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
+using ReActAgent.Core;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Resilience;
 
@@ -10,7 +11,7 @@ public sealed class RetryPolicyTests
     [Fact]
     public async Task ExecuteAsync_首次成功_不重试()
     {
-        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero);
+        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }));
         var attempts = 0;
 
         var result = await policy.ExecuteAsync(_ =>
@@ -26,7 +27,7 @@ public sealed class RetryPolicyTests
     [Fact]
     public async Task ExecuteAsync_限流错误_重试后成功()
     {
-        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero);
+        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }));
         var attempts = 0;
 
         var result = await policy.ExecuteAsync<int>(_ =>
@@ -47,7 +48,7 @@ public sealed class RetryPolicyTests
     [Fact]
     public async Task ExecuteAsync_鉴权错误_不重试直接抛出()
     {
-        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero);
+        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }));
         var attempts = 0;
 
         var act = async () => await policy.ExecuteAsync<int>(_ =>
@@ -63,7 +64,7 @@ public sealed class RetryPolicyTests
     [Fact]
     public async Task ExecuteAsync_超过最大重试次数_抛出最后一次异常()
     {
-        var policy = new ExponentialBackoffRetryPolicy(2, TimeSpan.Zero);
+        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 2, RetryBaseDelay = TimeSpan.Zero }));
         var attempts = 0;
 
         var act = async () => await policy.ExecuteAsync<int>(_ =>
@@ -79,7 +80,7 @@ public sealed class RetryPolicyTests
     [Fact]
     public async Task ExecuteAsync_自定义判定返回false_不重试()
     {
-        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero);
+        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }));
         var attempts = 0;
 
         var act = async () => await policy.ExecuteAsync<int>(
@@ -98,7 +99,7 @@ public sealed class RetryPolicyTests
     public async Task ExecuteAsync_发生重试_轨迹记录重试事件()
     {
         var sink = new MemoryTraceSink();
-        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero, trace: sink);
+        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }), trace: sink);
         var attempts = 0;
 
         await policy.ExecuteAsync<int>(_ =>
@@ -121,7 +122,7 @@ public sealed class RetryPolicyTests
     public async Task ExecuteAsync_未发生重试_轨迹无重试事件()
     {
         var sink = new MemoryTraceSink();
-        var policy = new ExponentialBackoffRetryPolicy(3, TimeSpan.Zero, trace: sink);
+        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }), trace: sink);
 
         await policy.ExecuteAsync(_ => Task.FromResult(1));
 

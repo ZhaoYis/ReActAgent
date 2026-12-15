@@ -1,10 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
-using ReActAgent.Core;
 using ReActAgent.Core.Prompting;
-using ReActAgent.Tools.Skills;
 
 namespace ReActAgent.Hosting.Shared.Extensions;
 
@@ -19,20 +16,15 @@ internal static class PromptExtensions
     /// <param name="services">服务集合。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <remarks>
+    /// 技能未启用时技能来源返回空清单，构建器输出的提示词与基础构建器逐字节相同，
+    /// 因此这里不必按配置切换实现。
+    /// </remarks>
     public static IServiceCollection AddSkillAwarePromptBuilder(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // 装饰器在这里显式构造内部构建器，避免自引用。
-        services.Replace(ServiceDescriptor.Singleton<IPromptBuilder>(provider =>
-        {
-            var skillOptions = provider.GetRequiredService<IOptions<SkillOptions>>().Value;
-            var inner = new ReActPromptBuilder(provider.GetRequiredService<IOptions<AgentOptions>>().Value.Mode);
-
-            return skillOptions.Enabled
-                ? new SkillAwarePromptBuilder(inner, provider.GetRequiredService<ISkillProvider>())
-                : inner;
-        }));
+        services.Replace(ServiceDescriptor.Singleton<IPromptBuilder, SkillAwarePromptBuilder>());
 
         return services;
     }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -8,21 +9,29 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// 承载技能相关工具的注册表。
 /// </summary>
-public sealed class SkillToolRegistry : IToolRegistry
+public sealed class SkillToolRegistry : ISharedToolRegistry
 {
     private readonly IReadOnlyList<ITool> _tools;
     private readonly IReadOnlyList<ToolDefinition> _definitions;
 
     /// <summary>
+    /// 使用技能加载工具与技能配置初始化注册表。
+    /// </summary>
+    /// <param name="skillTool">技能加载工具。</param>
+    /// <param name="options">技能配置；未启用技能时注册表为空。</param>
+    /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
+    public SkillToolRegistry(LoadSkillTool skillTool, IOptions<SkillOptions> options)
+        : this(ResolveTools(skillTool, options))
+    {
+    }
+
+    /// <summary>
     /// 使用给定的工具集合初始化注册表。
     /// </summary>
     /// <param name="tools">工具集合；为空表示没有技能工具可用。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="tools"/> 为 <see langword="null"/> 时抛出。</exception>
-    public SkillToolRegistry(IEnumerable<ITool> tools)
+    private SkillToolRegistry(IReadOnlyList<ITool> tools)
     {
-        ArgumentNullException.ThrowIfNull(tools);
-
-        _tools = tools.Where(tool => tool is not null).ToArray();
+        _tools = tools;
         _definitions = _tools
             .Select(tool => new ToolDefinition
             {
@@ -35,6 +44,21 @@ public sealed class SkillToolRegistry : IToolRegistry
                 },
             })
             .ToArray();
+    }
+
+    /// <summary>
+    /// 按技能配置决定注册表收录哪些工具。
+    /// </summary>
+    /// <param name="skillTool">技能加载工具。</param>
+    /// <param name="options">技能配置。</param>
+    /// <returns>启用技能时为技能加载工具，否则为空集合。</returns>
+    /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
+    private static IReadOnlyList<ITool> ResolveTools(LoadSkillTool skillTool, IOptions<SkillOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(skillTool);
+        ArgumentNullException.ThrowIfNull(options);
+
+        return options.Value.Enabled ? [skillTool] : [];
     }
 
     /// <summary>

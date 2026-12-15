@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -21,53 +22,60 @@ public sealed class FileSystemSessionStore : ISessionStore
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _lockStripes = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// 使用默认参数初始化存储。
+    /// 使用会话配置初始化存储。
     /// </summary>
-    /// <param name="rootPath">会话文件的存放目录；不存在时会自动创建。</param>
-    public FileSystemSessionStore(string rootPath)
-        : this(
-            rootPath,
-            maxSessionFileBytes: 5 * 1024 * 1024,
-            timeToLive: TimeSpan.FromHours(24),
-            maxMessagesPerSession: 500,
-            lockTimeout: TimeSpan.FromSeconds(10))
+    /// <param name="options">
+    /// 会话配置；提供存放目录、单文件体积上限、存活时长、单会话消息上限与锁等待上限。
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentException">存放目录为空时抛出。</exception>
+    /// <remarks>
+    /// 存放目录在首次写入时才创建：构造阶段不产生文件系统副作用，
+    /// 未启用文件存储的宿主不会留下空目录。
+    /// </remarks>
+    public FileSystemSessionStore(IOptions<SessionOptions> options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var value = options.Value;
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(value.StoragePath);
+
+        _rootPath = Path.GetFullPath(value.StoragePath);
+        _maxSessionFileBytes = value.MaxSessionFileBytes > 0 ? value.MaxSessionFileBytes : long.MaxValue;
+        _maxMessagesPerSession = value.MaxMessagesPerSession;
+        _timeToLive = value.TimeToLive;
+        _lockTimeout = value.LockTimeout > TimeSpan.Zero
+            ? value.LockTimeout
+            : TimeSpan.FromSeconds(10);
     }
 
     /// <summary>
-    /// 使用给定的参数初始化存储。
+    /// 获取该实现对应的存储方式。
     /// </summary>
-    /// <param name="rootPath">会话文件的存放目录；不存在时会自动创建。</param>
-    /// <param name="maxSessionFileBytes">单个会话文件允许的最大字节数；超出时写入失败。</param>
-    /// <param name="timeToLive">会话存活时长；小于等于零表示永不过期。</param>
-    /// <param name="maxMessagesPerSession">单会话保留的最大消息条数；小于 1 表示不限制。</param>
-    /// <param name="lockTimeout">等待其它进程释放会话锁的最长时间。</param>
-    /// <exception cref="ArgumentException"><paramref name="rootPath"/> 为空时抛出。</exception>
-    public FileSystemSessionStore(
-        string rootPath,
-        long maxSessionFileBytes,
-        TimeSpan timeToLive,
-        int maxMessagesPerSession = 500,
-        TimeSpan? lockTimeout = null)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
-
-        _rootPath = Path.GetFullPath(rootPath);
-        _maxSessionFileBytes = maxSessionFileBytes > 0 ? maxSessionFileBytes : long.MaxValue;
-        _maxMessagesPerSession = maxMessagesPerSession;
-        _timeToLive = timeToLive;
-        _lockTimeout = lockTimeout is { } value && value > TimeSpan.Zero
-            ? value
-            : TimeSpan.FromSeconds(10);
-
-        Directory.CreateDirectory(_rootPath);
-        SessionFilePermissions.RestrictDirectory(_rootPath);
-    }
+    public SessionStorageMode Mode => SessionStorageMode.FileSystem;
 
     /// <summary>
     /// 获取会话文件的存放目录。
     /// </summary>
     public string RootPath => _rootPath;
+    /// <summary>
+    /// 确保存放目录存在且权限受限。
+    /// </summary>
+    /// <remarks>
+    /// 目录权限收紧是安全要求：会话内容可能含敏感信息，
+    /// 因此每次写入前都确认目录已被创建并收紧权限。
+    /// </remarks>
+    private void EnsureRootDirectory()
+    {
+        if (Directory.Exists(_rootPath))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(_rootPath);
+        SessionFilePermissions.RestrictDirectory(_rootPath);
+    }
 
     /// <summary>
     /// 获取指定会话；会话不存在时创建一个空会话。
@@ -224,6 +232,12 @@ public sealed class FileSystemSessionStore : ISessionStore
         ct.ThrowIfCancellationRequested();
 
         var ids = new List<string>();
+
+        // 目录可能尚未创建：没有任何会话写入过时，不应因列举而失败。
+        if (!Directory.Exists(_rootPath))
+        {
+            return ids;
+        }
 
         foreach (var file in Directory.EnumerateFiles(_rootPath, "*.json"))
         {
@@ -407,6 +421,8 @@ public sealed class FileSystemSessionStore : ISessionStore
 
         try
         {
+            EnsureRootDirectory();
+
             await File.WriteAllTextAsync(tempPath, json, ct).ConfigureAwait(false);
             SessionFilePermissions.RestrictFile(tempPath);
 

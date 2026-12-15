@@ -8,11 +8,43 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 基于内存字典的工具注册表。
 /// </summary>
-public sealed class ToolRegistry : IToolRegistry
+public sealed class ToolRegistry : ISharedToolRegistry
 {
     private readonly Dictionary<string, ITool> _tools = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private IReadOnlyList<ToolDefinition>? _cachedDefinitions;
+
+    /// <summary>
+    /// 创建一个空注册表；工具随后通过 <see cref="Register"/> 逐个登记。
+    /// </summary>
+    public ToolRegistry()
+    {
+    }
+
+    /// <summary>
+    /// 使用给定的工具集合初始化注册表。
+    /// </summary>
+    /// <param name="tools">
+    /// 候选工具集合。声明了 <see cref="IToolAvailability"/> 的工具，
+    /// 仅在自身可用时才进入注册表。
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="tools"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="InvalidOperationException">存在同名工具时抛出。</exception>
+    public ToolRegistry(IEnumerable<ITool> tools)
+    {
+        ArgumentNullException.ThrowIfNull(tools);
+
+        foreach (var tool in tools)
+        {
+            if (tool is IToolAvailability availability && !availability.IsAvailable)
+            {
+                // 当前配置下不可用的工具不进清单：模型看不到它，也就不会调用它。
+                continue;
+            }
+
+            Register(tool);
+        }
+    }
 
     /// <summary>
     /// 获取已注册的工具数量。
