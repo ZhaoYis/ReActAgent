@@ -1,6 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using ReActAgent.HttpApi.Agents;
 using ReActAgent.HttpApi.Controllers;
 using ReActAgent.HttpApi.Serialization;
 
@@ -32,8 +30,6 @@ public static class HttpApiServiceCollectionExtensions
         services.AddControllers()
             .AddApplicationPart(typeof(ChatController).Assembly)
             .AddJsonOptions(options => ReActApiJson.Apply(options.JsonSerializerOptions));
-
-        services.TryAddSingleton<IAgentFactory, HttpApiAgentFactory>();
 
         return services;
     }

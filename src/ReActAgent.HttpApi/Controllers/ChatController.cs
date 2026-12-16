@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
-using ReActAgent.HttpApi.Agents;
 using ReActAgent.HttpApi.Contracts;
 using ReActAgent.HttpApi.Sse;
 
@@ -17,18 +16,16 @@ namespace ReActAgent.HttpApi.Controllers;
 [Route("chat")]
 public sealed class ChatController : ControllerBase
 {
-    private readonly IAgentFactory _factory;
+    private IAgent Agent { get; }
 
     /// <summary>
     /// 使用 Agent 工厂初始化控制器。
     /// </summary>
-    /// <param name="factory">按请求创建 Agent 的工厂。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="factory"/> 为 <see langword="null"/> 时抛出。</exception>
-    public ChatController(IAgentFactory factory)
+    public ChatController(IAgent agent)
     {
-        ArgumentNullException.ThrowIfNull(factory);
+        ArgumentNullException.ThrowIfNull(agent);
 
-        _factory = factory;
+        Agent = agent;
     }
 
     /// <summary>
@@ -57,8 +54,7 @@ public sealed class ChatController : ControllerBase
 
         try
         {
-            var agent = _factory.Create();
-            var result = await RunAsync(agent, request, ct).ConfigureAwait(false);
+            var result = await RunAsync(Agent, request, ct).ConfigureAwait(false);
 
             return Ok(SseEventFormatter.ToResponse(result));
         }
@@ -101,7 +97,6 @@ public sealed class ChatController : ControllerBase
 
         var response = Response;
         var channel = Channel.CreateUnbounded<string>();
-        var sink = new SseTraceSink(channel);
 
         // 先把响应头发出：SSE 一旦开始就不能再改状态码。
         response.ContentType = "text/event-stream";
@@ -119,8 +114,7 @@ public sealed class ChatController : ControllerBase
 
         try
         {
-            var agent = _factory.Create(sink);
-            var result = await RunAsync(agent, request, ct).ConfigureAwait(false);
+            var result = await RunAsync(Agent, request, ct).ConfigureAwait(false);
 
             channel.Writer.TryWrite(SseEventFormatter.Format(
                 SseEventFormatter.DoneEvent,
@@ -178,8 +172,8 @@ public sealed class ChatController : ControllerBase
     private static bool IsValidRequest(ChatRequestDto request) =>
         HasDecision(request)
             ? !string.IsNullOrWhiteSpace(request.SessionId)
-                && !string.IsNullOrWhiteSpace(request.InteractionId)
-                && !string.IsNullOrWhiteSpace(request.Decision)
+              && !string.IsNullOrWhiteSpace(request.InteractionId)
+              && !string.IsNullOrWhiteSpace(request.Decision)
             : !string.IsNullOrWhiteSpace(request.Input);
 
     private static bool HasDecision(ChatRequestDto request) =>
