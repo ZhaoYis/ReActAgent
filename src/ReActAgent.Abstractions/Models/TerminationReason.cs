@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Termination;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 标识循环终止的原因。

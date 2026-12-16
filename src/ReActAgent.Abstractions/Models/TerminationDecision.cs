@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Termination;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 表示一次终止判定的结果。

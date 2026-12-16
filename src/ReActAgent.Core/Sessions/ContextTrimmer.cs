@@ -39,7 +39,7 @@ public static class ContextTrimmer
     {
         ArgumentNullException.ThrowIfNull(estimator);
 
-        return TrimBySize(messages, maxTokens, message => estimator.EstimateMessage(message));
+        return TrimBySize(messages, maxTokens, estimator.EstimateMessage);
     }
 
     /// <summary>

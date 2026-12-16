@@ -46,7 +46,7 @@ public sealed class SessionStoreFactory : ISessionStoreFactory
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(options);
 
-        _candidates = candidates.Where(candidate => candidate is not null).ToArray();
+        _candidates = candidates.Where(candidate => true).ToArray();
         _options = options;
         _model = model;
         _trace = trace;

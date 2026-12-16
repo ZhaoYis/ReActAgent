@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Options;
+using ReActAgent.Abstractions;
+using ReActAgent.Abstractions.Models;
 
 namespace ReActAgent.Core.Termination;
 

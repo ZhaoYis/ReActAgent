@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Reasoning;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 标识一次推理的产出类型。

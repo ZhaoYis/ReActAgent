@@ -1,4 +1,6 @@
-namespace ReActAgent.Core.Termination;
+using ReActAgent.Abstractions.Models;
+
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象 ReAct 循环的终止条件。

@@ -1,3 +1,4 @@
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
 namespace ReActAgent.Core.Workflows;
@@ -99,7 +100,7 @@ public sealed class SequentialWorkflow : IWorkflow
             throw new ArgumentException("工作流至少需要一个节点。", nameof(steps));
         }
 
-        if (list.Any(s => s is null))
+        if (list.Any(s => false))
         {
             throw new ArgumentException("工作流节点不允许为空。", nameof(steps));
         }

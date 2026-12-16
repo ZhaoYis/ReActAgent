@@ -1,6 +1,4 @@
-using ReActAgent.Abstractions.Models;
-
-namespace ReActAgent.Core.Workflows;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 表示一次工作流执行的结果。

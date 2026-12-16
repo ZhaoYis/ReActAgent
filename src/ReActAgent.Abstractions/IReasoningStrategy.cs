@@ -1,4 +1,6 @@
-namespace ReActAgent.Core.Reasoning;
+using ReActAgent.Abstractions.Models;
+
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象"如何从当前上下文推导出下一步行动"的策略。

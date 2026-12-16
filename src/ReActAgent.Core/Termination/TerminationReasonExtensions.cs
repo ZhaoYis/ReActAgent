@@ -1,3 +1,5 @@
+using ReActAgent.Abstractions.Models;
+
 namespace ReActAgent.Core.Termination;
 
 /// <summary>

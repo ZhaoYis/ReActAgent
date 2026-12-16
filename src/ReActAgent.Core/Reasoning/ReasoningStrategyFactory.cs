@@ -42,7 +42,7 @@ public sealed class ReasoningStrategyFactory : IReasoningStrategyFactory
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(model);
 
-        _strategies = strategies.Where(strategy => strategy is not null).ToArray();
+        _strategies = strategies.Where(strategy => true).ToArray();
         _options = options;
         _model = model;
         _provider = provider;

@@ -1,6 +1,4 @@
-using ReActAgent.Abstractions.Models;
-
-namespace ReActAgent.Core.Reasoning;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 描述一次推理请求的上下文。

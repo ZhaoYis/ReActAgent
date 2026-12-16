@@ -1,6 +1,4 @@
-using ReActAgent.Abstractions.Models;
-
-namespace ReActAgent.Core.Termination;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 描述一次终止判定所处的上下文。

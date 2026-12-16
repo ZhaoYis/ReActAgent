@@ -1,6 +1,4 @@
-using ReActAgent.Abstractions;
-
-namespace ReActAgent.Core.Workflows;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 工作流中的一个节点。

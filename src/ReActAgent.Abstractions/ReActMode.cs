@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Reasoning;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 指定 ReAct 循环采用哪种推理模式。

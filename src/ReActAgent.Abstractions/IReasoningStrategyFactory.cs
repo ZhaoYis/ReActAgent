@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Reasoning;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象按推理模式挑选策略的工厂。

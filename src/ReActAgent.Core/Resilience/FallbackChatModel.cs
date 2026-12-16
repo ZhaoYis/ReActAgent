@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ReActAgent.Abstractions;
@@ -32,7 +33,7 @@ public sealed class FallbackChatModel : IChatModel
             throw new ArgumentException("故障转移至少需要一个模型客户端。", nameof(models));
         }
 
-        if (_models.Any(m => m is null))
+        if (_models.Any(m => false))
         {
             throw new ArgumentNullException(nameof(models), "模型序列中不允许出现空元素。");
         }
@@ -98,7 +99,7 @@ public sealed class FallbackChatModel : IChatModel
     /// </remarks>
     public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
         ChatRequest request,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        [EnumeratorCancellation] CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 

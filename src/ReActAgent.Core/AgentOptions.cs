@@ -1,3 +1,4 @@
+using ReActAgent.Abstractions;
 using ReActAgent.Core.Reasoning;
 
 namespace ReActAgent.Core;

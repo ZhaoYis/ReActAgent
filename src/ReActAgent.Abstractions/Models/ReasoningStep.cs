@@ -1,6 +1,4 @@
-using ReActAgent.Abstractions.Models;
-
-namespace ReActAgent.Core.Reasoning;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 表示一次推理的产出。

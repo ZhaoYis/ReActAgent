@@ -1,4 +1,6 @@
-namespace ReActAgent.Core.Workflows;
+using ReActAgent.Abstractions.Models;
+
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象多代理编排。
