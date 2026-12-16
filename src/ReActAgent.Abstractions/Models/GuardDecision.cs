@@ -1,4 +1,4 @@
-namespace ReActAgent.Core.Execution;
+namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
 /// 表示一次工具调用的放行判定结果。

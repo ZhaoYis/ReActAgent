@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
+using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Sessions;

@@ -1,7 +1,6 @@
-using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
-namespace ReActAgent.Core.Execution;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象一次工具调用是否允许执行的判定。

@@ -27,7 +27,7 @@ public sealed class CompositeTraceSink : ITraceSink
         ArgumentNullException.ThrowIfNull(sinks);
 
         // 未启用的来源不汇入：是否输出是来源自己的配置，组合层只负责取舍。
-        _sinks = sinks.Where(sink => sink is not null && sink.IsEnabled).ToArray();
+        _sinks = sinks.Where(sink => sink.IsEnabled).ToArray();
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     }
 

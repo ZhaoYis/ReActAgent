@@ -1,6 +1,7 @@
+using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
-namespace ReActAgent.Abstractions;
+namespace ReActAgent.Core.Execution;
 
 /// <summary>
 /// 什么都不做的钩子实现，用作默认装配。

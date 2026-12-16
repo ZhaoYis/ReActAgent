@@ -1,6 +1,6 @@
 using ReActAgent.Abstractions.Models;
 
-namespace ReActAgent.Core.Execution;
+namespace ReActAgent.Abstractions;
 
 /// <summary>
 /// 抽象解析并执行工具调用的能力。
