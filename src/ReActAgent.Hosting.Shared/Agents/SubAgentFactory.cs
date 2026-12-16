@@ -92,7 +92,7 @@ internal sealed class SubAgentFactory
         _retryPolicy = retryPolicy;
         _promptBuilder = promptBuilder;
         _options = options;
-        _toolSources = toolSources.Where(source => source is not null).ToArray();
+        _toolSources = toolSources.Where(source => true).ToArray();
         _trace = trace;
         _guard = guard;
         _executionOptions = executionOptions;
