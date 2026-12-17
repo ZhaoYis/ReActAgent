@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
@@ -19,6 +20,8 @@ public static class ServiceCollectionExtensions
     /// <remarks>
     /// 注册后可通过 <see cref="IModelProvider"/> 解析提供方，
     /// 或直接注入 <see cref="Abstractions.IChatModel"/> 获取默认模型客户端。
+    /// <para>端口一律以 <c>TryAdd</c> 方式登记：宿主若自行注册了
+    /// <see cref="IModelProvider"/> 或 <see cref="IChatModel"/>，则优先使用宿主的实现。</para>
     /// </remarks>
     public static IServiceCollection AddOpenAiChatModel(
         this IServiceCollection services,
@@ -36,11 +39,11 @@ public static class ServiceCollectionExtensions
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });
 
-        services.AddSingleton<IModelProvider, OpenAiModelProvider>();
+        services.TryAddSingleton<IModelProvider, OpenAiModelProvider>();
 
         // 主模型客户端：协议配置按模型实例不同（备用模型有各自的连接参数），
         // 无法用容器的单例选项表达，因此在注册处构造。
-        services.AddSingleton<IChatModel>(provider =>
+        services.TryAddSingleton<IChatModel>(provider =>
         {
             var factory = provider.GetRequiredService<IHttpClientFactory>();
             OpenAiOptions options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
@@ -80,7 +83,7 @@ public static class ServiceCollectionExtensions
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });
 
-        services.AddSingleton<IEmbeddingModel, OpenAiEmbeddingModel>();
+        services.TryAddSingleton<IEmbeddingModel, OpenAiEmbeddingModel>();
 
         return services;
     }
