@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -11,6 +12,7 @@ public sealed class SubAgentRegistry : ISubAgentRegistry
 {
     private readonly IReadOnlyDictionary<string, Func<IAgent>> _factories;
     private readonly IReadOnlyList<SubAgentInfo> _infos;
+    private readonly ConcurrentDictionary<string, IAgent> _instances = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// 使用给定的注册项初始化注册表。
@@ -60,10 +62,14 @@ public sealed class SubAgentRegistry : ISubAgentRegistry
     /// 按名字解析子代理。
     /// </summary>
     /// <param name="name">子代理名称；忽略大小写。</param>
-    /// <returns>子代理实例；首次解析时才创建。</returns>
+    /// <returns>子代理实例；同一注册表内按名字缓存，首次解析时创建。</returns>
     /// <exception cref="Abstractions.Exceptions.ToolNotFoundException">
     /// 名字未登记时抛出。
     /// </exception>
+    /// <remarks>
+    /// 实例按名字缓存：一次请求内多次委派同一个子代理拿到的是同一个实例，
+    /// 子代理内部的状态不会因为重复委派而丢失。
+    /// </remarks>
     public IAgent Resolve(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -73,8 +79,9 @@ public sealed class SubAgentRegistry : ISubAgentRegistry
             throw new ToolNotFoundException($"未找到子代理 '{name}'。可用子代理：{DescribeAvailable()}。");
         }
 
-        return factory()
-            ?? throw new ToolNotFoundException($"子代理 '{name}' 的工厂没有返回实例。");
+        return _instances.GetOrAdd(
+            name,
+            _ => factory() ?? throw new ToolNotFoundException($"子代理 '{name}' 的工厂没有返回实例。"));
     }
 
     /// <summary>

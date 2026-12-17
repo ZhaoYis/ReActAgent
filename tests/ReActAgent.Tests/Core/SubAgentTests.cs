@@ -249,6 +249,24 @@ public sealed class SubAgentTests
     }
 
     [Fact]
+    public void 子代理注册表_同一名字重复解析_返回同一实例()
+    {
+        var created = 0;
+        var registry = new SubAgentRegistry(
+            [new SubAgentRegistration("researcher", "负责检索", () =>
+            {
+                created++;
+                return CreateStubAgent();
+            })]);
+
+        var first = registry.Resolve("researcher");
+        var second = registry.Resolve("researcher");
+
+        second.Should().BeSameAs(first);
+        created.Should().Be(1);
+    }
+
+    [Fact]
     public void 子代理注册表_解析不存在的名字_抛出工具未找到异常()
     {
         var registry = new SubAgentRegistry([]);
