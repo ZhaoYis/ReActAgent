@@ -10,7 +10,6 @@ using ReActAgent.Abstractions;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
-using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Soul;
 using ReActAgent.Hosting.Shared;

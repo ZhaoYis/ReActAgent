@@ -1,8 +1,9 @@
+using ReActAgent.Core.Execution;
+
 namespace ReActAgent.Tests.Core;
 
 using ReActAgent.Core;
 using ReActAgent.Core.Observability;
-using ReActAgent.Core.Prompting;
 using ReActAgent.Core.Resilience;
 
 /// <summary>

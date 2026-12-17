@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
 
-namespace ReActAgent.Core.Prompting;
+namespace ReActAgent.Core.Execution;
 
 /// <summary>
 /// 默认的系统提示词构建器。
