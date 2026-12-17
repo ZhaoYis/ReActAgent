@@ -38,7 +38,7 @@ public sealed class SubAgentToolRegistry : ISubToolRegistry
     /// 获取已注册工具的定义集合。
     /// </summary>
     /// <remarks>
-    /// 定义在构造时固定，之后不再变化，因此可以安全地重复读取。
+    /// 定义在构造时固定，可以安全地重复读取。
     /// </remarks>
     public IReadOnlyList<ToolDefinition> Definitions =>
     [

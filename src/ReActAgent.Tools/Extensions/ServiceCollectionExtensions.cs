@@ -69,7 +69,7 @@ public static class ServiceCollectionExtensions
     /// <para>技能未启用时，<see cref="ISkillProvider"/> 返回空清单，
     /// <see cref="SkillToolRegistry"/> 为空注册表——模型看不到任何技能工具，
     /// 提示词也不会出现技能清单。</para>
-    /// <para>技能来源在首次解析时扫描目录并缓存，因此目录内容在进程生命周期内不变。</para>
+    /// <para>技能来源在首次解析时扫描目录并缓存，目录内容在进程生命周期内不变。</para>
     /// </remarks>
     public static IServiceCollection AddSkills(
         this IServiceCollection services,

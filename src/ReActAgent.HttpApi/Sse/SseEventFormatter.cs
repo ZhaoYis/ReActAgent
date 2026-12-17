@@ -29,7 +29,7 @@ public static class SseEventFormatter
     /// 序列化选项：与同步响应共用同一份约定。
     /// </summary>
     /// <remarks>
-    /// 不转义非 ASCII 是为了中文内容在 SSE 里保持可读；
+    /// 非 ASCII 字符不转义，中文内容在 SSE 里保持可读。
     /// 代价是按字节计的长度会变大，对 SSE 无影响。
     /// </remarks>
     private static readonly JsonSerializerOptions SerializerOptions = ReActApiJson.CreateOptions();

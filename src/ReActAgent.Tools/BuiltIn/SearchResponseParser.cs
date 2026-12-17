@@ -46,7 +46,7 @@ public static class SearchResponseParser
             var url = ReadString(item, "url", "link", "href");
             var snippet = ReadString(item, "content", "snippet", "description", "text");
 
-            // 标题与链接至少要有一个，否则对模型没有意义。
+            // 标题与链接至少要有一个。
             if (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(url))
             {
                 continue;

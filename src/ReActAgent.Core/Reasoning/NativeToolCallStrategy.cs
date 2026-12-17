@@ -129,8 +129,7 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
     /// </summary>
     /// <returns>格式约束；未配置或配置无效时返回 <see langword="null"/>。</returns>
     /// <remarks>
-    /// schema 文本解析失败时只放弃该约束、不让整轮请求失败：
-    /// 结构化输出是增强项，不值得因此中断一次正常推理。
+    /// schema 文本解析失败时只放弃该约束，不让整轮请求失败。
     /// </remarks>
     private ResponseFormat? BuildResponseFormat()
     {
@@ -175,8 +174,7 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
             ? ReasoningStep.Action(toolCalls, usage: usage)
             : string.IsNullOrWhiteSpace(content)
                 // 既没有工具调用也没有任何文本：模型没有产出可执行的东西。
-                // 按协议解析失败处理，交由 Agent 回填格式纠正提示，
-                // 而不是把空字符串当成最终答案静默收敛。
+                // 按协议解析失败处理，交由 Agent 回填格式纠正提示。
                 ? ReasoningStep.Unknown(usage: usage)
                 : ReasoningStep.Final(content, usage: usage);
 }

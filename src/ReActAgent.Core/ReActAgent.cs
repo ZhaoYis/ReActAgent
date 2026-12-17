@@ -221,7 +221,7 @@ public sealed class ReActAgent : AgentBase
             if (TryFindPendingInteraction(step.ToolCalls, results, out var pendingCall, out var interaction))
             {
                 // 挂起必须可恢复：没有会话就没有地方存放挂起状态。
-                // 因此在挂起时补建一个会话，把本轮历史与挂起信息一起落盘。
+                // 挂起时补建一个会话，把本轮历史与挂起信息一起落盘。
                 await EnsureResumableSessionAsync(scope, token).ConfigureAwait(false);
                 if (scope.SessionId is null)
                 {
@@ -321,8 +321,7 @@ public sealed class ReActAgent : AgentBase
             }
         }
 
-        // 迭代上限以异常收敛，但已产生的对话仍要落盘：
-        // 否则用户这一轮的输入与中间过程在会话里凭空消失。
+        // 迭代上限以异常收敛，但已产生的对话仍要落盘。
         await CommitSessionAsync(scope, token).ConfigureAwait(false);
 
         throw new MaxIterationsExceededException(Options.MaxIterations, steps);
@@ -372,7 +371,7 @@ public sealed class ReActAgent : AgentBase
     /// <returns>表示异步操作的任务。</returns>
     /// <remarks>
     /// 挂起状态只存在于会话里：没有会话时挂起信息无处存放，任务将无法恢复。
-    /// 因此这里在必要时补建一个会话，并把标识回写到上下文，
+    /// 这里在必要时补建一个会话，并把标识回写到上下文，
     /// 宿主可据此用 <c>ResumeAsync</c> 续跑。
     /// </remarks>
     private async Task EnsureResumableSessionAsync(AgentRunContext scope, CancellationToken ct)

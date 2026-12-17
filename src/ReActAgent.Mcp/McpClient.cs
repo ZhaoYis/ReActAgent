@@ -128,8 +128,7 @@ public sealed class McpClient : IAsyncDisposable
         }
         catch (Exception ex) when (ex is HttpRequestException or ClientTransportClosedException or IOException or TimeoutException)
         {
-            // TimeoutException 是 SDK 在初始化超时时抛出的，同样归一为 McpException，
-            // 否则调用方要同时处理两种异常类型。
+            // TimeoutException 是 SDK 在初始化超时时抛出的，同样归一为 McpException。
             throw new McpException(
                 $"MCP 服务器 {_serverName} 连接失败：{ex.Message}",
                 ex,
@@ -188,8 +187,8 @@ public sealed class McpClient : IAsyncDisposable
 
             if (result.IsError is true)
             {
-                // 服务端把失败表达在结果里而不是异常里：转成异常，
-                // 让执行器按"错误观测"回喂模型，而不是把失败当成正常输出。
+                // 服务端把失败表达在结果里：转成异常，
+                // 让执行器按"错误观测"回喂模型。
                 throw new McpException(
                     $"MCP 服务器 {_serverName} 的工具 {toolName} 返回失败：{text}",
                     _serverName);

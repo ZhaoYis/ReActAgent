@@ -114,7 +114,7 @@ public sealed class SummarizingSessionStore : ISessionStore
             return updated;
         }
 
-        // 压缩会整体替换消息列表，因此必须确认会话在压缩期间没有被其它任务改过：
+        // 压缩会整体替换消息列表，因此先确认会话在压缩期间没有被其它任务改过：
         // 版本（UpdatedAt）不一致时放弃本次压缩，宁可让会话多留一段历史，
         // 也不能把并发写入的消息整段覆盖掉。
         return await _inner.UpdateAsync(
@@ -198,8 +198,7 @@ public sealed class SummarizingSessionStore : ISessionStore
             EmitSummaryEvent(session.SessionId, older.Count, summary);
         }
 
-        // "摘要与原文并存"：默认不保留原文（否则压缩失去意义），
-        // 需要复核摘要是否失真时可开启，代价是上下文体积回升。
+        // 默认不保留原文；需要复核摘要是否失真时可开启，代价是上下文体积回升。
         if (_keepOriginalMessages)
         {
             compressed.AddRange(older);

@@ -54,7 +54,7 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // 文本协议下工具清单写在系统提示词里，因此请求体不再携带 tools 字段。
+        // 文本协议下工具清单写在系统提示词里，请求体不携带 tools 字段。
         var request = new ChatRequest
         {
             Messages = InstructionMerger.Merge(context.Messages, context.Instruction),

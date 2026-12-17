@@ -311,7 +311,7 @@ public abstract class AgentBase : IAgent
     /// <param name="scope">本次任务的消息范围。</param>
     /// <param name="message">要追加的消息。</param>
     /// <remarks>
-    /// 消息历史由基类持有：派生类只经此入口追加，避免直接改动基类拥有的集合。
+    /// 消息历史由基类持有：派生类只经此入口追加。
     /// </remarks>
     protected void AppendMessage(AgentRunContext scope, ChatMessage message)
     {
@@ -511,7 +511,7 @@ public abstract class AgentBase : IAgent
     /// <returns>裁剪后的消息视图。</returns>
     /// <remarks>
     /// 字符预算与 token 预算同时生效：两条预算都只丢弃完整回合，
-    /// 因此叠加执行后消息序列仍满足协议要求。
+    /// 叠加执行后消息序列仍满足协议要求。
     /// </remarks>
     protected IReadOnlyList<ChatMessage> TrimContext(IReadOnlyList<ChatMessage> messages)
     {

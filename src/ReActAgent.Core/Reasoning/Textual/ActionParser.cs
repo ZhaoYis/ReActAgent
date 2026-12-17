@@ -12,8 +12,7 @@ internal static class ActionParser
     /// 序列化纯文本参数时使用的选项。
     /// </summary>
     /// <remarks>
-    /// 默认的 JSON 编码器会把非 ASCII 字符转义成 \uXXXX，
-    /// 对模型而言这种参数既不可读也不必要，因此关闭该转义。
+    /// 默认的 JSON 编码器会把非 ASCII 字符转义成 \uXXXX，此处关闭该转义。
     /// </remarks>
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -78,7 +77,7 @@ internal static class ActionParser
     /// <remarks>
     /// 归一化规则：合法 JSON 对象原样保留；其他 JSON 字面量（数字、字符串、数组）
     /// 包装为 <c>{"input": ...}</c>；纯文本包装为 <c>{"input": "文本"}</c>。
-    /// 这样既能兼容"参数为对象的常规写法"，也能兼容"参数为单值的老式写法"。
+    /// 参数兼容对象写法与单值写法。
     /// </remarks>
     private static string NormalizeInput(string? raw)
     {
@@ -121,8 +120,7 @@ internal static class ActionParser
     /// <param name="text">原始文本。</param>
     /// <returns>去除代码块标记后的文本。</returns>
     /// <remarks>
-    /// 部分模型习惯把 JSON 包在代码块里，必须容忍这种输出，
-    /// 否则参数会被解析成一串带反引号的非法 JSON。
+    /// 部分模型习惯把 JSON 包在代码块里，容忍这种输出。
     /// </remarks>
     private static string StripCodeFence(string text)
     {

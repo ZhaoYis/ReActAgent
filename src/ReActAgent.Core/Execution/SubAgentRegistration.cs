@@ -8,9 +8,7 @@ namespace ReActAgent.Core.Execution;
 /// <param name="Name">子代理名称，全局唯一。</param>
 /// <param name="Description">子代理的职责说明；会拼进委派工具的描述，供模型选择。</param>
 /// <param name="Factory">
-/// 子代理实例的工厂。
-/// 用工厂而不是现成实例，是为了让宿主在容器构建完成后再创建子代理
-/// （子代理需要模型客户端等容器里的依赖）。
+/// 子代理实例的工厂；它在容器构建完成后才被调用。
 /// 依赖必须由组合根在创建注册项时绑定，注册表本身不持有服务提供者。
 /// </param>
 public sealed record SubAgentRegistration(string Name, string Description, Func<IAgent> Factory)

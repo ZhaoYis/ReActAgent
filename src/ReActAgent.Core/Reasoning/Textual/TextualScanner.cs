@@ -11,8 +11,7 @@ internal static partial class TextualScanner
     /// 匹配行首协议关键字。
     /// </summary>
     /// <remarks>
-    /// 备选顺序中 <c>Action Input</c> 必须排在 <c>Action</c> 之前，
-    /// 否则多词关键字会被前缀先匹配掉。
+    /// 备选顺序中 <c>Action Input</c> 必须排在 <c>Action</c> 之前。
     /// </remarks>
     [GeneratedRegex(
         @"^\s*(?<kw>Thought|Action\s+Input|Action|Observation|Final\s+Answer)\s*:\s*(?<val>.*)$",

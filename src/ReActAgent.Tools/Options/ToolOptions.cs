@@ -149,8 +149,7 @@ public sealed class ToolOptions
     /// <remarks>
     /// <para>列表为空时（默认）沿用 <see cref="ShellCommandBlacklist"/> 的黑名单语义。</para>
     /// <para>列表非空时启用**允许列表模式**：只有名单内的命令名可以执行，
-    /// 黑名单让位于这份显式授权。此时命令是否危险完全由名单决定，
-    /// 因此需要多严有多严——参数层面的破坏性用法也挡得住。</para>
+    /// 黑名单让位于这份显式授权；命令是否危险完全由名单决定。</para>
     /// <para>命令名按不含目录的文件名匹配，忽略大小写。</para>
     /// </remarks>
     public IList<string> ShellAllowedCommands { get; } = [];

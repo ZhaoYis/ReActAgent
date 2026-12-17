@@ -67,7 +67,7 @@ internal static class McpContentExtractor
                 break;
 
             // Sampling 相关的工具调用/结果块在协议 2026-07-28 已废弃，
-            // SDK 将其标记为过时并禁止引用，因此统一落入默认分支。
+            // SDK 禁止引用，统一落入默认分支。
 
             default:
                 parts.Add($"[不支持的内容块:{block.Type}]");

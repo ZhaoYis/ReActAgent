@@ -43,7 +43,7 @@ public sealed record ReasoningStep
     /// </summary>
     /// <remarks>
     /// 首字延迟从请求发出计到首个增量到达，是区分"服务端慢"与"模型思考久"的关键指标。
-    /// 测不到时必须留空而不是估算。
+    /// 测不到时留空。
     /// </remarks>
     public TimeSpan? TimeToFirstToken { get; init; }
 

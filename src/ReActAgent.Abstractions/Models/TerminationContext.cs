@@ -33,7 +33,7 @@ public sealed record TerminationContext
     /// 获取当前连续发生错误的工具调用次数。
     /// </summary>
     /// <remarks>
-    /// 一次成功的工具调用会把该计数清零，因此它反映的是"连续失败"而非"累计失败"。
+    /// 一次成功的工具调用会把该计数清零，因此它反映的是"连续失败"。
     /// </remarks>
     public int ConsecutiveErrors { get; init; }
 }

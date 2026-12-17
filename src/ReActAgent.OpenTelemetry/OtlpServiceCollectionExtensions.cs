@@ -18,8 +18,7 @@ public static class OtlpServiceCollectionExtensions
     /// <param name="configure">用于配置 <see cref="OtlpTraceOptions"/> 的委托。</param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
-    /// <para>默认不注册实现：导出依赖外部后端，
-    /// 不应因为装了库就自动把轨迹发出去。</para>
+    /// <para>默认不注册实现：导出依赖外部后端，启用导出须显式调用本方法。</para>
     /// <para>启用后可通过 <see cref="ITraceSink"/> 解析导出目标；
     /// 宿主也可以把它与其它输出目标组合成 <c>CompositeTraceSink</c>。</para>
     /// </remarks>

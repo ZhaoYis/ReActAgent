@@ -98,8 +98,7 @@ public sealed class AgentOptions
     /// <remarks>
     /// <para>用于在轨迹里区分“这条记录是谁产生的”：多代理场景下，
     /// 主代理与子代理的记录进入同一条流，没有名字就无法归属。</para>
-    /// <para>留空表示不命名：主代理默认如此，既有轨迹文件的形态因此不变。
-    /// 子代理通常取自己的注册名。</para>
+    /// <para>留空表示不命名：主代理默认如此，子代理通常取自己的注册名。</para>
     /// </remarks>
     public string? AgentName { get; set; }
 
@@ -213,9 +212,7 @@ public sealed class AgentOptions
     /// <remarks>
     /// <para>用于“派生一份配置再改几个字段”的场景：例如子代理继承主 Agent 的全部参数，
     /// 只单独覆盖系统提示词。</para>
-    /// <para>逐字段复制而不是共享引用：否则派生方改动集合会影响原件。
-    /// 这一点很重要——手抄字段的写法每加一个字段就会漏一个，
-    /// 新增项静默不生效比报错更难发现。</para>
+    /// <para>逐字段复制，不共享集合引用：派生方改动集合不会影响原件。</para>
     /// </remarks>
     public AgentOptions Clone() => new()
     {

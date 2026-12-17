@@ -133,8 +133,7 @@ public sealed class CommandLineOptions
     /// <returns>解析出的推理模式；名称非法时返回 <see langword="null"/>。</returns>
     /// <remarks>
     /// 命令行使用短名 <c>native</c>，而枚举成员叫 <c>NativeToolCall</c>，
-    /// 直接用 <c>Enum.TryParse</c> 会解析失败——必须显式映射，
-    /// 否则帮助信息里写着的 <c>--mode native</c> 根本不可用。
+    /// 必须显式映射。
     /// </remarks>
     public static ReActMode? ParseMode(string? value)
     {

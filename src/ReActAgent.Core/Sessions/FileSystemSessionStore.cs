@@ -63,8 +63,8 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// 确保存放目录存在且权限受限。
     /// </summary>
     /// <remarks>
-    /// 目录权限收紧是安全要求：会话内容可能含敏感信息，
-    /// 因此每次写入前都确认目录已被创建并收紧权限。
+    /// 目录权限收紧是安全要求：会话内容可能含敏感信息。
+    /// 每次写入前都确认目录已被创建并收紧权限。
     /// </remarks>
     private void EnsureRootDirectory()
     {
@@ -330,8 +330,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     {
         var path = Path.GetFullPath(Path.Combine(_rootPath, BuildFileName(sessionId)));
 
-        // 文件名完全由本类生成，这里再做一次前缀校验：
-        // 任何拼接环节被改动都能被这一行挡住，而不是把文件写到目录之外。
+        // 文件名完全由本类生成，这里再做一次前缀校验：拒绝落到目录之外的路径。
         if (!path.StartsWith(_rootPath + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         {
             throw new SessionStorageException($"会话 {sessionId} 的存储路径超出了存储目录范围。")
@@ -450,7 +449,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     private async Task<IDisposable> AcquireLockAsync(string sessionId, CancellationToken ct)
     {
         // 进程内先串行化：同进程内的并发更新根本不需要走文件锁。
-        // 用信号量而不是 Monitor：Monitor 绑定线程，await 之后线程可能已变。
+        // 用信号量而非 Monitor：Monitor 绑定线程，await 之后线程可能已变。
         var gate = _lockStripes.GetOrAdd(sessionId, static _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct).ConfigureAwait(false);
 

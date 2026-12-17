@@ -18,8 +18,7 @@ public static class HttpApiServiceCollectionExtensions
     /// <para>宿主仍需自行注册模型客户端、工具与 Agent 引擎
     /// （<c>AddOpenAiChatModel</c>、<c>AddBuiltInTools</c>、<c>AddReActAgent</c>），
     /// 本方法只补上"按请求创建 Agent"与"映射控制器"这一层。</para>
-    /// <para>配置驱动的默认护栏已由 <c>AddReActAgent</c> 注册，API 层不再单独装配，
-    /// 因此不会成为绕过关键词拦截与输出长度限制的后门。</para>
+    /// <para>配置驱动的默认护栏已由 <c>AddReActAgent</c> 注册，API 层不重复装配。</para>
     /// <para>控制器程序集被显式登记为应用部件：宿主入口程序集不同时，
     /// 依赖上下文推断可能找不到控制器。</para>
     /// </remarks>

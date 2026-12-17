@@ -37,7 +37,7 @@ internal static class InstructionMerger
             return merged;
         }
 
-        // 没有系统消息时新建一条：指令必须落在最前面，否则模型会把它当成用户输入。
+        // 没有系统消息时新建一条：指令必须落在最前面。
         var result = new List<ChatMessage>(messages.Count + 1)
         {
             ChatMessage.System(instruction),

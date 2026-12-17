@@ -228,7 +228,7 @@ internal static class Program
     /// <remarks>
     /// 人工确认：只有在交互式终端里才注册控制台确认器。
     /// 输入被重定向（管道、CI）时读 stdin 会立刻返回空内容，判定结果不可预期，
-    /// 因此这种情况下继续沿用默认的"一律拒绝"实现。
+    /// 此时沿用默认的"一律拒绝"实现。
     /// </remarks>
     private static void AddConsoleConfirmationProvider(IServiceCollection services, IConfiguration configuration)
     {
@@ -245,8 +245,7 @@ internal static class Program
 
         if (Console.IsInputRedirected)
         {
-            // 非交互环境下危险工具会被直接拒绝，必须提前说清楚，
-            // 否则用户只会看到"工具未获确认"却不知道原因。
+            // 非交互环境下危险工具会被直接拒绝，提前说清楚。
             Console.WriteLine("提示：已启用危险操作人工确认，但当前输入被重定向（非交互终端），");
             Console.WriteLine("      有副作用的工具调用会被直接拒绝。需要执行时请在交互式终端运行，");
             Console.WriteLine("      或在配置中设置 Approval:RequireApproval=false 关闭审批。");

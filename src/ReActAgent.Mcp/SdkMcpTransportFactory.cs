@@ -79,7 +79,7 @@ internal sealed class SdkMcpTransportFactory : IMcpTransportFactory
         }
 
         // 只允许 http/https：SDK 内部只支持这两种协议，
-        // 让别的协议在这里失败可以给出可读的错误，而不是让 SDK 抛裸异常。
+        // 其它协议在这里以可读的错误失败。
         if (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps)
         {
             throw new McpException(

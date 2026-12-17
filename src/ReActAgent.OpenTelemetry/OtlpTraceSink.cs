@@ -100,11 +100,11 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
     /// </summary>
     /// <param name="delta">内容增量片段。</param>
     /// <remarks>
-    /// 内容增量粒度太细，导出只会淹没观测数据，因此不导出。
+    /// 内容增量不导出：粒度太细，会淹没观测数据。
     /// </remarks>
     public void OnContentDelta(string delta)
     {
-        // 内容增量粒度太细，导出只会淹没观测数据。
+        // 内容增量不导出。
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
     /// 序列化选项。
     /// </summary>
     /// <remarks>
-    /// OTLP 的 JSON 字段名是 lowerCamelCase，因此启用 camelCase 命名策略。
+    /// OTLP 的 JSON 字段名是 lowerCamelCase。
     /// </remarks>
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {

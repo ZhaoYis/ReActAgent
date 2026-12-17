@@ -37,8 +37,8 @@ internal static class PathSafety
     /// <remarks>
     /// <para>做法是：从最深的、确实存在的祖先目录开始，沿符号链接链向上解析，
     /// 再把尚未存在的部分按原顺序拼回去。</para>
-    /// <para>这样既能识别"目录内的链接指向根目录外"，又不会因为系统目录本身
-    /// （例如 macOS 的 /tmp 是 /private/tmp 的链接）而误判合法路径。</para>
+    /// <para>这样能识别"目录内的链接指向根目录外"，
+    /// 也不会因为系统目录本身（例如 macOS 的 /tmp 是 /private/tmp 的链接）而误判合法路径。</para>
     /// </remarks>
     public static string ResolveRealPath(string path)
     {

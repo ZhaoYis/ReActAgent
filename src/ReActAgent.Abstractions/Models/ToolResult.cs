@@ -22,8 +22,7 @@ public sealed record ToolResult
     /// 获取本次执行是否失败。
     /// </summary>
     /// <remarks>
-    /// 失败的结果同样会回填给模型，构成 ReAct 的自我纠正闭环，
-    /// 因此执行失败不应抛出异常，而应返回 <see cref="IsError"/> 为 <see langword="true"/> 的结果。
+    /// 失败的结果同样会回填给模型，因此执行失败应返回 <see cref="IsError"/> 为 <see langword="true"/> 的结果，而不是抛出异常。
     /// </remarks>
     public bool IsError { get; init; }
 

@@ -11,8 +11,7 @@ internal static class ThoughtParser
     /// <param name="segments">协议段落序列。</param>
     /// <returns>思考文本；模型未产出思考时返回 <see langword="null"/>。</returns>
     /// <remarks>
-    /// 取最后一次而非第一次：模型可能先思考再修正，
-    /// 与其行动直接相关的往往是最后一次思考。
+    /// 取最后一次而非第一次：模型可能先思考再修正。
     /// </remarks>
     public static string? Parse(IReadOnlyList<TextualSegment> segments)
     {

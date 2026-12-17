@@ -66,10 +66,8 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
     /// 获取该工具的观测是否只在本次任务内有效。
     /// </summary>
     /// <remarks>
-    /// 技能正文体积大且只在当前任务里有意义：写进会话历史后，
-    /// 它会在后续每一轮持续占用上下文，与滚动摘要的成本互相放大。
-    /// 因此正文只在本次任务内可见，会话历史里只留占位说明，
-    /// 模型需要时可再次调用本工具重新加载。
+    /// 技能正文体积大且只在当前任务里有意义：写进会话历史后会在后续每一轮持续占用上下文。
+    /// 正文只在本次任务内可见，会话历史里只留占位说明，模型需要时可再次调用本工具重新加载。
     /// </remarks>
     public bool KeepsObservationTransient => true;
 

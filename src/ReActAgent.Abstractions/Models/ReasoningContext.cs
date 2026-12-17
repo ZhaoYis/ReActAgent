@@ -20,9 +20,8 @@ public sealed record ReasoningContext
     /// </summary>
     /// <remarks>
     /// <para>策略装饰器用它把"先计划""继续下一步"这类要求传达给模型，
-    /// 而不必改动对话历史——历史里的消息序列不能被插入内容打断，
-    /// 那会破坏工具调用与工具结果的配对。</para>
-    /// <para>实现应把它并入系统提示词，而不是作为新的用户消息插入历史。</para>
+    /// 不改动对话历史：插入消息会破坏工具调用与工具结果的配对。</para>
+    /// <para>实现应把它并入系统提示词。</para>
     /// </remarks>
     public string? Instruction { get; init; }
 

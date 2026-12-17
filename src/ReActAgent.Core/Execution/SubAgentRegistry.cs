@@ -54,7 +54,7 @@ public sealed class SubAgentRegistry : ISubAgentRegistry
     /// </summary>
     /// <remarks>
     /// 说明会被拼进委派工具的描述，模型据此选择子代理；
-    /// 注册表在构造后不可变，因此可以安全地重复读取。
+    /// 注册表在构造后不可变，可以安全地重复读取。
     /// </remarks>
     public IReadOnlyList<SubAgentInfo> Agents => _infos;
 

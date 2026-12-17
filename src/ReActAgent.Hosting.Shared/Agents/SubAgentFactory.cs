@@ -133,8 +133,7 @@ internal sealed class SubAgentFactory
         // 子代理的轨迹进入同一条流，记录上带子代理名以便区分归属。
         options.AgentName = config.Name;
 
-        // 子代理只继承可共享的工具来源：委派与转交工具留在主代理，
-        // 否则子代理之间可以互相委派，成本不再有上界。
+        // 子代理只继承可共享的工具来源：委派与转交工具留在主代理。
         var sharedSources = _toolSources.Where(source => source is ISharedToolRegistry);
         var tools = new CompositeToolRegistry(sharedSources);
 

@@ -70,8 +70,7 @@ public sealed record ChatRequest
     /// 获取需要透传给服务端的厂商扩展字段。
     /// </summary>
     /// <remarks>
-    /// 用于承载标准协议未定义、但特定厂商支持的参数（例如思维链回传开关），
-    /// 以免为单一厂商的私有字段污染领域模型。
+    /// 用于承载标准协议未定义、但特定厂商支持的参数（例如思维链回传开关）。
     /// </remarks>
     public IReadOnlyDictionary<string, JsonElement> ExtraBody { get; init; } =
         new Dictionary<string, JsonElement>();

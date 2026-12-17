@@ -431,7 +431,7 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
     /// <remarks>
     /// <para>风险随参数变化：同一个工具的 GET 是只读的，POST 会改变外部状态。</para>
     /// <para>方法缺省时按只读处理：执行侧把缺省的 <c>method</c> 解析为 <c>GET</c>，
-    /// 风险判定必须与实际执行保持一致，否则纯只读请求会平白多一次人工确认。</para>
+    /// 风险判定与实际执行保持一致。</para>
     /// <para>参数不是合法 JSON、或 <c>method</c> 不是字符串时按
     /// <see cref="ToolRisk.Mutating"/> 处理——此时执行本身也会失败，
     /// 按更保守的等级处理即可。</para>

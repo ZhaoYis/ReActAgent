@@ -26,8 +26,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="trace">可选的轨迹输出目标；提供后重试事实会写入轨迹。</param>
     /// <param name="requestTrace">
-    /// 可选的请求级轨迹出口；提供后重试事实写入该出口。
-    /// 该出口自身会转发到全局出口，因此全局轨迹不会漏记、也不会重复记录。
+    /// 可选的请求级轨迹出口；提供后重试事实写入该出口，该出口会转发到全局出口。
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public ExponentialBackoffRetryPolicy(

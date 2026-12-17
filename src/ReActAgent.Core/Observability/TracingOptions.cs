@@ -50,8 +50,7 @@ public sealed class TracingOptions
     /// 获取或设置单条轨迹记录中文本字段的最大字符数。
     /// </summary>
     /// <remarks>
-    /// 超长内容会被截断并标注原始长度；截断是必要的，
-    /// 否则超长工具输出会把轨迹文件撑爆。
+    /// 超长内容会被截断并标注原始长度。
     /// </remarks>
     public int MaxEventChars { get; set; } = 4000;
 

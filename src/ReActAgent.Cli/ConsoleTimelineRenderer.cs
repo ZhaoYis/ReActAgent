@@ -282,8 +282,7 @@ internal static class ConsoleTimelineRenderer
     /// 解析时间轴宽度。
     /// </summary>
     /// <remarks>
-    /// 终端宽度不可用时（重定向到文件、CI 环境）退回默认宽度，
-    /// 不能因为拿不到宽度就让整个渲染失败。
+    /// 终端宽度不可用时（重定向到文件、CI 环境）退回默认宽度。
     /// </remarks>
     private static int ResolveWidth(int width)
     {

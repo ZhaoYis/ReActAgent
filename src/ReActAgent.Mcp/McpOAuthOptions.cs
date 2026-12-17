@@ -28,7 +28,7 @@ public sealed class McpOAuthOptions
     /// </summary>
     /// <remarks>
     /// 设置后优先从该环境变量读取密钥；环境变量缺失时回退到
-    /// <see cref="ClientSecret"/>。这样配置文件里可以只留变量名，不留密钥本身。
+    /// <see cref="ClientSecret"/>。
     /// </remarks>
     public string? ClientSecretEnvironmentVariable { get; set; }
 

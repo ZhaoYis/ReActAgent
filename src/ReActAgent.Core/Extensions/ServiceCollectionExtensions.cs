@@ -82,8 +82,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IJobRegistry, InMemoryJobRegistry>();
 
         // 会话级授权记录：复用会话元数据，不额外引入持久化机制。
-        // 它依赖会话存储，而会话存储是请求作用域对象（见 RegisterSessionStore），
-        // 因此不能是单例——单例会捕获作用域对象。
+        // 依赖请求作用域的会话存储，因此是请求作用域对象。
         services.TryAddScoped<IToolGrantStore, SessionMetadataGrantStore>();
 
         RegisterSessionStore(services);
@@ -91,8 +90,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ReActPromptBuilder>();
 
         services.TryAddSingleton<IPromptBuilder>(provider => provider.GetRequiredService<ReActPromptBuilder>());
-        // 重试策略是请求作用域对象：它把重试事实写进本次请求的轨迹出口，
-        // 因此需要绑定到请求作用域内的出口实例。
+        // 重试策略是请求作用域对象：重试事实写进本次请求的轨迹出口。
         services.TryAddScoped<IRetryPolicy, ExponentialBackoffRetryPolicy>();
         services.TryAddSingleton<ITerminationStrategy, DefaultTerminationStrategy>();
         // 基础推理策略：每个策略自述其推理模式，工厂据此挑选。
@@ -100,20 +98,16 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IReasoningStrategy, NativeToolCallStrategy>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IReasoningStrategy, TextualReasoningStrategy>());
         services.TryAddSingleton<IReasoningStrategyFactory, ReasoningStrategyFactory>();
-        // 工具调用判定器是请求作用域对象：它依赖会话级授权记录，
-        // 而后者与会话存储一样绑定在请求作用域内。
+        // 工具调用判定器是请求作用域对象：它依赖会话级授权记录，后者也在请求作用域内。
         services.TryAddScoped<IToolCallGuard, ToolCallGuard>();
-        // 工具执行器是请求作用域对象：它持有工具注册表，
-        // 而组合注册表会并入请求作用域内的子代理工具（单例会捕获作用域对象）。
+        // 工具执行器是请求作用域对象：它持有请求作用域的工具注册表。
         services.TryAddScoped<IToolExecutor, ToolExecutor>();
 
-        // 配置驱动的默认护栏：未配置约束时实现自身放行，
-        // 因此可以无条件注册，不必按配置决定是否创建实例。
+        // 配置驱动的默认护栏：未配置约束时实现自身放行，可以无条件注册。
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IInputGuardrail, KeywordInputGuardrail>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutputGuardrail, LengthLimitOutputGuardrail>());
 
-        // 智能体是请求作用域对象：它需要绑定到本次请求的轨迹出口，
-        // 因此不能是单例（单例会把作用域对象捕获在根容器里）。
+        // 智能体是请求作用域对象：它绑定到本次请求的轨迹出口。
         services.TryAddScoped<IAgent, ReActAgent>();
 
         return services;
@@ -124,8 +118,7 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <param name="registrations">
-    /// 子代理注册项的工厂：它在容器构建完成后才被调用，
-    /// 因此子代理可以依赖容器里的模型客户端等资源。
+    /// 子代理注册项的工厂：它在容器构建完成后才被调用，子代理可以依赖容器里的资源。
     /// </param>
     /// <returns>同一服务集合，便于链式调用。</returns>
     /// <remarks>
@@ -140,7 +133,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(registrations);
 
         // 子代理注册表是请求作用域对象：注册项工厂在委派发生时才解析子代理工厂，
-        // 而子代理工厂需要绑定到本次请求的轨迹出口，因此不能是单例。
+        // 子代理工厂绑定到本次请求的轨迹出口。
         services.AddScoped<ISubAgentRegistry>(provider => new SubAgentRegistry(registrations(provider)));
 
         return services;
@@ -162,8 +155,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<InMemorySessionStore>();
         services.TryAddSingleton<FileSystemSessionStore>();
 
-        // 工厂是请求作用域对象：它按请求创建"生效的存储"，
-        // 并把该请求的轨迹出口交给摘要装饰器——摘要事件因此能进入本次请求的出口。
+        // 工厂是请求作用域对象：它按请求创建"生效的存储"，并把该请求的轨迹出口交给摘要装饰器。
         services.TryAddScoped<ISessionStoreFactory>(provider => new SessionStoreFactory(
             [
                 provider.GetRequiredService<InMemorySessionStore>(),

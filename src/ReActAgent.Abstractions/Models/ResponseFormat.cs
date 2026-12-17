@@ -26,8 +26,7 @@ public sealed record ResponseFormat
     /// 获取 JSON Schema 定义；仅在 <see cref="Type"/> 为 <see cref="JsonSchemaType"/> 时有意义。
     /// </summary>
     /// <remarks>
-    /// 刻意保存原始 <see cref="JsonElement"/> 而不是对象化模型：
-    /// schema 结构由调用方给出，逐字透传可避免序列化往返造成的差异。
+    /// 保存调用方给出的原始 schema，逐字透传，不做对象化解析。
     /// </remarks>
     public JsonElement? JsonSchema { get; init; }
 

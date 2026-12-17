@@ -69,7 +69,7 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
     /// </summary>
     /// <param name="step">轨迹步骤。</param>
     /// <remarks>
-    /// 步骤记录频率低但重要性高，因此写入后立即刷新，保证即使进程异常终止也能看到完整步骤。
+    /// 步骤写入后立即刷新，保证进程异常终止时也能看到完整步骤。
     /// </remarks>
     public void OnStep(AgentStep step)
     {

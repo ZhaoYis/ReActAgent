@@ -18,7 +18,7 @@ internal static class PromptExtensions
     /// <exception cref="ArgumentNullException"><paramref name="services"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <remarks>
     /// 技能未启用时技能来源返回空清单，构建器输出的提示词与基础构建器逐字节相同，
-    /// 因此这里不必按配置切换实现。
+    /// 这里不必按配置切换实现。
     /// </remarks>
     public static IServiceCollection AddSkillAwarePromptBuilder(this IServiceCollection services)
     {

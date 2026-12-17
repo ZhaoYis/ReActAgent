@@ -41,7 +41,7 @@ public sealed record ToolFunctionDefinition
     /// </summary>
     /// <remarks>
     /// 该值由 <c>JsonDocument.RootElement</c> 派生时会随文档释放而失效，
-    /// 因此必须使用 <c>Clone()</c> 取得独立副本后再传入。
+    /// 须使用 <c>Clone()</c> 取得独立副本。
     /// </remarks>
     public required JsonElement Parameters { get; init; }
 }

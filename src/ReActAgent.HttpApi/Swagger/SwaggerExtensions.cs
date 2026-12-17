@@ -61,8 +61,7 @@ public static class SwaggerExtensions
     /// <returns>同一应用实例，便于链式调用。</returns>
     /// <exception cref="ArgumentNullException"><paramref name="app"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <remarks>
-    /// 非开发环境直接返回：文档会暴露接口结构，
-    /// 非开发环境一律不挂载——文档地址返回 404，而不是暴露一个空页面。
+    /// 非开发环境不挂载：文档地址返回 404。
     /// </remarks>
     public static WebApplication UseReActSwaggerUi(this WebApplication app)
     {
@@ -70,8 +69,7 @@ public static class SwaggerExtensions
 
         if (!app.Environment.IsDevelopment())
         {
-            // 未挂载时给出原因：否则调用方只会看到 404，
-            // 分不清是环境判定还是路由问题。
+            // 未挂载时记录原因。
             app.Services.GetRequiredService<ILoggerFactory>()
                 .CreateLogger(typeof(SwaggerExtensions))
                 .LogInformation(

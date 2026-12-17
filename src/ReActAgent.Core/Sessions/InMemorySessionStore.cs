@@ -14,8 +14,7 @@ public sealed class InMemorySessionStore : ISessionStore
     /// 锁条带的数量。
     /// </summary>
     /// <remarks>
-    /// 会话标识按哈希落到固定数量的锁上：锁的内存占用因此是常量，
-    /// 不会随"历史上出现过的会话标识总数"增长。
+    /// 会话标识按哈希落到固定数量的锁上，锁的内存占用是常量。
     /// </remarks>
     private const int LockStripeCount = 64;
 

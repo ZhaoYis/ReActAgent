@@ -23,8 +23,8 @@ public sealed record ToolCall
     /// 获取工具参数的原始 JSON 文本。
     /// </summary>
     /// <remarks>
-    /// 刻意保留原始字符串而非 <c>JsonElement</c>：避免序列化往返造成精度损失与转义差异，
-    /// 同时保证流式分片聚合时可以逐段拼接而无需解析中间态。
+    /// 参数保留为原始 JSON 文本，不做 <c>JsonElement</c> 往返：
+    /// 流式分片可以逐段拼接，且不引入精度损失与转义差异。
     /// 需要读取参数时再按需解析。
     /// </remarks>
     public required string ArgumentsJson { get; init; }

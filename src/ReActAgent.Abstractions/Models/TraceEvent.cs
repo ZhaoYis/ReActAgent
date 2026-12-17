@@ -110,8 +110,7 @@ public sealed record TraceEvent
     /// <remarks>
     /// <para>多代理场景下，同一条流里既有主代理的记录也有子代理的记录，
     /// 没有这个字段就无法区分归属，工具调用与结果也会配错。</para>
-    /// <para>未归属时为 <see langword="null"/>：主代理默认不命名，
-    /// 这样既有轨迹文件的形态不变。</para>
+    /// <para>未归属时为 <see langword="null"/>：主代理默认不命名。</para>
     /// </remarks>
     public string? AgentName { get; init; }
 
@@ -197,8 +196,7 @@ public sealed record TraceEvent
     /// 获取会话摘要正文；仅 <see cref="TraceEventType.SessionSummary"/> 事件有值。
     /// </summary>
     /// <remarks>
-    /// 摘要与"观测"是两件事：观测指工具结果回填模型，摘要指会话历史被压缩后的产物，
-    /// 因此单独成字段，避免下游把摘要误当成工具观测。
+    /// 摘要与"观测"分属不同含义：观测指工具结果回填模型，摘要指会话历史被压缩后的产物。
     /// </remarks>
     public string? Summary { get; init; }
 

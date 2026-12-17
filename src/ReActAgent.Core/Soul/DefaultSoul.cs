@@ -11,8 +11,7 @@ internal static class DefaultSoul
     /// 内置人设正文。
     /// </summary>
     /// <remarks>
-    /// <para>名字与其它设定一样写在这段正文里：要换名字，改这里或改人设文件即可，
-    /// 不需要额外的配置项。</para>
+    /// <para>名字与其它设定一样写在这段正文里。</para>
     /// <para>保持为一段自由文本：格式由内容自己决定，不预设"性格/语气/准则"等固定小节。</para>
     /// </remarks>
     public const string DefaultDescription = """

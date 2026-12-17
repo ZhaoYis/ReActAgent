@@ -110,7 +110,7 @@ public sealed class FallbackChatModel : IChatModel
             Exception? failure = null;
 
             // 手动推进枚举器：迭代器方法里不能在带 catch 的 try 块中 yield，
-            // 因此异常捕获与产出必须分开。
+            // 因此异常捕获与产出分开。
             while (true)
             {
                 bool hasNext;

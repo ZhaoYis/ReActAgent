@@ -31,8 +31,7 @@ public sealed class SessionStoreFactory : ISessionStoreFactory
     /// <param name="model">模型客户端；没有它就没有滚动摘要能力。</param>
     /// <param name="trace">可选的轨迹输出目标；用于记录摘要内容以便复核。</param>
     /// <param name="requestTrace">
-    /// 可选的请求级轨迹出口；提供后摘要事件写入该出口。
-    /// 该出口自身会转发到全局出口，因此全局轨迹不会漏记、也不会重复记录。
+    /// 可选的请求级轨迹出口；提供后摘要事件写入该出口，该出口会转发到全局出口。
     /// </param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <exception cref="ArgumentNullException"><paramref name="candidates"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>

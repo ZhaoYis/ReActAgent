@@ -16,7 +16,7 @@ public static class ToolDiscovery
     /// <returns>成功注册的工具数量。</returns>
     /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/> 时抛出。</exception>
     /// <remarks>
-    /// 不满足条件的类型会被跳过，而不是让整个发现流程失败。
+    /// 不满足条件的类型会被跳过。
     /// </remarks>
     public static int RegisterFromAssembly(ToolRegistry registry, Assembly assembly)
     {

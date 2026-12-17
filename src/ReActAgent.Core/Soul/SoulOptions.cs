@@ -14,8 +14,7 @@ public sealed class SoulOptions
     /// 获取或设置是否启用人设。
     /// </summary>
     /// <remarks>
-    /// 默认启用。关闭后系统提示词不含任何身份信息，
-    /// 与引入人设之前完全一致。
+    /// 默认启用。关闭后系统提示词不含任何身份信息。
     /// </remarks>
     public bool Enabled { get; set; } = true;
 

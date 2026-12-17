@@ -76,8 +76,7 @@ public sealed class ToolCallGuard : IToolCallGuard
     /// <param name="ct">取消令牌。</param>
     /// <returns>允许执行返回 <see langword="true"/>。</returns>
     /// <remarks>
-    /// 钩子抛出的异常按配置决定放行还是拒绝：
-    /// 默认放行（FailClosed=false），因为宿主代码的缺陷不应让 Agent 完全不可用；
+    /// 钩子抛出的异常按配置决定放行还是拒绝：默认放行（FailClosed=false），
     /// 需要"宁缺毋滥"的宿主可显式打开 FailClosed。
     /// </remarks>
     private async Task<bool> AllowByHooksAsync(ToolCall call, CancellationToken ct)

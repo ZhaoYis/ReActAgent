@@ -18,8 +18,7 @@ internal sealed class SessionFileLock : IDisposable
     /// <param name="sessionFilePath">会话文件路径。</param>
     /// <returns>锁文件路径；与会话文件同目录。</returns>
     /// <remarks>
-    /// 路径推导放在这里而不是存储实现里：锁的生命周期与命名规则都归锁自己管，
-    /// 存储实现只需给出会话文件路径。
+    /// 锁文件与会话文件同目录，命名规则由本类型自己维护。
     /// </remarks>
     public static string GetLockPath(string sessionFilePath)
     {

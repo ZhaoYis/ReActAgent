@@ -74,8 +74,7 @@ internal sealed class MessageDto
     /// 对应 <c>content</c>。
     /// </summary>
     /// <remarks>
-    /// 助手消息仅携带工具调用时必须为 <c>null</c> 而非空字符串，
-    /// 否则部分服务端会拒绝该请求。
+    /// 助手消息仅携带工具调用时必须为 <c>null</c> 而非空字符串，部分服务端会拒绝该请求。
     /// </remarks>
     [JsonPropertyName("content")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

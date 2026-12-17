@@ -42,7 +42,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IModelProvider, OpenAiModelProvider>();
 
         // 主模型客户端：协议配置按模型实例不同（备用模型有各自的连接参数），
-        // 无法用容器的单例选项表达，因此在注册处构造。
+        // 在注册处构造。
         services.TryAddSingleton<IChatModel>(provider =>
         {
             var factory = provider.GetRequiredService<IHttpClientFactory>();

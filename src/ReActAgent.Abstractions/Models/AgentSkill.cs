@@ -9,7 +9,7 @@ public sealed record AgentSkill
     /// 获取技能标识，全局唯一，建议使用 <c>snake_case</c>。
     /// </summary>
     /// <remarks>
-    /// 模型通过该名称请求加载技能正文，因此必须能稳定定位到同一份技能。
+    /// 模型通过该名称请求加载技能正文。
     /// </remarks>
     public required string Name { get; init; }
 
@@ -17,8 +17,7 @@ public sealed record AgentSkill
     /// 获取技能用途说明，回答"什么情况下该用它"。
     /// </summary>
     /// <remarks>
-    /// 该说明会进入系统提示词的技能清单，是模型选择技能的唯一依据，
-    /// 因此应写得具体且可判断。
+    /// 该说明会进入系统提示词的技能清单，是模型选择技能的唯一依据。
     /// </remarks>
     public required string Description { get; init; }
 

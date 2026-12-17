@@ -113,8 +113,7 @@ public sealed class ConsoleRenderer : ITraceSinkContributor
     /// <param name="delta">内容增量片段。</param>
     /// <remarks>
     /// 内容增量没有执行体标识（见 <see cref="ITraceSink.OnContentDelta"/>），
-    /// 因此只能落进唯一的一条活动流：子代理的流式文本不应转发到宿主，
-    /// 否则会与主代理的输出交错。
+    /// 只能落进唯一的一条活动流；子代理的流式文本不转发到宿主。
     /// </remarks>
     public void OnContentDelta(string delta)
     {

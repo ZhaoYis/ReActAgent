@@ -27,20 +27,18 @@ internal static class Program
         {
             Args = args,
 
-            // 内容根固定为程序目录：配置文件随构建复制到该目录。
-            // 不这样做的话，内容根会落在启动时的当前工作目录——
-            // 从仓库根执行 dotnet run --project 时，配置文件根本读不到。
+            // 内容根固定为程序目录：配置文件随构建复制到该目录，
+            // 仓库根执行 dotnet run --project 时也能读到。
             ContentRootPath = AppContext.BaseDirectory,
 
-            // 环境名由宿主显式解析：默认行为与演示宿主保持一致，
-            // 否则同一份配置在两个宿主下的加载结果会不同。
+            // 环境名由宿主显式解析：默认行为与演示宿主保持一致。
             EnvironmentName = ResolveEnvironment(),
         });
 
         builder.Configuration.AddEnvironmentVariables();
 
         // MCP 的工具发现必须先建立连接，而容器解析是同步的：
-        // 注册表只能在容器构建之前建好。
+        // 注册表在容器构建之前建好。
         using var bootstrapLoggerFactory = LoggerFactory.Create(logging =>
         {
             logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
@@ -77,7 +75,7 @@ internal static class Program
     /// <remarks>
     /// 服务宿主没有人工确认通道：配置里开着审批时，有副作用的工具会被直接拒绝，
     /// 未声明风险等级的工具（如 MCP 工具）也按有副作用处理。
-    /// 这条提示必须显式给出，否则调用方只会看到"工具被拒绝"却不知道原因。
+    /// 这条提示必须显式给出。
     /// </remarks>
     private static void LogApprovalNotice(IServiceProvider services)
     {

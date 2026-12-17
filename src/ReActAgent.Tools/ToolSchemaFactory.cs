@@ -15,8 +15,7 @@ public static class ToolSchemaFactory
     /// 属性名到 JSON 字段名的转换策略。
     /// </summary>
     /// <remarks>
-    /// 必须与 <c>ToolBase</c> 反序列化参数时使用的命名策略保持一致，
-    /// 否则 Schema 声明的参数名会与实际可用的字段名对不上。
+    /// 必须与 <c>ToolBase</c> 反序列化参数时使用的命名策略保持一致。
     /// </remarks>
     private static readonly JsonNamingPolicy NamingPolicy = JsonNamingPolicy.CamelCase;
 
@@ -24,8 +23,7 @@ public static class ToolSchemaFactory
     /// 写入 Schema 时使用的 JSON 编码器配置。
     /// </summary>
     /// <remarks>
-    /// 默认编码器会把非 ASCII 字符转义成 \uXXXX。Schema 是直接发给模型阅读的，
-    /// 转义后的文本既不可读又额外消耗 token，因此关闭该转义。
+    /// 默认编码器会把非 ASCII 字符转义成 \uXXXX。Schema 是直接发给模型阅读的，关闭该转义。
     /// </remarks>
     private static readonly JsonWriterOptions WriterOptions = new()
     {
@@ -150,8 +148,7 @@ public static class ToolSchemaFactory
             writer.WriteEndArray();
         }
 
-        // 只有"复合对象"才展开子属性；标量与集合不应携带 properties，
-        // 否则会给模型发送一个空的 properties 对象，造成噪音。
+        // 只有"复合对象"才展开子属性；标量与集合不携带 properties。
         if (IsCompositeObject(type))
         {
             writer.WritePropertyName("properties");
