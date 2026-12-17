@@ -17,6 +17,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     private readonly TimeSpan _maxDelay;
     private readonly ILogger _logger;
     private readonly ITraceSink _trace;
+    private readonly IRequestTraceSink? _requestTrace;
 
     /// <summary>
     /// 使用运行参数中的重试配置初始化策略。
@@ -24,11 +25,16 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     /// <param name="options">运行参数；提供最大重试次数与基准延迟。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="trace">可选的轨迹输出目标；提供后重试事实会写入轨迹。</param>
+    /// <param name="requestTrace">
+    /// 可选的请求级轨迹出口；提供后重试事实写入该出口。
+    /// 该出口自身会转发到全局出口，因此全局轨迹不会漏记、也不会重复记录。
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public ExponentialBackoffRetryPolicy(
         IOptions<AgentOptions> options,
         ILogger? logger = null,
-        ITraceSink? trace = null)
+        ITraceSink? trace = null,
+        IRequestTraceSink? requestTrace = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -39,6 +45,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
         _maxDelay = _baseDelay * 32;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         _trace = trace ?? NullTraceSink.Instance;
+        _requestTrace = requestTrace;
     }
 
     /// <summary>
@@ -80,12 +87,13 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     /// <remarks>
     /// 重试事实默认不可见：轨迹里只看到"一次很慢的调用"，
     /// 实际上可能重试了三次。写入后这类问题才能被区分出来。
+    /// 优先写请求级出口：它会把事件转发到全局出口，两边都拿得到。
     /// </remarks>
     private void RecordRetry(Exception exception, int attempt, TimeSpan delay)
     {
         try
         {
-            _trace.OnEvent(new TraceEvent
+            (_requestTrace ?? _trace).OnEvent(new TraceEvent
             {
                 Type = TraceEventType.ModelRetry,
                 Timestamp = DateTimeOffset.UtcNow,

@@ -89,7 +89,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ReActPromptBuilder>();
 
         services.TryAddSingleton<IPromptBuilder>(provider => provider.GetRequiredService<ReActPromptBuilder>());
-        services.TryAddSingleton<IRetryPolicy, ExponentialBackoffRetryPolicy>();
+        // 重试策略是请求作用域对象：它把重试事实写进本次请求的轨迹出口，
+        // 因此需要绑定到请求作用域内的出口实例。
+        services.TryAddScoped<IRetryPolicy, ExponentialBackoffRetryPolicy>();
         services.TryAddSingleton<ITerminationStrategy, DefaultTerminationStrategy>();
         // 基础推理策略：每个策略自述其推理模式，工厂据此挑选。
         // 新增一种推理方式只需实现 IReasoningStrategy 并在这里登记。
