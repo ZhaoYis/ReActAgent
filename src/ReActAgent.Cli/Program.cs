@@ -91,7 +91,9 @@ internal static class Program
             return 0;
         }
 
-        var agent = provider.GetRequiredService<IAgent>();
+        // 智能体注册为请求作用域：显式开一个长生命周期作用域，避免在根容器上解析作用域服务。
+        using var scope = provider.CreateScope();
+        var agent = scope.ServiceProvider.GetRequiredService<IAgent>();
 
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, eventArgs) =>

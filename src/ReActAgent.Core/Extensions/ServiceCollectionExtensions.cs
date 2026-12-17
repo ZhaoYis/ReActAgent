@@ -61,6 +61,10 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton<ITraceSink, NullTraceSink>();
 
+        // 请求级轨迹出口：作用域内唯一，允许把只对本次请求有效的出口（如 SSE）挂上来。
+        // 不得登记为 ITraceSinkContributor：全局出口由组合器汇聚，参与组合会与自身依赖成环。
+        services.TryAddScoped<IRequestTraceSink, RequestScopeTraceSink>();
+
         // 灵魂来源：默认按配置装配（含可选的 SOUL.md 文件）。
         // 宿主可注册自己的实现替换它——TryAdd 保证宿主优先。
         services.TryAddSingleton<ISoulProvider, SoulProvider>();
@@ -100,7 +104,9 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IInputGuardrail, KeywordInputGuardrail>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IOutputGuardrail, LengthLimitOutputGuardrail>());
 
-        services.TryAddSingleton<IAgent, ReActAgent>();
+        // 智能体是请求作用域对象：它需要绑定到本次请求的轨迹出口，
+        // 因此不能是单例（单例会把作用域对象捕获在根容器里）。
+        services.TryAddScoped<IAgent, ReActAgent>();
 
         return services;
     }

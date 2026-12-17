@@ -33,6 +33,10 @@ public abstract class AgentBase : IAgent
     /// <param name="souls">人设来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
     /// <param name="inputGuardrails">输入侧护栏；为 <see langword="null"/> 或空集合时不检查用户输入。</param>
     /// <param name="outputGuardrails">输出侧护栏；为 <see langword="null"/> 或空集合时不检查模型输出。</param>
+    /// <param name="requestTrace">
+    /// 请求级轨迹出口；为 <see langword="null"/> 时不启用请求级出口。
+    /// 非空时本实例的轨迹先经该出口转发：全局出口照常收到，另可挂载仅对本次请求有效的出口。
+    /// </param>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
     protected AgentBase(
         IOptions<AgentOptions> options,
@@ -46,7 +50,8 @@ public abstract class AgentBase : IAgent
         ICostEstimator? costEstimator = null,
         ISoulProvider? souls = null,
         IEnumerable<IInputGuardrail>? inputGuardrails = null,
-        IEnumerable<IOutputGuardrail>? outputGuardrails = null)
+        IEnumerable<IOutputGuardrail>? outputGuardrails = null,
+        IRequestTraceSink? requestTrace = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(tools);
@@ -60,7 +65,8 @@ public abstract class AgentBase : IAgent
         Souls = souls;
         InputGuardrails = inputGuardrails?.ToArray() ?? [];
         OutputGuardrails = outputGuardrails?.ToArray() ?? [];
-        Trace = trace ?? NullTraceSink.Instance;
+        // 请求级出口自身会转发到全局出口：两者同时生效时不会重复写入。
+        Trace = requestTrace ?? trace ?? NullTraceSink.Instance;
         Hooks = hooks ?? NoOpAgentHooks.Instance;
         CostEstimator = costEstimator;
         Logger = logger ?? NullLogger.Instance;

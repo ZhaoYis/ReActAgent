@@ -29,7 +29,10 @@ public sealed class ServiceCollectionExtensionsTests
             .AddReActAgent()
             .BuildServiceProvider();
 
-        provider.GetService<IAgent>().Should().NotBeNull();
+        // 智能体注册为请求作用域：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetService<IAgent>().Should().NotBeNull();
         provider.GetService<IReasoningStrategyFactory>().Should().NotBeNull();
         provider.GetServices<IReasoningStrategy>().Should().HaveCount(2);
         provider.GetService<ITerminationStrategy>().Should().NotBeNull();
@@ -157,7 +160,8 @@ public sealed class ServiceCollectionExtensionsTests
             .AddReActAgent(options => options.Stream = false)
             .BuildServiceProvider();
 
-        var agent = provider.GetRequiredService<IAgent>();
+        using var scope = provider.CreateScope();
+        var agent = scope.ServiceProvider.GetRequiredService<IAgent>();
 
         await agent.ResumeAsync("session-1", "第一个问题");
         await agent.ResumeAsync("session-1", "第二个问题");
@@ -214,13 +218,49 @@ public sealed class ServiceCollectionExtensionsTests
             .AddReActAgent(options => options.Stream = false)
             .BuildServiceProvider();
 
-        var agent = provider.GetRequiredService<IAgent>();
+        using var scope = provider.CreateScope();
+        var agent = scope.ServiceProvider.GetRequiredService<IAgent>();
 
         await agent.RunAsync("问题");
 
         var system = model.Requests[0].Messages.First(m => m.Role == ChatRole.System);
 
         system.Content.Should().StartWith("你是「小艺」");
+    }
+
+    [Fact]
+    public void AddReActAgent_同一作用域内解析智能体_返回同一实例()
+    {
+        using var provider = new ServiceCollection()
+            .AddSingleton<IChatModel>(new ScriptedChatModel())
+            .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        using var scope = provider.CreateScope();
+
+        var first = scope.ServiceProvider.GetRequiredService<IAgent>();
+        var second = scope.ServiceProvider.GetRequiredService<IAgent>();
+
+        first.Should().BeSameAs(second);
+    }
+
+    [Fact]
+    public void AddReActAgent_不同作用域解析智能体_返回不同实例()
+    {
+        using var provider = new ServiceCollection()
+            .AddSingleton<IChatModel>(new ScriptedChatModel())
+            .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        using var firstScope = provider.CreateScope();
+        using var secondScope = provider.CreateScope();
+
+        var first = firstScope.ServiceProvider.GetRequiredService<IAgent>();
+        var second = secondScope.ServiceProvider.GetRequiredService<IAgent>();
+
+        first.Should().NotBeSameAs(second);
     }
 
     /// <summary>

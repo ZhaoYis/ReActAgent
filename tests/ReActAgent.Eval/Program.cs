@@ -143,7 +143,9 @@ internal static class Program
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = provider.GetRequiredService<IAgent>();
+        // 智能体注册为请求作用域：显式开一个长生命周期作用域，避免在根容器上解析作用域服务。
+        using var scope = provider.CreateScope();
+        var agent = scope.ServiceProvider.GetRequiredService<IAgent>();
         var cases = EvalDataset.Load(datasetPath);
 
         var report = new EvalReport(await new EvalRunner(agent).RunAsync(cases).ConfigureAwait(false));

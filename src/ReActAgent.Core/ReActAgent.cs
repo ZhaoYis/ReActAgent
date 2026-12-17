@@ -38,6 +38,10 @@ public sealed class ReActAgent : AgentBase
     /// <param name="souls">人设来源；为 <see langword="null"/> 时系统提示词不含人设。</param>
     /// <param name="inputGuardrails">输入侧护栏；为空时不检查用户输入。</param>
     /// <param name="outputGuardrails">输出侧护栏；为空时不检查模型输出。</param>
+    /// <param name="requestTrace">
+    /// 请求级轨迹出口；为 <see langword="null"/> 时不启用请求级出口。
+    /// 非空时本实例的轨迹先经该出口转发：全局出口照常收到，另可挂载仅对本次请求有效的出口。
+    /// </param>
     /// <exception cref="ArgumentNullException">必填参数为 <see langword="null"/> 时抛出。</exception>
     public ReActAgent(
         IReasoningStrategyFactory strategyFactory,
@@ -54,7 +58,8 @@ public sealed class ReActAgent : AgentBase
         ICostEstimator? costEstimator = null,
         ISoulProvider? souls = null,
         IEnumerable<IInputGuardrail>? inputGuardrails = null,
-        IEnumerable<IOutputGuardrail>? outputGuardrails = null)
+        IEnumerable<IOutputGuardrail>? outputGuardrails = null,
+        IRequestTraceSink? requestTrace = null)
         : base(
             options,
             tools,
@@ -67,7 +72,8 @@ public sealed class ReActAgent : AgentBase
             costEstimator,
             souls,
             inputGuardrails,
-            outputGuardrails)
+            outputGuardrails,
+            requestTrace)
     {
         ArgumentNullException.ThrowIfNull(strategyFactory);
         ArgumentNullException.ThrowIfNull(termination);
