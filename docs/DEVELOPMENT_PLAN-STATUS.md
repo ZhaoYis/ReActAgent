@@ -1254,6 +1254,7 @@ MCP 初始化支持 `CancellationToken`；取消时由注册表工厂释放已�
 
 ### 32.4 验证
 
-- `dotnet build` 零警告、零错误；单元测试 794 条与集成测试 8 条全绿
-  （新增 2 条回归测试：子代理事件进入请求级出口且带 `agentName`、不含内容增量）；
+- `dotnet build` 零警告、零错误；单元测试 795 条与集成测试 8 条全绿
+  （新增 3 条回归测试：子代理事件进入请求级出口且带 `agentName`、不含内容增量；
+  委派链在 `ValidateScopes=true` 下没有捕获依赖）；
   `dotnet format --verify-no-changes` 与 `dotnet format analyzers --verify-no-changes` 均通过。
