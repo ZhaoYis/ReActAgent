@@ -81,6 +81,7 @@ Core / OpenAI / Tools / Mcp ─> Abstractions
 | `ISessionStore` | `InMemorySessionStore` | 会话持久化 |
 | `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | 技能来源 |
 | `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` | 轨迹输出 |
+| `IRequestTraceSink` | `RequestScopeTraceSink` | 请求级轨迹出口：全局轨迹之上再挂一个只对本次请求有效的出口 |
 
 ### MCP 适配层
 
@@ -113,6 +114,19 @@ MCP 协议由官方 SDK（`ModelContextProtocol.Core` 2.4.0）实现，本项目
 
 事件经 `TrajectoryProjection` 投影成 `TrajectorySegment`（时间线片段），
 再由宿主（当前为 CLI）渲染成时间轴。投影是纯函数，不依赖时间、不修改输入。
+
+### 请求级轨迹出口
+
+全局 `ITraceSink` 跨请求共享，无法承载“只对本次请求才有意义”的出口——SSE 通道就是典型：
+它随请求创建、随请求结束，若写进全局轨迹，多个请求的事件会互相串台。
+
+`IRequestTraceSink`（实现 `RequestScopeTraceSink`）按请求作用域存在，承担两件事：
+
+- **转发到全局出口**：全局轨迹照常收到事件与增量，不因引入请求级出口而丢数据；
+- **挂载一个请求级出口**：宿主在请求开始时 `Attach`，结束时 `Detach`，挂载是转发不是替换。
+
+智能体绑定该出口后，`IAgent` 必须是请求作用域对象：单例会把作用域对象捕获在根容器里。
+`AgentBase` 的轨迹取值为“请求级出口优先，全局出口兜底”，两者同时存在时不会重复写入。
 
 ### 多代理的轨迹归属
 

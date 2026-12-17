@@ -561,6 +561,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的重试/熔断策略 | `IRetryPolicy` | `src/ReActAgent.Core/Resilience/` |
 | 新的会话存储 | `ISessionStore`（声明 `Mode`）+ `ISessionStoreFactory` | `src/ReActAgent.Core/Sessions/` |
 | 新的追踪输出 | `ITraceSink` / `ITraceSinkContributor`（声明 `IsEnabled`） | `src/ReActAgent.Abstractions/ITraceSink.cs` |
+| 新的请求级追踪输出 | `IRequestTraceSink`（`Attach` / `Detach`） | `src/ReActAgent.Abstractions/IRequestTraceSink.cs` |
 | 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Abstractions/IPromptBuilder.cs` |
 | 新的 Agent 范式（规划、多智能体等） | `AgentBase` | `src/ReActAgent.Core/AgentBase.cs` |
 | 新的技能来源 | `ISkillProvider` | `src/ReActAgent.Tools/Skills/` |
@@ -613,6 +614,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | Abstractions 新增端口 `IRequestTraceSink`（请求级轨迹出口，继承 `ITraceSink`）；Core 新增 `RequestScopeTraceSink`（请求作用域，转发全局 + 挂载请求级出口）；`AgentBase` / `ReActAgent` 构造函数尾部新增可选参数 `requestTrace`（**公开签名变更**）；Core DI 中 `IAgent` 由单例改为请求作用域，`IRequestTraceSink` 注册为请求作用域；CLI 与 Eval 改为在显式作用域内解析 `IAgent` | 重构把"按请求创建 Agent"换成容器单例后，请求级出口无处安放：模型增量只流向全局轨迹，`POST /chat/stream` 拿不到增量，只能等整轮跑完写一帧 `done`。全局 `ITraceSink` 跨请求共享，承载不了"随请求创建、随请求结束"的 SSE 通道——写进去会让并发请求的事件互相串台。请求级出口必须是请求作用域对象，因此 `IAgent` 也必须是请求作用域：单例会把作用域对象捕获在根容器里（Development 下 `ValidateScopes=true` 直接报错）。挂载语义定为"转发不是替换"：全局轨迹照常收到事件与增量，不因引入请求级出口而丢数据 |
 | 2026-12 | 新增实现层项目 `src/ReActAgent.HttpApi`（HTTP API 层：Controller / DTO / SSE / Swagger，依赖 Core + Abstractions）；`src/ReActAgent.Hosting` 退化为纯宿主（只装配与启动）；端点从 Minimal API 改为 `[ApiController]` + 特性路由；新增 `Swashbuckle.AspNetCore`（MIT）为唯一新增第三方包；AGENTS.md §3 明确"宿主是组合根，允许依赖实现层，实现层之间仍禁止互相引用" | 宿主与 API 层混在一个包里时，端点定义、DTO 与装配入口互相缠绕，宿主无法被复用为纯组合根；Minimal API 的委托式端点也难以挂出规范的 OpenAPI 描述。拆层后：HTTP 契约集中在 `HttpApi`，宿主只回答"用什么模型、什么工具、怎么启动"。Swagger 引入第三方包是必要代价——内置 `Microsoft.AspNetCore.OpenApi` 只产出文档，不含 UI |
 | 2026-12 | Abstractions 的 `TraceEvent` 与 `AgentStep` 各新增可选的 `AgentName`（**公开契约变更**）；Core 的 `AgentOptions` 新增 `AgentName`，`AgentBase` 新增 `EmitStep` 并在发出口统一打标；Core 新增 `FilteringTraceSink`；`TrajectoryProjection` 的配对键改为（执行体名称，工具调用标识） | 子代理的轨迹此前完全不可见：主代理只能看到一条委派调用与最终答案，看不到子代理调了哪些工具、重试了几次、耗时在哪里——而委派恰是成本最容易失控的地方。归属必须在**产生处**打标（`AgentOptions.AgentName`），而不是在 sink 里包一层：后者只要某条装配路径漏包一层，归属就静默丢失。配对键必须含执行体名称：各代理各自可能产生 `call_1`，只按调用标识配对会跨代理串台。`ITraceSink` 接口**未改**：内容增量不参与归属（增量通道没有执行体标识，改接口签名的代价高于收益） |
 | 2026-12 | Abstractions 新增 `IJobRegistry` / `JobInfo` / `JobStatus`；Core 新增 `InMemoryJobRegistry`；Tools 新增 `get_job_status`，`run_shell` 增加 `background` 参数 | 补上"Agent 跑长任务"这处缺口。长时任务以任务号跨轮次查询，登记项进程内保存 |

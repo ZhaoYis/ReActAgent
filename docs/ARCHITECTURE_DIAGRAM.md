@@ -31,7 +31,6 @@ flowchart TB
         DTOAPI["请求/响应契约<br/>ChatRequestDto / ChatResponseDto"]
         SSF["SseEventFormatter<br/>轨迹/增量 → SSE 帧"]
         STS["SseTraceSink<br/>轨迹回调 → SSE 通道"]
-        AF["HttpApiAgentFactory<br/>: IAgentFactory<br/>按请求创建 Agent"]
         SWG["Swagger 文档与 UI<br/>默认关闭"]
     end
 
@@ -70,6 +69,7 @@ flowchart TB
         HOOKS["钩子实现<br/>NoOpAgentHooks / 宿主实现"]
         RETRY["重试策略<br/>ExponentialBackoffRetryPolicy"]
         OBS["可观测：CostEstimator / JsonlTraceSink<br/>TrajectoryProjection / SecretRedactor"]
+        RSTS["RequestScopeTraceSink : IRequestTraceSink<br/>转发全局 + 挂载请求级出口"]
         CPORTS["Core 内部端口：IReasoningStrategy / IReasoningStrategyFactory<br/>ITerminationStrategy / IRetryPolicy / IToolExecutor"]
     end
 
@@ -122,6 +122,7 @@ flowchart TB
 | `ISoulProvider` | `SoulProvider`（读 `SOUL.md`） | Core |
 | `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | Tools |
 | `ITraceSink` | `ConsoleRenderer`（Cli）/ `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` / `NullTraceSink` | Cli / Core |
+| `IRequestTraceSink` | `RequestScopeTraceSink`（请求作用域，转发全局 + 挂载请求级出口） | Core |
 | `IAgentHooks` | `NoOpAgentHooks`（宿主可自实现拦截） | Abstractions |
 | `IConfirmationProvider` | `ConsoleConfirmationProvider`（Cli）/ `DenyByDefaultConfirmationProvider`（Core，默认拒绝） | Cli / Core |
 | `IToolGrantStore` | `SessionMetadataGrantStore`（复用会话元数据） | Core |
@@ -152,7 +153,7 @@ flowchart LR
     TL --> COMP
     SK --> COMP
     MCPR --> COMP["CompositeToolRegistry<br/>内置 → 技能 → MCP（前者优先）"]
-    CORE --> AGENT["IAgent（ReActAgent）"]
+    CORE --> AGENT["IAgent（请求作用域）<br/>ReActAgent"]
     COMP --> AGENT
     OAI --> AGENT
     AGENT --> RUN["单轮执行 / 交互式循环"]
@@ -383,6 +384,10 @@ flowchart LR
     AGENT --> EVT["事件通道<br/>ITraceSink.OnEvent(TraceEvent)"]
     AGENT --> DELTA["内容增量<br/>OnContentDelta(string)"]
 
+    AGENT --> RQ["请求级出口<br/>RequestScopeTraceSink"]
+    RQ --> GLOBAL["全局出口<br/>CompositeTraceSink"]
+    RQ --> ATT["挂载的请求级出口<br/>SseTraceSink"]
+
     STEP --> HUMAN["人读实时输出<br/>ConsoleRenderer"]
     EVT --> JSONL["落盘<br/>JsonlTraceSink（schema v1）"]
     EVT --> MEM["内存<br/>MemoryTraceSink"]
@@ -396,6 +401,7 @@ flowchart LR
 |---|---|---|
 | 步骤通道 | 阶段视图：思考、行动、观测、结论、错误 | 人读的实时输出 |
 | 事件通道 | 链路视图：轮次边界、模型调用跨度、工具调用配对、重试、结构化错误 | 落盘、时间轴、离线分析 |
+| 请求级出口 | 在全局轨迹之上挂一个只对本次请求有效的出口 | SSE 推送（内容增量、轨迹事件） |
 
 事件类型词表（`TraceEventType`）：`TurnStart` / `TurnEnd` / `ModelCall` / `ModelRetry` / `ToolCall` / `ToolResult` / `ContentDelta` / `Error` / `SessionSummary`。计时一律用单调时钟（`Stopwatch`），测不到的指标（如非流式首字延迟）留空而不是估算。
 

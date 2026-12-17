@@ -1175,3 +1175,45 @@ MCP 初始化支持 `CancellationToken`；取消时由注册表工厂释放已�
   OpenAI 85.11%、Hosting.Shared 84.29%）。
 - CLI 工具清单发现 6 个 MCP 工具；Hosting `/health` 返回 `{"status":"ok"}`，
   进程正常关闭并记录 MCP `message processing canceled`。
+
+## 31. 恢复流式对话的增量推送（2026-12 第 11 轮）
+
+### 31.1 缺陷与根因
+
+`POST /chat/stream` 退化为一次性返回：端点等整轮 `RunAsync` 结束后只写一帧 `done`，
+客户端拿不到任何增量。模型侧流式本身仍然开启（`Agent:Stream` 默认 `true`），
+断的是 Agent 与 SSE 之间的接线。
+
+根因在重构提交 `6b09dfa`：原先由 `HttpApiAgentFactory` 按请求创建 Agent，
+并把 `SseTraceSink` 作为该 Agent 的轨迹；重构后改为注入容器里的单例 `IAgent`，
+其轨迹在构造时固定为全局组合器，`SseTraceSink` 随之成为死代码。
+
+### 31.2 方案：请求级轨迹出口
+
+全局 `ITraceSink` 跨请求共享，承载不了"随请求创建、随请求结束"的 SSE 通道——
+写进去会让并发请求的事件互相串台。因此把请求级出口提升为框架能力：
+
+- Abstractions 新增端口 `IRequestTraceSink`（继承 `ITraceSink`，提供 `Attach` / `Detach`）；
+- Core 新增 `RequestScopeTraceSink`（请求作用域）：先把轨迹转发给全局出口，
+  再转发给当前挂载的请求级出口；挂载是**转发不是替换**；
+- `AgentBase` / `ReActAgent` 构造函数尾部新增可选参数 `requestTrace`：
+  传入时轨迹优先走该出口，全局出口照常收到，不重复写入；
+- `IAgent` 由单例改为请求作用域：单例会把作用域对象捕获在根容器里
+  （Development 下 `ValidateScopes=true` 直接报错）；
+- CLI 与 Eval 改为在显式作用域内解析 `IAgent`，不再从根容器解析。
+
+`ChatController` 在流式分支执行前 `Attach(new SseTraceSink(channel))`，
+结束时 `Detach()` 后再关闭通道：增量实时推送为 `delta` 帧，轨迹事件推送为 `event` 帧。
+
+### 31.3 已知取舍与待办
+
+- **SSE 增量不做密钥脱敏**：与重构前行为一致；逐片脱敏对跨片密钥无效。
+- **子代理轨迹暂不进 SSE**：子代理由单例 `SubAgentFactory` 直接构造，
+  挂的是全局轨迹的过滤视图，且不转发增量。已另开 issue 跟踪。
+- **`Agent:Stream=false` 时没有 `delta`**：只有 `event` 与 `done`。
+
+### 31.4 验证
+
+- `dotnet build` 零警告、零错误；单元测试 792 条与集成测试 8 条全绿
+  （此前失败的 3 条 `ChatControllerTests` 已转绿）；`dotnet format --verify-no-changes`
+  与 `dotnet format analyzers --verify-no-changes` 均通过。

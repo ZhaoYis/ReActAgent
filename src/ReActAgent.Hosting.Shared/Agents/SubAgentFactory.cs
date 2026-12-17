@@ -140,6 +140,7 @@ internal sealed class SubAgentFactory
             _loggerFactory?.CreateLogger<ToolExecutor>());
 
         // 子代理的轨迹不转发内容增量：增量没有执行体标识，转发会与主代理的输出交错。
+        // TODO(ZhaoYis): 让子代理事件也能进入请求级 SSE 出口（需先解决单例工厂拿不到请求作用域出口的问题） [#6]
         var trace = new FilteringTraceSink(_trace, includeContentDeltas: false);
 
         return new Core.ReActAgent(
