@@ -78,8 +78,8 @@ internal static class Program
 
         var toolRegistry = scopedServices.GetRequiredService<IToolRegistry>();
         var subAgents = scopedServices.GetService<ISubAgentRegistry>();
-        var sessionStore = provider.GetRequiredService<ISessionStore>();
-        var grants = provider.GetRequiredService<IToolGrantStore>();
+        var sessionStore = scopedServices.GetRequiredService<ISessionStore>();
+        var grants = scopedServices.GetRequiredService<IToolGrantStore>();
         var sessionOptions = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
 
         // 内存存储的会话不跨进程：退出即丢失。默认配置下给出一次提示，

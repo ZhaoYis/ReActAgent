@@ -82,7 +82,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IJobRegistry, InMemoryJobRegistry>();
 
         // 会话级授权记录：复用会话元数据，不额外引入持久化机制。
-        services.TryAddSingleton<IToolGrantStore, SessionMetadataGrantStore>();
+        // 它依赖会话存储，而会话存储是请求作用域对象（见 RegisterSessionStore），
+        // 因此不能是单例——单例会捕获作用域对象。
+        services.TryAddScoped<IToolGrantStore, SessionMetadataGrantStore>();
 
         RegisterSessionStore(services);
 
@@ -98,7 +100,9 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IReasoningStrategy, NativeToolCallStrategy>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IReasoningStrategy, TextualReasoningStrategy>());
         services.TryAddSingleton<IReasoningStrategyFactory, ReasoningStrategyFactory>();
-        services.TryAddSingleton<IToolCallGuard, ToolCallGuard>();
+        // 工具调用判定器是请求作用域对象：它依赖会话级授权记录，
+        // 而后者与会话存储一样绑定在请求作用域内。
+        services.TryAddScoped<IToolCallGuard, ToolCallGuard>();
         // 工具执行器是请求作用域对象：它持有工具注册表，
         // 而组合注册表会并入请求作用域内的子代理工具（单例会捕获作用域对象）。
         services.TryAddScoped<IToolExecutor, ToolExecutor>();
@@ -158,7 +162,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<InMemorySessionStore>();
         services.TryAddSingleton<FileSystemSessionStore>();
 
-        services.TryAddSingleton<ISessionStoreFactory>(provider => new SessionStoreFactory(
+        // 工厂是请求作用域对象：它按请求创建"生效的存储"，
+        // 并把该请求的轨迹出口交给摘要装饰器——摘要事件因此能进入本次请求的出口。
+        services.TryAddScoped<ISessionStoreFactory>(provider => new SessionStoreFactory(
             [
                 provider.GetRequiredService<InMemorySessionStore>(),
                 provider.GetRequiredService<FileSystemSessionStore>(),
@@ -166,9 +172,12 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IOptions<SessionOptions>>(),
             provider.GetService<IChatModel>(),
             provider.GetService<ITraceSink>(),
-            provider.GetService<ILogger<SummarizingSessionStore>>()));
+            provider.GetService<ILogger<SummarizingSessionStore>>(),
+            provider.GetService<IRequestTraceSink>()));
 
-        services.TryAddSingleton<ISessionStore>(provider =>
+        // 生效的会话存储是请求作用域对象：底层存储仍是单例（会话内容跨请求保留），
+        // 作用域内只多一层装饰器实例。
+        services.TryAddScoped<ISessionStore>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
 
