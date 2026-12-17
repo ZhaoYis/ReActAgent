@@ -1208,8 +1208,7 @@ MCP 初始化支持 `CancellationToken`；取消时由注册表工厂释放已�
 ### 31.3 已知取舍与待办
 
 - **SSE 增量不做密钥脱敏**：与重构前行为一致；逐片脱敏对跨片密钥无效。
-- **子代理轨迹暂不进 SSE**：子代理由单例 `SubAgentFactory` 直接构造，
-  挂的是全局轨迹的过滤视图，且不转发增量。已另开 issue 跟踪。
+- **子代理轨迹暂不进 SSE**：已由第 32 轮补上。
 - **`Agent:Stream=false` 时没有 `delta`**：只有 `event` 与 `done`。
 
 ### 31.4 验证
@@ -1217,3 +1216,44 @@ MCP 初始化支持 `CancellationToken`；取消时由注册表工厂释放已�
 - `dotnet build` 零警告、零错误；单元测试 792 条与集成测试 8 条全绿
   （此前失败的 3 条 `ChatControllerTests` 已转绿）；`dotnet format --verify-no-changes`
   与 `dotnet format analyzers --verify-no-changes` 均通过。
+
+## 32. 子代理轨迹转发到请求级 SSE 出口（2026-12 第 12 轮）
+
+关联 issue [#6](https://github.com/ZhaoYis/ReActAgent/issues/6)。
+
+### 32.1 缺陷与根因
+
+主代理委派给子代理后，子代理的轨迹只落进全局轨迹（JSONL、控制台），
+本次请求的 SSE 通道里看不到子代理做了什么。根因是生命周期而不是接线：
+
+子代理由单例 `SubAgentFactory` 直接构造，挂的是全局轨迹的过滤视图。
+请求级出口（`RequestScopeTraceSink`）是请求作用域对象，单例拿不到它——
+`IHttpContextAccessor` 不可用（Tools/Core 不依赖 ASP.NET，CLI 与 Eval 没有 HttpContext），
+`AsyncLocal` 与静态状态被项目规范禁止，改 `ITool.ExecuteAsync` 签名则波及全部工具。
+
+### 32.2 方案：委派链改为请求作用域
+
+把作用域延伸到委派链上，让子代理工厂能注入请求级出口：
+
+- Core：`ISubAgentRegistry` 由单例改为请求作用域；`IToolExecutor` 同步改为请求作用域
+  （它持有工具注册表）；
+- Tools：委派工具、转交工具与委派工具注册表改为请求作用域；
+- Hosting：子代理工厂改为请求作用域；组合工具注册表由单例改为请求作用域；
+- 内置工具、技能工具与 MCP 来源保持单例——作用域可以依赖单例，反之不行；
+- CLI 与测试对这些服务的根解析改为在显式作用域内解析。
+
+`SubAgentFactory` 注入可选的 `IRequestTraceSink`，子代理的轨迹目标取它而非全局出口：
+请求级出口自身会转发到全局轨迹，两条路径不会重复写入。
+子代理事件的 `AgentName` 由 `AgentOptions.AgentName` 打标，SSE 的 `event` 帧据此区分执行体。
+
+### 32.3 已知取舍
+
+- **子代理的内容增量仍然不转发**：增量没有执行体标识，转发会与主代理的输出交错。
+- **委派链上的服务不再是单例**：宿主若从根容器解析这些服务，
+  在 `ValidateScopes=true` 下会直接报错；这与 `IAgent` 已是请求作用域的口径一致。
+
+### 32.4 验证
+
+- `dotnet build` 零警告、零错误；单元测试 794 条与集成测试 8 条全绿
+  （新增 2 条回归测试：子代理事件进入请求级出口且带 `agentName`、不含内容增量）；
+  `dotnet format --verify-no-changes` 与 `dotnet format analyzers --verify-no-changes` 均通过。
