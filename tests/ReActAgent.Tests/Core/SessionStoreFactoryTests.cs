@@ -37,7 +37,8 @@ public sealed class SessionStoreFactoryTests
     {
         var factory = new SessionStoreFactory(
             [new InMemorySessionStore(Options.Create(new SessionOptions()))],
-            Options.Create(new SessionOptions()));
+            Options.Create(new SessionOptions()),
+            new ModelMessageSummarizer(new ScriptedChatModel(), Options.Create(new SessionOptions())));
 
         var act = () => factory.Create(SessionStorageMode.FileSystem);
 
@@ -47,7 +48,8 @@ public sealed class SessionStoreFactoryTests
     [Fact]
     public void Create_候选为空_抛出异常()
     {
-        var factory = new SessionStoreFactory([], Options.Create(new SessionOptions()));
+        var factory = new SessionStoreFactory([], Options.Create(new SessionOptions()),
+            new ModelMessageSummarizer(new ScriptedChatModel(), Options.Create(new SessionOptions())));
 
         var act = () => factory.Create(SessionStorageMode.Memory);
 
@@ -71,10 +73,11 @@ public sealed class SessionStoreFactoryTests
         var options = Options.Create(new SessionOptions { StoragePath = "./.sessions-test" });
 
         return new SessionStoreFactory(
-        [
-            new InMemorySessionStore(options),
-            new FileSystemSessionStore(options),
-        ],
-        options);
+            [
+                new InMemorySessionStore(options),
+                new FileSystemSessionStore(options),
+            ],
+            options,
+            new ModelMessageSummarizer(new ScriptedChatModel(), Options.Create(new SessionOptions())));
     }
 }

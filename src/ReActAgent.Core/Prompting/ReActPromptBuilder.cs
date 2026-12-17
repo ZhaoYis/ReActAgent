@@ -3,7 +3,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
-using ReActAgent.Core.Reasoning;
 
 namespace ReActAgent.Core.Prompting;
 
