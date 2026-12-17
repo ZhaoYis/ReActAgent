@@ -71,8 +71,13 @@ internal static class Program
         // 轨迹配置从容器取单一来源：手工再绑一份会与容器里的那份产生分叉。
         var tracingOptions = provider.GetRequiredService<IOptions<TracingOptions>>().Value;
 
-        var toolRegistry = provider.GetRequiredService<IToolRegistry>();
-        var subAgents = provider.GetService<ISubAgentRegistry>();
+        // 智能体、工具注册表与子代理注册表都是请求作用域对象：显式开一个长生命周期作用域，
+        // 避免在根容器上解析作用域服务，也保证它们来自同一作用域。
+        using var scope = provider.CreateScope();
+        var scopedServices = scope.ServiceProvider;
+
+        var toolRegistry = scopedServices.GetRequiredService<IToolRegistry>();
+        var subAgents = scopedServices.GetService<ISubAgentRegistry>();
         var sessionStore = provider.GetRequiredService<ISessionStore>();
         var grants = provider.GetRequiredService<IToolGrantStore>();
         var sessionOptions = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
@@ -91,9 +96,8 @@ internal static class Program
             return 0;
         }
 
-        // 智能体注册为请求作用域：显式开一个长生命周期作用域，避免在根容器上解析作用域服务。
-        using var scope = provider.CreateScope();
-        var agent = scope.ServiceProvider.GetRequiredService<IAgent>();
+        // 智能体注册为请求作用域：与工具、子代理注册表取自同一作用域。
+        var agent = scopedServices.GetRequiredService<IAgent>();
 
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, eventArgs) =>

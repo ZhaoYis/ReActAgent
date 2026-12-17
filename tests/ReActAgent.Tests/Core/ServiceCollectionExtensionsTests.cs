@@ -39,7 +39,7 @@ public sealed class ServiceCollectionExtensionsTests
         provider.GetService<IRetryPolicy>().Should().NotBeNull();
         provider.GetService<IPromptBuilder>().Should().NotBeNull();
         provider.GetService<ITraceSink>().Should().NotBeNull();
-        provider.GetService<IToolExecutor>().Should().NotBeNull();
+        scope.ServiceProvider.GetService<IToolExecutor>().Should().NotBeNull();
     }
 
     [Fact]

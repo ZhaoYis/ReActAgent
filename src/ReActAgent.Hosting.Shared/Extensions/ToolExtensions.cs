@@ -38,7 +38,8 @@ internal static class ToolExtensions
             configuration.GetSection(SkillOptions.SectionName).Bind(skill));
 
         // 组合注册表由容器构造：各来源在容器里注册，组合层不再手工拼装。
-        services.Replace(ServiceDescriptor.Singleton<IToolRegistry, CompositeToolRegistry>());
+        // 组合层是请求作用域对象：来源里含请求作用域的子代理工具，单例会捕获作用域对象。
+        services.Replace(ServiceDescriptor.Scoped<IToolRegistry, CompositeToolRegistry>());
 
         return services;
     }

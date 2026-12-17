@@ -24,7 +24,9 @@ public sealed class ToolExecutorCompositionTests
         var tool = new MutatingStubTool();
         var provider = BuildProvider(ToolRegistryBuilder.Build(tool), hooks: new DenyingHooks());
 
-        var executor = provider.GetRequiredService<IToolExecutor>();
+        // 执行器是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+        var executor = scope.ServiceProvider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [
@@ -45,7 +47,9 @@ public sealed class ToolExecutorCompositionTests
             approval: new ToolApprovalOptions { RequireApproval = true });
 
         // 容器里没有可放行的确认器，默认实现一律拒绝。
-        var executor = provider.GetRequiredService<IToolExecutor>();
+        // 执行器是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+        var executor = scope.ServiceProvider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [
@@ -66,7 +70,9 @@ public sealed class ToolExecutorCompositionTests
             ToolRegistryBuilder.Build(tool),
             approval: new ToolApprovalOptions { RequireApproval = false });
 
-        var executor = provider.GetRequiredService<IToolExecutor>();
+        // 执行器是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+        var executor = scope.ServiceProvider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [
@@ -89,7 +95,9 @@ public sealed class ToolExecutorCompositionTests
             grants: grants,
             approval: new ToolApprovalOptions { RequireApproval = true });
 
-        var executor = provider.GetRequiredService<IToolExecutor>();
+        // 执行器是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+        var executor = scope.ServiceProvider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
         [

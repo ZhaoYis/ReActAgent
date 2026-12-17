@@ -97,7 +97,9 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IReasoningStrategy, TextualReasoningStrategy>());
         services.TryAddSingleton<IReasoningStrategyFactory, ReasoningStrategyFactory>();
         services.TryAddSingleton<IToolCallGuard, ToolCallGuard>();
-        services.TryAddSingleton<IToolExecutor, ToolExecutor>();
+        // 工具执行器是请求作用域对象：它持有工具注册表，
+        // 而组合注册表会并入请求作用域内的子代理工具（单例会捕获作用域对象）。
+        services.TryAddScoped<IToolExecutor, ToolExecutor>();
 
         // 配置驱动的默认护栏：未配置约束时实现自身放行，
         // 因此可以无条件注册，不必按配置决定是否创建实例。
@@ -131,7 +133,9 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(registrations);
 
-        services.AddSingleton<ISubAgentRegistry>(provider => new SubAgentRegistry(registrations(provider)));
+        // 子代理注册表是请求作用域对象：注册项工厂在委派发生时才解析子代理工厂，
+        // 而子代理工厂需要绑定到本次请求的轨迹出口，因此不能是单例。
+        services.AddScoped<ISubAgentRegistry>(provider => new SubAgentRegistry(registrations(provider)));
 
         return services;
     }

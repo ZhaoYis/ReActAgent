@@ -31,7 +31,8 @@ internal static class SubAgentExtensions
         ArgumentNullException.ThrowIfNull(options);
 
         // 子代理工厂由容器构造：协作者在构造时注入，不在创建子代理时才解析。
-        services.AddSingleton<SubAgentFactory>();
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口，子代理事件才能进入请求级出口。
+        services.AddScoped<SubAgentFactory>();
 
         // 子代理：配置里声明名称、职责与系统提示词；实例在首次被委派时才创建。
         var configs = configuration

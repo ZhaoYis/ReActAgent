@@ -156,7 +156,10 @@ public sealed class HostExtensionsTests
         var provider = BuildProvider(mcpRegistry: null);
 
         provider.GetServices<IChatModel>().Should().ContainSingle();
-        provider.GetServices<IToolRegistry>().Should().ContainSingle();
+        using (var scope = provider.CreateScope())
+        {
+            scope.ServiceProvider.GetServices<IToolRegistry>().Should().ContainSingle();
+        }
         provider.GetServices<IPromptBuilder>().Should().ContainSingle();
         provider.GetServices<ITraceSink>().Should().ContainSingle();
     }
@@ -211,7 +214,10 @@ public sealed class HostExtensionsTests
 
         await using var provider = services.BuildServiceProvider();
 
-        provider.GetRequiredService<IToolRegistry>().Should().NotBeNull();
+        // 工具注册表是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IToolRegistry>().Should().NotBeNull();
         provider.GetRequiredService<ISessionStore>().Should().NotBeNull();
         provider.GetRequiredService<IPromptBuilder>().Should().NotBeNull();
     }
@@ -325,7 +331,10 @@ public sealed class HostExtensionsTests
 
         using var provider = services.BuildServiceProvider();
 
-        return provider.GetRequiredService<IToolRegistry>().Definitions;
+        // 工具注册表是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        return scope.ServiceProvider.GetRequiredService<IToolRegistry>().Definitions;
     }
 
     /// <summary>
