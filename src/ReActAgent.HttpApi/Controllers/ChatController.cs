@@ -18,14 +18,21 @@ public sealed class ChatController : ControllerBase
 {
     private IAgent Agent { get; }
 
+    private IRequestTraceSink? RequestTrace { get; }
+
     /// <summary>
-    /// 使用 Agent 工厂初始化控制器。
+    /// 使用 Agent 与请求级轨迹出口初始化控制器。
     /// </summary>
-    public ChatController(IAgent agent)
+    /// <param name="agent">执行对话的智能体。</param>
+    /// <param name="requestTrace">
+    /// 请求级轨迹出口；为 <see langword="null"/> 时不推送增量与事件帧。
+    /// </param>
+    public ChatController(IAgent agent, IRequestTraceSink? requestTrace = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
 
         Agent = agent;
+        RequestTrace = requestTrace;
     }
 
     /// <summary>
@@ -114,6 +121,9 @@ public sealed class ChatController : ControllerBase
 
         try
         {
+            // 挂载 SSE 出口：模型增量与轨迹事件在本轮执行期间实时推送。
+            RequestTrace?.Attach(new SseTraceSink(channel));
+
             var result = await RunAsync(Agent, request, ct).ConfigureAwait(false);
 
             channel.Writer.TryWrite(SseEventFormatter.Format(
@@ -132,6 +142,8 @@ public sealed class ChatController : ControllerBase
         }
         finally
         {
+            // 先摘除出口再关闭通道：避免执行结束后仍有帧写入已关闭的通道。
+            RequestTrace?.Detach();
             channel.Writer.TryComplete();
             await drain.ConfigureAwait(false);
         }
