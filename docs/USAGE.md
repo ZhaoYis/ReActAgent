@@ -796,7 +796,10 @@ services.Configure<SoulOptions>(options =>
 });
 
 var provider = services.BuildServiceProvider();
-var agent = provider.GetRequiredService<IAgent>();
+
+// 智能体是请求作用域对象：显式开一个作用域，别在根容器上解析。
+using var scope = provider.CreateScope();
+var agent = scope.ServiceProvider.GetRequiredService<IAgent>();
 
 var result = await agent.RunAsync("帮我算一下 1+1");
 Console.WriteLine(result.Content);
@@ -1111,6 +1114,61 @@ services.AddOtlpTraceExport(options =>
 - **来源标注**：跨度带 `agent_name` 属性，值为产生该记录的 Agent 名；
   未命名时不写该属性。键名用下划线分隔，与同一属性字典里的其余键
   （`tool_call_id`、`duration_ms` 等）风格一致。
+
+## 9.8 宿主自定义实现与作用域
+
+### 先注册者胜出
+
+端口一律用 `TryAdd` 登记：**宿主自行注册的实现优先**，宿主未注册时才落回默认实现。
+每个端口最终只有一个描述符。
+
+| 端口 | 宿主未注册时的默认实现 |
+|---|---|
+| `IChatModel` | 协议适配器（OpenAI 兼容协议，含故障转移） |
+| `ITraceSink` | `CompositeTraceSink`（汇总 `ITraceSinkContributor`） |
+| `IPromptBuilder` | `SkillAwarePromptBuilder`（在内置提示词前拼技能清单） |
+| `IToolRegistry` | `CompositeToolRegistry`（汇总各工具来源） |
+
+```csharp
+// 宿主自己的模型客户端优先于协议适配器。
+services.AddSingleton<IChatModel>(new MyChatModel());
+services.AddReActAgent();
+```
+
+### 作用域清单
+
+| 请求作用域 | 单例 |
+|---|---|
+| `IAgent`、`IRequestTraceSink` | `ITraceSink`、`IPromptBuilder`、`IChatModel` |
+| `IToolExecutor`、`IToolCallGuard` | 内置工具注册表、技能工具注册表、MCP 来源 |
+| `IToolRegistry`（装 `Hosting.Shared` 时为组合注册表） | 会话存储的底层实现、任务登记表 |
+| `ISessionStore`、`ISessionStoreFactory` | `IAgentHooks`、`IConfirmationProvider`、`ICostEstimator` |
+| `IToolGrantStore`、`IRetryPolicy` | `IReasoningStrategy`、`ITerminationStrategy` |
+| `ISubAgentRegistry`、`SubAgentFactory`、委派与转交工具 | |
+
+只装 `ReActAgent.Tools`（如离线评测）时，`IToolRegistry` 是单例的内置工具注册表——
+作用域可以依赖单例，反之不行。
+
+### 解析位置的规矩
+
+请求作用域的服务要从作用域里解析：
+
+```csharp
+using var scope = provider.CreateScope();
+var agent = scope.ServiceProvider.GetRequiredService<IAgent>();
+```
+
+在根容器上解析不会立刻报错（默认 `ValidateScopes = false`），但拿到的是被根容器
+捕获的实例：它绑定的是根作用域的轨迹出口，而不是某次请求的出口。
+生产环境应开 `ValidateScopes = true`：
+
+```csharp
+using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+{
+    ValidateScopes = true,
+    ValidateOnBuild = true,
+});
+```
 
 ## 10. 排查
 

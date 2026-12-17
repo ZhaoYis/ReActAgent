@@ -1258,3 +1258,41 @@ MCP 初始化支持 `CancellationToken`；取消时由注册表工厂释放已�
   （新增 3 条回归测试：子代理事件进入请求级出口且带 `agentName`、不含内容增量；
   委派链在 `ValidateScopes=true` 下没有捕获依赖）；
   `dotnet format --verify-no-changes` 与 `dotnet format analyzers --verify-no-changes` 均通过。
+
+## 33. DI 作用域审计与修复（2026-12 第 13 轮）
+
+关联文档：[`docs/DI_LIFETIME_AUDIT.md`](DI_LIFETIME_AUDIT.md)。
+
+### 33.1 审计结论
+
+把全仓服务注册重新过一遍，判断每个作用域选择是否成立：
+① 全量盘点注册点；② 用 `ValidateOnBuild` + `ValidateScopes` 做组合级校验；
+③ 逐个核查带可变状态的单例是否有同步手段；④ 用临时探针验证可疑的覆盖行为。
+
+结论：**不存在“单例捕获作用域对象”这一类错误**——第 11、12 轮把委派链整体改为
+请求作用域的方向正确。真正的问题在**注册覆盖语义**与**事件归属**两处。
+
+| 编号 | 级别 | 缺陷 |
+|---|---|---|
+| F1 | P0 | `Replace` 静默丢弃宿主先注册的实现 |
+| F2 | P0 | 单例协作者（重试策略、会话存储）发出的事件绕过请求级出口 |
+| F3 | P1 | `ISubAgentRegistry` 已是请求作用域，但 `Resolve` 每次仍新建实例 |
+| F4–F6 | 需说明 | 同一端口在不同宿主下作用域不同；CLI 的长生命周期作用域；进程级状态 |
+
+### 33.2 修复
+
+- **F1**：四个端口（`IChatModel` / `ITraceSink` / `IPromptBuilder` / `IToolRegistry`）
+  改用 `TryAdd`，装配层的增强实现先于引擎层登记；OpenAI 的 `IModelProvider` /
+  `IChatModel` / `IEmbeddingModel` 同样改为 `TryAddSingleton`。语义统一为“先注册者胜出”。
+- **F2**：`IRetryPolicy`、`ISessionStoreFactory`、`ISessionStore`、`IToolGrantStore`、
+  `IToolCallGuard` 改为请求作用域对象，构造时接收请求级轨迹出口；
+  会话存储的底层实现保持单例——会话内容跨请求保留。
+- **F3**：`SubAgentRegistry` 按名字缓存子代理实例，注册表本身是请求作用域对象。
+- **F4–F6**：补入 `docs/ARCHITECTURE.md` 与 `docs/USAGE.md`。
+
+### 33.3 验证
+
+- `dotnet build` 零警告、零错误；单元测试 801 条与集成测试 8 条全绿
+  （新增回归测试 4 条：宿主注册的实现胜出、重试事实进入请求级出口、
+  会话摘要进入请求级出口、会话内容跨请求作用域仍然保留；另加子代理实例缓存 1 条）；
+  `dotnet format --verify-no-changes` 与 `dotnet format analyzers --verify-no-changes` 均通过。

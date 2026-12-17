@@ -14,9 +14,11 @@
 | 档位 | 数量 | 说明 |
 |---|---|---|
 | 作用域合理 | 全部单例与请求作用域服务 | 无捕获依赖；带可变状态的单例都有同步手段 |
-| 真实缺陷 | 2 项 | 宿主自定义注册被静默丢弃；单例协作者的事件绕过请求级出口 |
-| 语义瑕疵 | 1 项 | `ISubAgentRegistry` 已是请求作用域，但 `Resolve` 每次仍新建实例 |
-| 需在文档说明 | 3 项 | 同一端口在不同宿主下作用域不同；CLI 的长生命周期作用域；进程级状态 |
+| 真实缺陷 | 2 项（均已修复） | 宿主自定义注册被静默丢弃；单例协作者的事件绕过请求级出口 |
+| 语义瑕疵 | 1 项（已修复） | `ISubAgentRegistry` 已是请求作用域，但 `Resolve` 每次仍新建实例 |
+| 需在文档说明 | 3 项（已补文档） | 同一端口在不同宿主下作用域不同；CLI 的长生命周期作用域；进程级状态 |
+
+修复记录见 §7。
 
 **核心结论：不存在"单例捕获作用域对象"这一类错误。** 全量宿主组合在
 `ValidateOnBuild = true` 且 `ValidateScopes = true` 下通过校验（复现方式见 §5.1）。
@@ -207,7 +209,7 @@ using var provider = services.BuildServiceProvider();
 | `ISessionStore`（内存实现） | 全部会话的消息 | 有 `MaxSessions` 上限、会话过期与消息条数裁剪 ✅ |
 | `ISessionStore`（文件实现） | 磁盘上的会话文件 | 文件锁 + 临时文件原子替换 ✅ |
 | `IJobRegistry` | 后台任务登记项 | 有 `EvictExpired()` 过期清理 ✅ |
-| `IToolGrantStore` | 会话内的工具授权 | 随会话过期 ✅ |
+| 工具授权记录 | 会话内的工具授权 | 随会话过期 ✅（授权记录本身是请求作用域对象，落在会话元数据里） |
 
 这四处都是"进程存活期 = 数据存活期"的语义，符合设计意图，且都有边界控制。
 需要说明的是：**进程重启即丢**，与 `SessionOptions.Storage` 的取值相关，文档已述。
@@ -309,3 +311,56 @@ var request = scope.ServiceProvider.GetRequiredService<IRequestTraceSink>();
 
 1 与 2 属公开行为变更（宿主覆盖语义、轨迹事件归属），按仓库规范应各自独立提交，
 且接口签名变更与实现变更分开提交。
+
+---
+
+## 7. 修复状态
+
+| 编号 | 状态 | 提交 | 说明 |
+|---|---|---|---|
+| F1 | 已修 | `0adc793`、`8c354ca` | 四个端口改为"先注册者胜出" |
+| F2 | 已修 | `5428bdb`、`177496b` | 重试与摘要事件改写请求级出口 |
+| F3 | 已修 | `3b159fe` | 子代理实例按注册表缓存 |
+| F4 | 已补文档 | `docs/ARCHITECTURE.md`、`docs/USAGE.md` | 端口作用域的口径差异 |
+| F5 | 已补文档 | 同上 | CLI 的长生命周期作用域 |
+| F6 | 已补文档 | 同上 | 进程级状态的边界 |
+
+### 7.1 F1 的修法：端口语义统一为"先注册者胜出"
+
+`ServiceCollectionDescriptorExtensions.Replace` 删掉的是**第一个**匹配 `ServiceType` 的描述符。
+引擎与协议层用 `TryAdd` 登记默认实现，宿主先注册时那份默认实现根本不会进容器——
+于是 `Replace` 唯一能删掉的就是宿主自己注册的那份。
+
+改法：四个端口一律 `TryAdd`，并调整登记顺序。
+
+| 端口 | 引擎/协议层默认 | 装配层增强实现 | 宿主先注册时 |
+|---|---|---|---|
+| `IChatModel` | — | `FallbackChatModel`（含协议客户端） | 宿主实现胜出 |
+| `ITraceSink` | `NullTraceSink` | `CompositeTraceSink` | 宿主实现胜出 |
+| `IPromptBuilder` | `ReActPromptBuilder` | `SkillAwarePromptBuilder` | 宿主实现胜出 |
+| `IToolRegistry` | `ToolRegistry`（Tools-only） | `CompositeToolRegistry` | 宿主实现胜出 |
+
+装配层的实现先于引擎层登记，因此宿主未注册时增强实现落位、宿主注册时宿主实现胜出——
+每个端口最终只剩一个描述符，也不再有"最后一个描述符胜出"的隐式规则。
+`IModelProvider` / `IEmbeddingModel` 同样由 `AddSingleton` 改为 `TryAddSingleton`。
+
+回归测试：`HostExtensionsTests.装配端口_宿主自行注册实现时以宿主实现为准`。
+
+### 7.2 F2 的修法：事件写入请求级出口
+
+重试与会话摘要原先由单例协作者写入全局轨迹。改法不是把事件上移到 Agent 层
+（会话存储的压缩事实拿不到），而是让这两个协作者绑定本次请求的出口：
+
+| 协作者 | 原作用域 | 现作用域 | 事件写入 |
+|---|---|---|---|
+| `IRetryPolicy` | 单例 | 请求作用域 | 请求级出口（转发到全局） |
+| `ISessionStoreFactory` / `ISessionStore` | 单例 | 请求作用域 | 请求级出口（转发到全局） |
+| `IToolGrantStore` | 单例 | 请求作用域 | 依赖会话存储，随之调整 |
+| `IToolCallGuard` | 单例 | 请求作用域 | 依赖授权记录，随之调整 |
+
+请求级出口自身会转发到全局出口，因此全局轨迹既不漏记也不重复记录。
+会话存储的**底层实现仍是单例**：会话内容跨请求保留，作用域内只多一层摘要装饰器。
+
+回归测试：`RequestScopedTraceEventsTests` 的
+`重试事实_写入请求级出口_挂载的目标能收到事件` 与
+`会话摘要_写入请求级出口_挂载的目标能收到事件`。
