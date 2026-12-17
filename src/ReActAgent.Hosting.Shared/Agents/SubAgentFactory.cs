@@ -38,6 +38,7 @@ internal sealed class SubAgentFactory
     private readonly IReadOnlyList<IInputGuardrail> _inputGuardrails;
     private readonly IReadOnlyList<IOutputGuardrail> _outputGuardrails;
     private readonly ILoggerFactory? _loggerFactory;
+    private readonly IRequestTraceSink? _requestTrace;
 
     /// <summary>
     /// 使用容器中的协作者初始化工厂。
@@ -58,6 +59,10 @@ internal sealed class SubAgentFactory
     /// <param name="inputGuardrails">输入侧护栏。</param>
     /// <param name="outputGuardrails">输出侧护栏。</param>
     /// <param name="loggerFactory">可选的日志工厂。</param>
+    /// <param name="requestTrace">
+    /// 可选的请求级轨迹出口。子代理事件经它转发到全局轨迹与本次请求的出口（如 SSE）；
+    /// 为 <see langword="null"/> 时只写全局轨迹。
+    /// </param>
     /// <exception cref="ArgumentNullException">任一必填参数为 <see langword="null"/> 时抛出。</exception>
     public SubAgentFactory(
         IReasoningStrategyFactory strategies,
@@ -75,7 +80,8 @@ internal sealed class SubAgentFactory
         ISoulProvider? souls = null,
         IEnumerable<IInputGuardrail>? inputGuardrails = null,
         IEnumerable<IOutputGuardrail>? outputGuardrails = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        IRequestTraceSink? requestTrace = null)
     {
         ArgumentNullException.ThrowIfNull(strategies);
         ArgumentNullException.ThrowIfNull(termination);
@@ -103,6 +109,7 @@ internal sealed class SubAgentFactory
         _inputGuardrails = inputGuardrails?.ToArray() ?? [];
         _outputGuardrails = outputGuardrails?.ToArray() ?? [];
         _loggerFactory = loggerFactory;
+        _requestTrace = requestTrace;
     }
 
     /// <summary>
@@ -140,8 +147,8 @@ internal sealed class SubAgentFactory
             _loggerFactory?.CreateLogger<ToolExecutor>());
 
         // 子代理的轨迹不转发内容增量：增量没有执行体标识，转发会与主代理的输出交错。
-        // TODO(ZhaoYis): 让子代理事件也能进入请求级 SSE 出口（需先解决单例工厂拿不到请求作用域出口的问题） [#6]
-        var trace = new FilteringTraceSink(_trace, includeContentDeltas: false);
+        // 轨迹目标优先取请求级出口：它自身会转发到全局轨迹，两条路径不会重复写入。
+        var trace = new FilteringTraceSink(_requestTrace ?? _trace, includeContentDeltas: false);
 
         return new Core.ReActAgent(
             _strategies,

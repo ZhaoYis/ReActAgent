@@ -2,6 +2,7 @@ using ReActAgent.Hosting.Shared.Extensions;
 
 namespace ReActAgent.Tests.Hosting.Shared;
 
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
@@ -13,7 +14,9 @@ using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Hosting.Shared;
 using ReActAgent.Hosting.Shared.Agents;
+using ReActAgent.HttpApi.Sse;
 using ReActAgent.Tools;
+using ReActAgent.Tools.Extensions;
 using ReActAgent.Tools.Skills;
 
 /// <summary>
@@ -46,11 +49,15 @@ public sealed class SubAgentWiringTests
         services.AddReActAgent();
 
         // 子代理工厂由容器构造：测试直接复用它创建子代理。
-        services.AddSingleton<SubAgentFactory>();
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口。
+        services.AddScoped<SubAgentFactory>();
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = provider.GetRequiredService<SubAgentFactory>()
+        // 工厂是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        var agent = scope.ServiceProvider.GetRequiredService<SubAgentFactory>()
             .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
@@ -89,11 +96,15 @@ public sealed class SubAgentWiringTests
         services.AddReActAgent();
 
         // 子代理工厂由容器构造：测试直接复用它创建子代理。
-        services.AddSingleton<SubAgentFactory>();
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口。
+        services.AddScoped<SubAgentFactory>();
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = provider.GetRequiredService<SubAgentFactory>()
+        // 工厂是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        var agent = scope.ServiceProvider.GetRequiredService<SubAgentFactory>()
             .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         // 关键词拦截随主 Agent 的配置一同继承：子代理不该成为绕过后门。
@@ -128,13 +139,17 @@ public sealed class SubAgentWiringTests
         services.AddReActAgent();
 
         // 子代理工厂由容器构造：测试直接复用它创建子代理。
-        services.AddSingleton<SubAgentFactory>();
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口。
+        services.AddScoped<SubAgentFactory>();
 
         await using var provider = services.BuildServiceProvider();
 
+        // 工厂是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = provider.GetRequiredService<SubAgentFactory>()
+        var agent = scope.ServiceProvider.GetRequiredService<SubAgentFactory>()
             .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var result = await agent.RunAsync("查一下资料");
@@ -169,13 +184,17 @@ public sealed class SubAgentWiringTests
         services.AddReActAgent();
 
         // 子代理工厂由容器构造：测试直接复用它创建子代理。
-        services.AddSingleton<SubAgentFactory>();
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口。
+        services.AddScoped<SubAgentFactory>();
 
         await using var provider = services.BuildServiceProvider();
 
+        // 工厂是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
         provider.GetRequiredService<ToolRegistry>().Register(tool);
 
-        var agent = provider.GetRequiredService<SubAgentFactory>()
+        var agent = scope.ServiceProvider.GetRequiredService<SubAgentFactory>()
             .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         await agent.RunAsync("查一下资料");
@@ -212,11 +231,15 @@ public sealed class SubAgentWiringTests
         services.AddReActAgent();
 
         // 子代理工厂由容器构造：测试直接复用它创建子代理。
-        services.AddSingleton<SubAgentFactory>();
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口。
+        services.AddScoped<SubAgentFactory>();
 
         await using var provider = services.BuildServiceProvider();
 
-        var agent = provider.GetRequiredService<SubAgentFactory>()
+        // 工厂是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        var agent = scope.ServiceProvider.GetRequiredService<SubAgentFactory>()
             .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
 
         var act = async () => await agent.RunAsync("查一下资料");
@@ -226,6 +249,127 @@ public sealed class SubAgentWiringTests
 
         // 规划开关同样继承。
         model.Requests[0].Messages[0].Content.Should().Contain(PlanAndExecuteStrategy.PlanMarker);
+    }
+
+    [Fact]
+    public async Task 创建子代理_事件进入请求级出口_带子代理名且不含内容增量()
+    {
+        var trace = new MemoryTraceSink();
+
+        var model = new ScriptedChatModel();
+        model.EnqueueText("子代理的结论");
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IChatModel>(model);
+        services.AddOptions<AgentOptions>();
+        services.AddSingleton<ToolRegistry>(new ToolRegistry());
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
+        services.AddSingleton<ITraceSink>(trace);
+
+        // 推理、终止、提示词与重试策略取自容器：子代理与主代理共用同一组实现。
+        services.AddReActAgent();
+
+        // 子代理工厂由容器构造：测试直接复用它创建子代理。
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口。
+        services.AddScoped<SubAgentFactory>();
+
+        await using var provider = services.BuildServiceProvider();
+
+        // 工厂是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        // 挂载请求级出口：模拟宿主把 SSE 通道接到本次请求上的动作。
+        var channel = Channel.CreateUnbounded<string>();
+        var requestTrace = scope.ServiceProvider.GetRequiredService<IRequestTraceSink>();
+        requestTrace.Attach(new SseTraceSink(channel));
+
+        var agent = scope.ServiceProvider.GetRequiredService<SubAgentFactory>()
+            .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" });
+
+        await agent.RunAsync("查一下资料");
+
+        requestTrace.Detach();
+
+        var frames = new List<string>();
+        while (channel.Reader.TryRead(out var frame))
+        {
+            frames.Add(frame);
+        }
+
+        // 子代理的事件带归属名，落到本次请求的出口上。
+        frames.Should().Contain(frame => frame.Contains("\"agentName\":\"researcher\"", StringComparison.Ordinal));
+
+        // 内容增量没有执行体标识，转发会与主代理的输出交错，因此不进请求级出口。
+        frames.Should().NotContain(frame => frame.StartsWith("event: delta", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task 委派链路_注册表解析出的子代理_事件进入请求级出口()
+    {
+        var trace = new MemoryTraceSink();
+
+        var model = new ScriptedChatModel();
+        model.EnqueueText("子代理的结论");
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IChatModel>(model);
+        services.AddOptions<AgentOptions>();
+        services.AddSingleton<ToolRegistry>(new ToolRegistry());
+        services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<IToolRegistry>(provider => provider.GetRequiredService<ToolRegistry>());
+        services.AddSingleton<SkillToolRegistry>(SkillToolRegistry.Empty());
+        services.AddSingleton<ITraceSink>(trace);
+
+        // 推理、终止、提示词与重试策略取自容器：子代理与主代理共用同一组实现。
+        services.AddReActAgent();
+
+        // 子代理工厂由容器构造：测试直接复用它创建子代理。
+        // 工厂是请求作用域对象：它要绑定本次请求的轨迹出口。
+        services.AddScoped<SubAgentFactory>();
+
+        // 生产装配的形状：注册项工厂在委派发生时才解析子代理工厂，
+        // 解析用的容器必须是本次请求的作用域，否则拿不到请求级出口。
+        services.AddSubAgents(provider =>
+        [
+            new SubAgentRegistration(
+                "researcher",
+                "负责检索",
+                () => provider.GetRequiredService<SubAgentFactory>()
+                    .Create(new SubAgentOptions { Name = "researcher", Description = "负责检索" })),
+        ]);
+
+        services.AddSubAgentTools();
+
+        await using var provider = services.BuildServiceProvider();
+
+        // 注册表是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
+        using var scope = provider.CreateScope();
+
+        // 挂载请求级出口：模拟宿主把 SSE 通道接到本次请求上的动作。
+        var channel = Channel.CreateUnbounded<string>();
+        var requestTrace = scope.ServiceProvider.GetRequiredService<IRequestTraceSink>();
+        requestTrace.Attach(new SseTraceSink(channel));
+
+        var registry = scope.ServiceProvider.GetRequiredService<ISubAgentRegistry>();
+        var agent = registry.Resolve("researcher");
+
+        await agent.RunAsync("查一下资料");
+
+        requestTrace.Detach();
+
+        var frames = new List<string>();
+        while (channel.Reader.TryRead(out var frame))
+        {
+            frames.Add(frame);
+        }
+
+        // 子代理的事件带归属名，落到本次请求的出口上。
+        frames.Should().Contain(frame => frame.Contains("\"agentName\":\"researcher\"", StringComparison.Ordinal));
+
+        // 内容增量没有执行体标识，转发会与主代理的输出交错，因此不进请求级出口。
+        frames.Should().NotContain(frame => frame.StartsWith("event: delta", StringComparison.Ordinal));
     }
 
     /// <summary>
