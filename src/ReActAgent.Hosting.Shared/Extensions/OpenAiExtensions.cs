@@ -31,16 +31,10 @@ internal static class OpenAiExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(options);
 
-        services.AddOpenAiChatModel(model =>
-        {
-            BindOpenAiOptions(configuration, model);
-
-            // 宿主的覆盖最后执行：命令行参数的优先级最高。
-            options.ConfigureOpenAiOptions?.Invoke(model);
-        });
-
         // 故障转移：主模型不可用时按顺序切换到备用模型。
-        services.Replace(ServiceDescriptor.Singleton<IChatModel>(provider =>
+        // 端口按“先注册者胜出”解析：本登记先于 OpenAI 扩展，
+        // 宿主若自行注册了 IChatModel，这里自动让位。
+        services.TryAddSingleton<IChatModel>(provider =>
         {
             var models = OpenAiModelClientFactory.CreateModels(
                 provider.GetRequiredService<IHttpClientFactory>(),
@@ -53,7 +47,15 @@ internal static class OpenAiExtensions
             }
 
             return new FallbackChatModel(models, provider.GetService<ILogger<FallbackChatModel>>());
-        }));
+        });
+
+        services.AddOpenAiChatModel(model =>
+        {
+            BindOpenAiOptions(configuration, model);
+
+            // 宿主的覆盖最后执行：命令行参数的优先级最高。
+            options.ConfigureOpenAiOptions?.Invoke(model);
+        });
 
         return services;
     }

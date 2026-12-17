@@ -39,7 +39,8 @@ internal static class TraceExtensions
         // 组合输出目标由容器构造：各贡献者都在容器里注册，
         // 装配处不再手工拼装列表。宿主若要输出到控制台，
         // 自行注册一个 ITraceSinkContributor 即可。
-        services.Replace(ServiceDescriptor.Singleton<ITraceSink, CompositeTraceSink>());
+        // 以 TryAdd 登记：宿主若自行注册了 ITraceSink，则优先使用宿主的实现。
+        services.TryAddSingleton<ITraceSink, CompositeTraceSink>();
 
         return services;
     }

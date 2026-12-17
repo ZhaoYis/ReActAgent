@@ -24,7 +24,11 @@ internal static class PromptExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.Replace(ServiceDescriptor.Singleton<IPromptBuilder, SkillAwarePromptBuilder>());
+        // 以 TryAdd 登记：宿主若自行注册了 IPromptBuilder，则优先使用宿主的实现。
+        // 基础构建器由 ReActAgent 装配处登记，两者共存时这里先登记者胜出。
+        services.TryAddSingleton<IPromptBuilder>(provider => new SkillAwarePromptBuilder(
+            provider.GetRequiredService<ReActPromptBuilder>(),
+            provider.GetRequiredService<ISkillProvider>()));
 
         return services;
     }

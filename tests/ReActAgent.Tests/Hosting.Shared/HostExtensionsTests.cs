@@ -17,6 +17,7 @@ using ReActAgent.Hosting.Shared;
 using ReActAgent.Hosting.Shared.Agents;
 using ReActAgent.Mcp;
 using ReActAgent.OpenAI;
+using ReActAgent.Tests.Fakes;
 using ReActAgent.Tests.Mcp;
 
 /// <summary>
@@ -163,6 +164,35 @@ public sealed class HostExtensionsTests
         }
         provider.GetServices<IPromptBuilder>().Should().ContainSingle();
         provider.GetServices<ITraceSink>().Should().ContainSingle();
+    }
+
+    [Fact]
+    public void 装配端口_宿主自行注册实现时以宿主实现为准()
+    {
+        // 回归：装配层原先用 Replace 覆盖端口，而 Replace 删掉的是第一个匹配描述符——
+        // 宿主先注册的实现因此被静默丢弃，表现为“配置写了却不生效”。
+        var services = new ServiceCollection();
+        services.AddLogging();
+
+        var model = new ScriptedChatModel();
+        var trace = new MemoryTraceSink();
+        var prompt = new ReActPromptBuilder(Options.Create(new AgentOptions()));
+        var tools = ToolRegistryBuilder.Build();
+
+        services.AddSingleton<IChatModel>(model);
+        services.AddSingleton<ITraceSink>(trace);
+        services.AddSingleton<IPromptBuilder>(prompt);
+        services.AddSingleton<IToolRegistry>(tools);
+
+        services.AddReActHostServices(BuildConfiguration(), new HostServiceOptions());
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IChatModel>().Should().BeSameAs(model);
+        scope.ServiceProvider.GetRequiredService<ITraceSink>().Should().BeSameAs(trace);
+        scope.ServiceProvider.GetRequiredService<IPromptBuilder>().Should().BeSameAs(prompt);
+        scope.ServiceProvider.GetRequiredService<IToolRegistry>().Should().BeSameAs(tools);
     }
 
     [Fact]
