@@ -38,25 +38,42 @@ public sealed class ReActPromptBuilder : IPromptBuilder
         ArgumentNullException.ThrowIfNull(tools);
 
         var builder = new StringBuilder();
+        AppendRole(builder);
+        AppendTextualFormat(builder);
+        AppendWorkRules(builder);
+        AppendTools(builder, tools);
+        AppendSkills(builder);
 
+        return builder.ToString().TrimEnd();
+    }
+
+    private void AppendRole(StringBuilder builder)
+    {
         builder.AppendLine(_mode == ReActMode.Textual
             ? "你是一个遵循 ReAct 协议的智能体。请严格按照下面规定的格式回复，不要输出格式之外的内容。"
             : "你是一个具备工具调用能力的智能体。");
-
         builder.AppendLine();
+    }
 
-        if (_mode == ReActMode.Textual)
+    private void AppendTextualFormat(StringBuilder builder)
+    {
+        if (_mode != ReActMode.Textual)
         {
-            // 文本协议下模型看不到 tools 字段，调用格式必须写进提示词。
-            builder.AppendLine("【回复格式】");
-            builder.AppendLine("Observation 由系统自动填入，你不需要输出。");
-            builder.AppendLine("Thought: <你的思考>");
-            builder.AppendLine("Action: <工具名>");
-            builder.AppendLine("Action Input: <JSON 参数对象>");
-            builder.AppendLine("Final Answer: <最终答案>");
-            builder.AppendLine();
+            return;
         }
 
+        // 文本协议下模型看不到 tools 字段，调用格式必须写进提示词。
+        builder.AppendLine("【回复格式】");
+        builder.AppendLine("Observation 由系统自动填入，你不需要输出。");
+        builder.AppendLine("Thought: <你的思考>");
+        builder.AppendLine("Action: <工具名>");
+        builder.AppendLine("Action Input: <JSON 参数对象>");
+        builder.AppendLine("Final Answer: <最终答案>");
+        builder.AppendLine();
+    }
+
+    private void AppendWorkRules(StringBuilder builder)
+    {
         builder.AppendLine("【工作准则】");
 
         // 共用准则放在前面：两种推理模式的差异只在"如何发起行动"，
@@ -69,34 +86,41 @@ public sealed class ReActPromptBuilder : IPromptBuilder
         };
 
         rules.AddRange(_mode == ReActMode.Textual
-            ? new[]
-            {
+            ?
+            [
                 "输出 Thought、Action、Action Input 三行后立即停止，等待系统回填 Observation。",
                 "每次只调用一个工具；需要多个结果时按上述流程重复。",
                 "Action Input 必须是合法 JSON 对象，字段名与工具参数定义一致。",
-            }
-            : new[]
-            {
-                "互相独立的工具可以在同一轮并行调用。",
-            });
+            ]
+            : ["互相独立的工具可以在同一轮并行调用。"]);
 
         for (var i = 0; i < rules.Count; i++)
         {
             builder.AppendLine($"{i + 1}. {rules[i]}");
         }
+    }
 
-        // 工具清单只写一份：文本模式写两遍既白白消耗上下文 token，也会让模型看到两个工具列表。
-        // 原生模式由协议字段传递工具定义，没有工具时无需列出空清单。
-        if (_mode == ReActMode.Textual || tools.Count > 0)
+    private void AppendTools(StringBuilder builder, IReadOnlyList<ToolDefinition> tools)
+    {
+        if (_mode != ReActMode.Textual && tools.Count == 0)
         {
-            builder.AppendLine();
-            builder.AppendLine("可用工具：");
-            builder.Append(DescribeTools(tools));
+            return;
         }
 
-        AppendSkills(builder);
+        builder.AppendLine();
+        builder.AppendLine();
+        if (tools.Count == 0)
+        {
+            builder.AppendLine("（当前没有可用工具，请直接回答用户问题）");
+        }
 
-        return builder.ToString().TrimEnd();
+        builder.AppendLine("可用工具：");
+        for (var i = 0; i < tools.Count; i++)
+        {
+            var tool = tools[i];
+            builder.AppendLine($"{i + 1}. {tool.Function.Name} —— {tool.Function.Description}");
+            builder.AppendLine($"   参数：{DescribeParameters(tool.Function.Parameters)}");
+        }
     }
 
     private void AppendSkills(StringBuilder builder)
@@ -125,30 +149,6 @@ public sealed class ReActPromptBuilder : IPromptBuilder
     }
 
     /// <summary>
-    /// 把工具定义渲染为提示词中的清单文本。
-    /// </summary>
-    /// <param name="tools">工具定义集合。</param>
-    /// <returns>渲染后的清单文本。</returns>
-    private static string DescribeTools(IReadOnlyList<ToolDefinition> tools)
-    {
-        if (tools.Count == 0)
-        {
-            return "（当前没有可用工具，请直接回答用户问题）";
-        }
-
-        var builder = new StringBuilder();
-
-        for (var i = 0; i < tools.Count; i++)
-        {
-            var tool = tools[i];
-            builder.AppendLine($"{i + 1}. {tool.Function.Name} —— {tool.Function.Description}");
-            builder.AppendLine($"   参数：{DescribeParameters(tool.Function.Parameters)}");
-        }
-
-        return builder.ToString().TrimEnd();
-    }
-
-    /// <summary>
     /// 把参数的 JSON Schema 压缩为紧凑的一行文本。
     /// </summary>
     /// <param name="schema">参数的 JSON Schema。</param>
@@ -169,7 +169,8 @@ public sealed class ReActPromptBuilder : IPromptBuilder
             : default;
 
         var required = schema.TryGetProperty("required", out var req) && req.ValueKind == JsonValueKind.Array
-            ? req.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()).ToHashSet(StringComparer.Ordinal)
+            ? req.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString())
+                .ToHashSet(StringComparer.Ordinal)
             : [];
 
         if (properties.ValueKind != JsonValueKind.Object || !properties.EnumerateObject().Any())
@@ -181,7 +182,8 @@ public sealed class ReActPromptBuilder : IPromptBuilder
 
         foreach (var property in properties.EnumerateObject())
         {
-            var type = property.Value.TryGetProperty("type", out var typeElement) && typeElement.ValueKind == JsonValueKind.String
+            var type = property.Value.TryGetProperty("type", out var typeElement) &&
+                       typeElement.ValueKind == JsonValueKind.String
                 ? typeElement.GetString()
                 : "any";
 
