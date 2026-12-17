@@ -12,17 +12,20 @@ namespace ReActAgent.Core.Prompting;
 public sealed class ReActPromptBuilder : IPromptBuilder
 {
     private readonly ReActMode _mode;
+    private readonly ISkillProvider? _skills;
 
     /// <summary>
     /// 使用运行参数中的推理模式初始化构建器。
     /// </summary>
     /// <param name="options">运行参数；推理模式决定提示词的内容形态。</param>
+    /// <param name="skills">可选技能来源；提供技能时将技能清单并入系统提示词。</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
-    public ReActPromptBuilder(IOptions<AgentOptions> options)
+    public ReActPromptBuilder(IOptions<AgentOptions> options, ISkillProvider? skills = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         _mode = options.Value.Mode;
+        _skills = skills;
     }
 
     /// <summary>
@@ -91,7 +94,34 @@ public sealed class ReActPromptBuilder : IPromptBuilder
             builder.Append(DescribeTools(tools));
         }
 
+        AppendSkills(builder);
+
         return builder.ToString().TrimEnd();
+    }
+
+    private void AppendSkills(StringBuilder builder)
+    {
+        var skills = _skills?.List();
+        if (skills is null || skills.Count == 0)
+        {
+            return;
+        }
+
+        var listedSkills = skills.Where(skill => !string.IsNullOrWhiteSpace(skill.Description)).ToArray();
+        if (listedSkills.Length == 0)
+        {
+            return;
+        }
+
+        builder.AppendLine();
+        builder.AppendLine();
+        builder.AppendLine("可用技能：");
+        for (var i = 0; i < listedSkills.Length; i++)
+        {
+            builder.AppendLine($"{i + 1}. {listedSkills[i].Name} —— {listedSkills[i].Description}");
+        }
+
+        builder.AppendLine("（需要某个技能的详细步骤时，调用 load_skill 工具并传入技能名。若已加载过，请直接按说明执行，不要重复调用。）");
     }
 
     /// <summary>

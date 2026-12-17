@@ -116,7 +116,7 @@ public sealed class HostExtensionsTests
 
         var builder = provider.GetRequiredService<IPromptBuilder>();
 
-        builder.Should().BeOfType<SkillAwarePromptBuilder>();
+        builder.Should().BeOfType<ReActPromptBuilder>();
     }
 
     [Fact]
@@ -126,9 +126,8 @@ public sealed class HostExtensionsTests
 
         var builder = provider.GetRequiredService<IPromptBuilder>();
 
-        // 技能未启用时构建器仍带技能装饰：技能来源返回空清单，
-        // 提示词与基础构建器逐字节相同。
-        builder.Should().BeOfType<SkillAwarePromptBuilder>();
+        // 技能来源为空时，提示词不包含技能清单。
+        builder.Should().BeOfType<ReActPromptBuilder>();
         builder.BuildSystemPrompt([]).Should().NotContain("可用技能");
     }
 

@@ -73,11 +73,7 @@ public static class HostExtensions
         services.AddAgentTools(configuration, options);
         services.AddSubAgentRegistry(configuration, options);
 
-        // 提示词构建器与轨迹出口先于引擎装配登记：这两个端口按“先注册者胜出”解析，
-        // 先登记才能盖住引擎装配处的默认实现（不带技能清单的构建器、空轨迹出口）；
-        // 宿主若已自行注册了同名端口，这里同样自动让位。
-        services.AddSkillAwarePromptBuilder();
-
+        // 轨迹出口先于引擎装配登记；宿主自定义实现优先。
         services.AddTraceSink(configuration, options);
 
         services.AddReActAgent(agent =>
