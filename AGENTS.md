@@ -134,7 +134,7 @@ ReActAgent.Cli / ReActAgent.Hosting   宿主：配置装配与启动
 
 - **禁止公开字段**，一律用属性。
 - **禁止 `public set`**（集合属性用 `IReadOnlyList<T>` 只读暴露）。
-- 禁止 `static` 服务定位器 / 全局单例 / `Program` 类静态状态。跨层共享用构造注入。
+- 禁止 `static` 服务定位器 / 全局单例 / `Program` 类静态状态。跨层共享用构造注入。细则见 4.7。
 - 一个文件只放一个顶级类型（内部小辅助类可放同一文件，但需加 `internal`）。
 
 ### 4.3 不可变性（领域模型层强制）
@@ -186,6 +186,20 @@ public List<ToolCall> ToolCalls { get; set; } = new();
 - 只有 `Cli` 项目允许直接写控制台。
 - 日志级别约定：`Debug` 细节 / `Information` 关键状态变更 / `Warning` 降级与可恢复错误 / `Error` 不可恢复。
 - 工具输出、模型回复写入轨迹前必须按 `AgentOptions.MaxToolOutputChars` 截断。
+
+### 4.7 依赖注入（后续服务强制）
+
+整个系统的服务由容器装配。后续新增的服务一律构造注入，不在业务代码里解析容器。
+
+- 依赖写在构造函数上，由容器传入。禁止服务定位器、静态单例，以及在方法里 `GetRequiredService` 自己拼依赖。
+- 只有组合根可以解析容器：`Cli`、`Hosting`，以及测试里搭建容器的代码。请求作用域的服务从作用域解析，不从根容器解析。
+- 端口默认用 `TryAdd` 登记，先注册者胜出。宿主先登记的实现不被默认实现盖掉。
+- 同一端口有多个实现时，每一种候选都登记。使用方依赖工厂，工厂按配置挑选。禁止直接解析该端口来取得“当前实现”：解析到的是最后一个候选，与配置无关。
+- 工厂挑出的实现不要再登记回同一个端口。工厂枚举 `IEnumerable<T>` 时会把这个实现再算进候选。
+- 新增一种实现：实现端口、声明挑选键、登记为候选。工厂和已有实现不改。挑选键必须有配置能取到的取值，否则工厂选不中。会话存储的挑选键是 `SessionStorageMode`，新增存储方式时要同时增加枚举取值。
+- 登记必须让容器拿到该实现真正需要的依赖。`TryAddEnumerable(ServiceDescriptor.Scoped<TService, TImpl>())` 走公开构造函数，适合公开构造函数已经能注入全部依赖的实现。公开构造函数拿不到共享状态、可选协作者或请求作用域依赖时，不能改用这种登记；用工厂委托调用能注入这些依赖的构造函数。
+- 跨请求保留的状态登记为单例，例如会话表、文件锁。绑定本次请求出口的实例登记为请求作用域。作用域可以依赖单例，单例不能捕获作用域对象。
+- 可选依赖不要写进会被容器无条件解析的构造函数。依赖尚未登记时，能力关闭，而不是让没有该依赖的宿主构造失败。例如摘要器依赖模型客户端：没有模型时存储不压缩。
 
 ---
 
@@ -546,6 +560,10 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 注释掉的死代码留在仓库 | 删除；历史交给 Git |
 | 过期注释与代码行为不一致 | 改代码同步改注释；过期注释比没注释更糟 |
 | 依赖具体实现而非接口 | 依赖 `Abstractions` 中的端口 |
+| 业务代码里解析容器取依赖 | 构造函数注入；只有组合根解析容器 |
+| 多实现端口直接解析接口，当作当前实现 | 依赖工厂，由工厂按配置挑选 |
+| 用 `TryAddEnumerable` 登记公开构造函数拿不到依赖的实现 | 公开构造函数能注入全部依赖时才这样登记；否则用工厂委托 |
+| 单例捕获请求作用域对象 | 跨请求状态用单例；绑定本次请求的实例用请求作用域 |
 
 ---
 
@@ -559,7 +577,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的 ReAct 推理方式 | `IReasoningStrategy`（声明 `Mode`）+ `IReasoningStrategyFactory` | `src/ReActAgent.Core/Reasoning/` |
 | 新的终止条件 | `ITerminationStrategy` | `src/ReActAgent.Core/Termination/` |
 | 新的重试/熔断策略 | `IRetryPolicy` | `src/ReActAgent.Core/Resilience/` |
-| 新的会话存储 | `ISessionStore`（声明 `Mode`），登记为候选；使用方通过 `ISessionStoreFactory.Create()` 取存储 | `src/ReActAgent.Core/Sessions/` |
+| 新的会话存储 | `ISessionStore`（声明 `Mode`），全部登记为 `ISessionStore`；`ISessionStoreFactory` 按 `SessionStorageMode` 挑选 | `src/ReActAgent.Core/Sessions/` |
 | 新的追踪输出 | `ITraceSink` / `ITraceSinkContributor`（声明 `IsEnabled`） | `src/ReActAgent.Abstractions/ITraceSink.cs` |
 | 新的请求级追踪输出 | `IRequestTraceSink`（`Attach` / `Detach`） | `src/ReActAgent.Abstractions/IRequestTraceSink.cs` |
 | 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Abstractions/IPromptBuilder.cs` |
@@ -613,7 +631,8 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
-| 2026-12 | 智能体、会话级授权记录与命令行改为通过 `ISessionStoreFactory.Create()` 取会话存储；容器只把候选实现登记为 `ISessionStore`，不再单独登记生效的存储（**公开签名变更**：`AgentBase` / `ReActAgent` 与 `SessionMetadataGrantStore` 的构造参数由 `ISessionStore` 改为 `ISessionStoreFactory`） | 工厂已按配置挑选存储，但原先没有调用方：直接解析 `ISessionStore` 拿到的是最后一个候选，与 `Storage` 配置无关。候选实现带压缩与请求轨迹，生效存储不再单独登记，避免工厂枚举到自己 |
+| 2026-12 | 新增 4.7：后续服务一律构造注入。多实现端口全部登记候选，使用方依赖工厂按配置挑选；生效实现不回登同一端口。公开构造函数拿不到共享状态、可选协作者或请求作用域依赖时，不用 `TryAddEnumerable` 走公开构造函数 | 会话存储接入工厂时，直接解析 `ISessionStore` 拿到的是最后一个候选；按具体类型跳过登记会挡住新增存储；`TryAddEnumerable` 会调用公开构造函数，丢掉跨请求的会话表、文件锁、压缩和请求轨迹 |
+| 2026-12 | 智能体、会话级授权记录与命令行改为通过 `ISessionStoreFactory.Create()` 取会话存储；每一种候选实现都登记为 `ISessionStore`，工厂按 `SessionStorageMode` 挑选，生效的存储不另外登记（**公开签名变更**：`AgentBase` / `ReActAgent` 与 `SessionMetadataGrantStore` 的构造参数由 `ISessionStore` 改为 `ISessionStoreFactory`） | 工厂已按配置挑选存储，但原先没有调用方：直接解析 `ISessionStore` 拿到的是最后一个候选，与 `Storage` 配置无关。候选全部登记后，新增一种存储只需实现接口、声明存储方式并登记，不必改工厂 |
 | 2026-12 | 会话压缩从 `SummarizingSessionStore` 装饰器收进 `SessionStoreBase`；`FileSystemSessionStore` 与 `InMemorySessionStore` 继承该基类，按 `SummarizeAfterMessages` 决定是否压缩。默认存储实例改为请求作用域，会话表与文件锁条带保持单例；`SessionStoreFactory` 只按存储方式挑选，不再包装装饰器（**公开签名变更**：工厂构造函数只接收候选实现） | 装饰器把压缩放在存储之外，默认实现各自重复同一套阈值判断；摘要事件仍要进入本次请求的轨迹出口，所以存储实例绑定请求作用域，而会话内容必须跨请求保留 |
 | 2026-12 | 收口工具执行与模型提供方端口：`IToolExecutor` 的两个 `ExecuteAsync` 合并为一个，`sessionId` 可选；`IToolCallGuard` 删除 `NotifyAfterToolCallAsync`，工具成功执行后由 `ToolExecutor` 直接调用 `IAgentHooks.OnAfterToolCallAsync`，`ToolExecutor` 构造函数在 `guard` 之后新增可选参数 `hooks`；`IModelProvider` 删除无人读取的 `Name` 与 `SupportsStreaming`，保留 `SupportsNativeToolCalls`（**公开契约变更**） | 无会话的执行重载只是把会话标识传成空；事后通知不是判定，挂在判定接口上名不副实；两个模型能力位在生产代码里没有读取方，流式能力由 `IChatModel.StreamAsync` 表达 |
 | 2026-12 | 移除子代理实现：删除 `ISubAgentRegistry`、`SubAgentInfo`、`ISharedToolRegistry`、`SubAgentFactory`、`SubAgents` 配置、`delegate_to_agent` / `handoff_to_agent`，以及只为转交存在的 `ToolResult.HandoffTarget`、`AgentResult.HandoffTarget`、`TerminationReason.Handoff`（**公开契约变更**）。工具来源改为直接实现 `ISubToolRegistry`。保留 `AgentName` 轨迹归属与 `Core/Workflows` 编排 | 系统暂时不做子代理，相关装配、工具与转交链路不再有调用方 |

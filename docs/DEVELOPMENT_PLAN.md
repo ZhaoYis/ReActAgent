@@ -338,7 +338,7 @@ public interface ISkillProvider
 - `AgentSession`：`SessionId + List<ChatMessage> Messages + CreatedAt/UpdatedAt + Metadata`。
 - `InMemorySessionStore`：基于 `ConcurrentDictionary`，线程安全，支持 TTL 清理与容量上限（默认 1000 会话 / 每会话 500 条消息，超限按 FIFO 截断）。
 - `Agent.RunAsync` / `ResumeAsync`：新会话走 `RunAsync`，带 `sessionId` 走 `ResumeAsync` 载入历史。
-- 扩展预留：`ISessionStore` 已抽象，新增实现类并声明存储方式即可接入其它存储；`ISessionStoreFactory` 按配置挑选，智能体通过工厂取存储，不改核心。
+- 扩展预留：`ISessionStore` 已抽象。新增实现类、声明存储方式、增加 `SessionStorageMode` 取值并登记为 `ISessionStore` 即可接入其它存储；已有候选保持登记。`ISessionStoreFactory` 按配置挑选，智能体通过工厂取存储，不改核心。
 
 ---
 
@@ -476,7 +476,8 @@ public interface ISkillProvider
 
 - `Nullable enable` + `TreatWarningsAsErrors` + `AnalysisLevel=latest`；开启 IDE analyzers 建议集。
 - 命名空间匹配目录；一个类型一个文件；禁止 `public` 字段，一律属性。
-- 构造函数注入，无静态服务定位器；异步方法以 `Async` 结尾并透传 `CancellationToken`。
+- 构造函数注入，无静态服务定位器；异步方法以 `Async` 结尾并透传 `CancellationToken`。后续服务一律由容器装配。
+- 同一端口有多个实现时，候选全部登记，使用方依赖工厂按配置挑选；生效实现不回登同一端口。公开构造函数拿不到共享状态、可选协作者或请求作用域依赖时，不用会调用该构造函数的登记方式。跨请求状态用单例，绑定本次请求的实例用请求作用域。
 - 领域模型优先 `record` / `sealed class` + `init`。
 - 注释使用中文，XML doc 对公共 API 必备。
 - 提交规范：Conventional Commits（`feat(core): ...` / `fix(openai): ...` / `test: ...` / `docs: ...`）。

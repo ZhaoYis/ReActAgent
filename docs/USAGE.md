@@ -1084,9 +1084,9 @@ services.AddReActAgent();
 | `ISessionStore`（候选）、`ISessionStoreFactory` | `IAgentHooks`、`IConfirmationProvider`、`ICostEstimator` |
 | `IToolGrantStore`、`IRetryPolicy` | `IReasoningStrategy`、`ITerminationStrategy` |
 
-生效的会话存储不单独登记为 `ISessionStore`。解析该接口得到的是候选实现，不一定是配置选中的那一个。
-要使用当前配置的存储，解析 `ISessionStoreFactory` 并调用 `Create()`。
-宿主若要替换某一种存储，在 `AddReActAgent` 之前把实现登记为 `ISessionStore`：工厂取第一个存储方式匹配的候选。
+每一种会话存储都登记为 `ISessionStore`。解析该接口得到的是候选实现，不一定是配置选中的那一个。
+要使用当前配置的存储，解析 `ISessionStoreFactory` 并调用 `Create()`，工厂按 `SessionOptions.Storage` 挑选。
+新增一种存储时，实现 `ISessionStore` 并声明自己的 `Mode`，再登记为 `ISessionStore`。`SessionStorageMode` 需要有对应的取值，`Storage` 设成该取值后工厂就会选中它。
 
 只装 `ReActAgent.Tools`（如离线评测）时，`IToolRegistry` 是单例的内置工具注册表——
 作用域可以依赖单例，反之不行。

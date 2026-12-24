@@ -136,7 +136,7 @@ MCP 协议由官方 SDK（`ModelContextProtocol.Core` 2.4.0）实现，本项目
 两者因此也改为请求作用域对象，并绑定本次请求的出口：重试策略、会话存储工厂、
 候选会话存储、会话级授权记录、工具调用判定器。
 会话内容与文件锁条带仍是单例——会话内容跨请求保留；存储实例本身是请求作用域对象，摘要事件写入本次请求的轨迹出口。
-容器不把生效的存储单独登记为 `ISessionStore`：候选实现已经以该接口登记，再登记生效存储会让工厂枚举到自己。使用方解析 `ISessionStoreFactory` 并调用 `Create()`。
+每一种候选存储都登记为 `ISessionStore`，工厂按 `SessionStorageMode` 挑选。生效的存储不另外登记：再登记会让工厂枚举到自己。使用方解析 `ISessionStoreFactory` 并调用 `Create()`。新增存储只需实现 `ISessionStore`、声明存储方式并登记，不必改工厂。
 
 ### 服务注册的口径
 
@@ -310,7 +310,7 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 新推理方式 | 实现 `IReasoningStrategy` 并声明自己的 `Mode`，在容器里登记为 `IReasoningStrategy`；`ReasoningStrategyFactory` 据此挑选 |
 | 新 Agent 范式 | 继承 `AgentBase`，在其 `RunAsync` / `ResumeAsync` 中调用 `ExecuteTaskAsync` |
 | 新终止条件 | 实现 `ITerminationStrategy`，加入 `CompositeTerminationStrategy` |
-| 持久化会话 | 实现 `ISessionStore` 并声明 `SessionStorageMode`，在容器里登记为 `ISessionStore`；`SessionStoreFactory` 按配置挑选，使用方通过工厂取存储 |
+| 持久化会话 | 实现 `ISessionStore` 并声明 `SessionStorageMode`，登记为 `ISessionStore`；已有候选保持登记，`SessionStoreFactory` 按配置挑选，使用方通过工厂取存储 |
 | 新技能来源 | 实现 `ISkillProvider`，替换 `FileSystemSkillProvider` |
 | 外部观测平台 | 实现 `ITraceSink`，如 Langfuse / OpenTelemetry |
 | 流程拦截与审批 | 实现 `IAgentHooks`（观察/拒绝）与 `IConfirmationProvider`（人工确认），在 `ToolCallGuard` 处生效 |
