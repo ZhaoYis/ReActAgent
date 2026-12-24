@@ -86,12 +86,11 @@ public sealed class ToolRegistry : ISubToolRegistry
 
         lock (_gate)
         {
-            if (_tools.ContainsKey(tool.Name))
+            if (!_tools.TryAdd(tool.Name, tool))
             {
                 throw new InvalidOperationException($"工具名 '{tool.Name}' 已被注册，工具名必须全局唯一。");
             }
 
-            _tools[tool.Name] = tool;
             _cachedDefinitions = null;
         }
     }
