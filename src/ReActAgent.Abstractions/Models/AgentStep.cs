@@ -16,12 +16,11 @@ public sealed record AgentStep
     public required AgentStepPhase Phase { get; init; }
 
     /// <summary>
-    /// 获取产生该步骤的执行体名称（主代理、子代理名等）。
+    /// 获取产生该步骤的执行体名称。
     /// </summary>
     /// <remarks>
-    /// <para>多代理场景下，同一条流里既有主代理的步骤也有子代理的步骤，
-    /// 没有这个字段就无法区分归属。</para>
-    /// <para>未归属时为 <see langword="null"/>：主代理默认不命名。</para>
+    /// <para>多个执行体的步骤进入同一条流时，没有这个字段就无法区分归属。</para>
+    /// <para>未归属时为 <see langword="null"/>。</para>
     /// </remarks>
     public string? AgentName { get; init; }
 

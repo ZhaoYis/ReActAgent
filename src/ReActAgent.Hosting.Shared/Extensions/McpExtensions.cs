@@ -51,7 +51,7 @@ internal static class McpExtensions
 
         services.AddSingleton(registry);
 
-        // MCP 工具是可被子代理共享的来源：子代理同样能调用 MCP 服务器上的工具。
+        // MCP 工具作为组合注册表的一个来源登记。
         services.AddSingleton<ISubToolRegistry>(registry);
 
         return registry;

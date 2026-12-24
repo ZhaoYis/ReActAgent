@@ -9,7 +9,7 @@ namespace ReActAgent.Mcp;
 /// <summary>
 /// 把多个 MCP 服务器的工具汇聚为一个工具注册表。
 /// </summary>
-public sealed class McpToolRegistry : ISharedToolRegistry, IAsyncDisposable
+public sealed class McpToolRegistry : ISubToolRegistry, IAsyncDisposable
 {
     private readonly IReadOnlyList<McpServerEntry> _servers;
     private readonly ILogger _logger;

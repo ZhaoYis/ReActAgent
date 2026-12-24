@@ -71,7 +71,6 @@ public static class HostExtensions
 
         services.AddOpenAiModelClient(configuration, options);
         services.AddAgentTools(configuration, options);
-        services.AddSubAgentRegistry(configuration, options);
 
         // 轨迹出口先于引擎装配登记；宿主自定义实现优先。
         services.AddTraceSink(configuration, options);

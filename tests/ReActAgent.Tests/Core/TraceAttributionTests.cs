@@ -10,8 +10,8 @@ using ReActAgent.Core.Resilience;
 /// 验证轨迹记录的来源标注。
 /// </summary>
 /// <remarks>
-/// 多代理场景下同一条流里既有主代理的记录也有子代理的记录，
-/// 没有来源字段就无法归属，工具调用与结果也会配错。
+/// 多个执行体的记录进入同一条流时，没有来源字段就无法归属，
+/// 工具调用与结果也会配错。
 /// </remarks>
 public sealed class TraceAttributionTests
 {
@@ -84,8 +84,8 @@ public sealed class TraceAttributionTests
     [Fact]
     public void 运行参数复制_代理名被复制()
     {
-        // 子代理继承主 Agent 参数时，代理名必须一起复制：
-        // 漏复制会让子代理的记录失去归属。
+        // 复制运行参数时，代理名必须一起复制：
+        // 漏复制会让派生配置的记录失去归属。
         var options = new AgentOptions { AgentName = "researcher" };
 
         options.Clone().AgentName.Should().Be("researcher");

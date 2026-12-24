@@ -133,7 +133,7 @@ dotnet run --project src/ReActAgent.Cli
 | `MaxToolOutputChars` | `4000` | 工具输出截断长度 |
 | `Temperature` | 空 | 采样温度；留空则沿用 `OpenAI:Temperature`。本键优先于 OpenAI 段 |
 | `MaxTokens` | 空 | 单次回复上限；留空则沿用 `OpenAI:MaxTokens`。本键优先于 OpenAI 段 |
-| `AgentName` | 空 | 本 Agent 的执行体名称，写入轨迹记录（`agentName` 字段）以区分归属；留空表示不命名，既有轨迹文件与控制台输出的形态因此不变。子代理自动取自己的注册名 |
+| `AgentName` | 空 | 本 Agent 的执行体名称，写入轨迹记录（`agentName` 字段）以区分归属；留空表示不命名，既有轨迹文件与控制台输出的形态因此不变 |
 | `SystemPrompt` | 空 | 自定义系统提示词（覆盖默认模板） |
 | `EnableSessionMemory` | `true` | 是否启用会话记忆 |
 | `TaskTimeout` | `00:05:00` | 单次任务总时长上限 |
@@ -179,19 +179,18 @@ dotnet run --project src/ReActAgent.Cli
 `type` 的取值：`step.*`（步骤）、`turn.start` / `turn.end`（轮次）、`model.call` / `model.retry`（模型调用与重试）、
 `tool.call` / `tool.result`（工具调用与结果，按 `toolCallId` 配对）、`content.delta`（内容增量）、`error`（结构化错误）。
 
-#### 多代理的来源标注
+#### 多执行体的来源标注
 
-配置了 `SubAgents` 时，子代理的轨迹与主代理进入**同一条流**，记录上带 `agentName` 字段标明来源：
+多个执行体的记录进入**同一条流**时，记录上带 `agentName` 字段标明来源：
 
 ```json
 {"schemaVersion":1,"seq":12,"timestamp":"...","type":"model.call","iteration":0,"agentName":"researcher","name":"gpt-4o-mini"}
 ```
 
-- `agentName` 为空表示未归属：主代理默认不命名，既有轨迹文件的形态因此完全不变；
-- 工具调用与结果的配对键是（`agentName`，`toolCallId`）：主代理与子代理各自可能产生 `call_1`，
-  只按调用标识配对会跨代理串台；
-- 内容增量不参与归属——增量通道没有执行体标识，子代理的流式文本不转发给宿主；
-- 子代理的 token 用量记在它自己的记录里，不计入主代理的 `AgentResult.Usage`。
+- `agentName` 为空表示未归属：执行体默认不命名，既有轨迹文件的形态因此完全不变；
+- 工具调用与结果的配对键是（`agentName`，`toolCallId`）：各执行体各自可能产生 `call_1`，
+  只按调用标识配对会串台；
+- 内容增量不参与归属——增量通道没有执行体标识。
 
 按来源过滤：
 
@@ -379,41 +378,6 @@ HTTP 传输还可配置附加请求头、会话恢复与 OAuth：
 
 MCP 工具统一命名为 `mcp__{服务器}__{工具}`，例如 `mcp__github__create_issue`。
 某个服务器不可用时只记录告警并跳过，不影响主流程。
-
-### SubAgents 段
-
-配置可被主代理委派或转交的子代理（数组）。每项声明名称、职责说明与系统提示词；
-子代理实例在首次被委派时才创建。
-
-```json
-{
-  "SubAgents": [
-    {
-      "Name": "researcher",
-      "Description": "负责联网检索与资料整理",
-      "SystemPrompt": "你是一名资料研究员，只输出查证过的事实。"
-    },
-    {
-      "Name": "reviewer",
-      "Description": "负责审阅文本，指出问题"
-    }
-  ]
-}
-```
-
-要点：
-
-- **职责说明决定委派准确度**：它会拼进委派工具的描述，模型据此选择子代理。
-- **委派只允许一层**：子代理的工具集合不含委派与转交工具，避免互相委派导致成本无界。
-- **委派按有副作用处理**：每次调用都会触发人工确认，可用 `/grant delegate_to_agent` 对当前会话授权。
-- **转交会切换当前对话的代理**：交互模式下转交后，后续输入都发给目标代理。
-- **子代理继承主 Agent 的运行参数**：规划（`Agent:EnablePlanning`）、自检（`Agent:EnableReflection`）、
-  上下文预算、结构化输出（`Agent:ResponseFormatType`）、关键词拦截（`Agent:BlockedInputKeywords`）、
-  输出长度上限（`Agent:MaxOutputChars`）对子代理同样生效；
-  子代理只单独覆盖 `SystemPrompt`（留空时沿用主 Agent 的提示词）。
-  子代理同样**不拥有**委派与转交工具。
-- **子代理的轨迹可查**：子代理的步骤与事件进入同一条轨迹流，带 `agentName` 标明来源；
-  控制台上子代理的行带 `[名字]` 前缀。详见「Tracing 段」的「多代理的来源标注」。
 
 ### Search 配置（搜索工具）
 
@@ -713,8 +677,6 @@ services.AddSingleton<ISoulProvider>(new SoulProvider(
 | `run_shell` | `command` | **默认关闭**；命令黑名单；不过 shell，无管道与重定向 |
 | `load_skill` | `name`, `resource?` | 加载技能正文；仅在 `Skills:Enabled=true` 时注册；正文只在当前任务内有效 |
 | `ask_user` | `question` | 向用户提问；任务挂起等待人工回答，由宿主通过 `ResumeAsync` 续跑；可用 `Tools:EnableAskUserTool=false` 关闭 |
-| `delegate_to_agent` | `agent`, `task` | 把任务委派给子代理，返回其结论；仅在配置了 `SubAgents` 时注册；按有副作用处理（需确认） |
-| `handoff_to_agent` | `target`, `message` | 把后续对话转交给子代理；仅在配置了 `SubAgents` 时注册 |
 | `web_search` | `query` | 检索外部资料；仅在配置了 `Tools:SearchEndpoint` 且域名命中白名单时注册（见「Search 配置」） |
 | `get_job_status` | `jobId` | 查询后台任务的状态与输出；仅在宿主提供 `IJobRegistry` 时注册（见「长时任务」） |
 
@@ -911,27 +873,7 @@ while (result.State == AgentRunState.Suspended)
 
 ### 9.5 多代理编排
 
-两种协作方式：**委派**（问一句答一句）与**转交**（把后续对话整体交给对方），
-两者都以"子代理是另一个 `IAgent`"为基础。
-
-```csharp
-services.AddSubAgents(sp =>
-[
-    new SubAgentRegistration(
-        "researcher",
-        "负责联网检索",
-        provider => BuildResearcherAgent(provider)),
-]);
-
-// 委派与转交工具放进独立注册表，宿主再并入主 Agent 的工具集合。
-services.AddSubAgentTools();
-```
-
-主代理调用 `delegate_to_agent` 时，子代理的结论作为观测回喂；
-调用 `handoff_to_agent` 时，本轮立即结束，`AgentResult.HandoffTarget` 给出目标代理，
-宿主把下一轮输入路由给它。
-
-此外，Core 提供三种编排模式（`ReActAgent.Core.Workflows`）：
+Core 提供三种编排模式（`ReActAgent.Core.Workflows`）：
 
 | 模式 | 行为 |
 |---|---|
@@ -1014,9 +956,6 @@ OPENAI_API_KEY=... OPENAI_MODEL=gpt-4o-mini \
   `Agent:Stream=false` 时没有 `delta`，只剩 `event` 与 `done`。
 - **请求级出口**：轨迹出口分两层——全局出口（落盘等）与请求级出口（SSE）；
   请求级出口在请求开始时挂载、结束时摘除，摘除后不再向已关闭的通道写入。
-- **子代理的轨迹也进 SSE**：主代理委派给子代理时，子代理的事件以 `event` 帧推送，
-  帧里的 `agentName` 标明是哪个子代理；子代理的内容增量不推送（增量没有执行体标识，
-  转发会与主代理的输出交错）。
 - **SSE 增量不做密钥脱敏**：与重构前行为一致；需要脱敏的场景靠上游网关或提示词约束。
 - **失败不返回空成功**：输入为空返回 400，模型调用失败返回 502；
   失败一律用 ProblemDetails 描述原因。
@@ -1144,7 +1083,6 @@ services.AddReActAgent();
 | `IToolRegistry`（装 `Hosting.Shared` 时为组合注册表） | 会话存储的底层实现、任务登记表 |
 | `ISessionStore`、`ISessionStoreFactory` | `IAgentHooks`、`IConfirmationProvider`、`ICostEstimator` |
 | `IToolGrantStore`、`IRetryPolicy` | `IReasoningStrategy`、`ITerminationStrategy` |
-| `ISubAgentRegistry`、`SubAgentFactory`、委派与转交工具 | |
 
 只装 `ReActAgent.Tools`（如离线评测）时，`IToolRegistry` 是单例的内置工具注册表——
 作用域可以依赖单例，反之不行。

@@ -254,34 +254,6 @@ public sealed class ReActAgent : AgentBase
 
             var allFailed = AppendObservations(iteration, step.ToolCalls, results, scope, steps);
 
-            // 工具要求转交：观测照常回填（保持工具调用与结果的配对），但本轮到此结束。
-            var handoff = results.FirstOrDefault(r => r.HandoffTarget is not null);
-
-            if (handoff is not null)
-            {
-                await NotifyTerminationAsync(TerminationReason.Handoff.ToWireName(), token).ConfigureAwait(false);
-
-                // 观测已成对回填，提交不会破坏协议配对关系。
-                // 不提交的话，转交这一轮在会话历史里会凭空消失，
-                // 接手的代理看到的历史缺了一轮。
-                await CommitSessionAsync(scope, token).ConfigureAwait(false);
-
-                var handoffUsage = usage.Build();
-
-                Logger.LogInformation("任务转交给代理 {Target}。", handoff.HandoffTarget);
-
-                return new AgentResult
-                {
-                    Content = handoff.Content,
-                    Steps = steps,
-                    Usage = handoffUsage,
-                    Iterations = iteration + 1,
-                    SessionId = scope.SessionId,
-                    EstimatedCost = CostEstimator?.Estimate(handoffUsage, modelName),
-                    HandoffTarget = handoff.HandoffTarget,
-                };
-            }
-
             consecutiveErrors = allFailed ? consecutiveErrors + 1 : 0;
 
             var decision = _termination.ShouldTerminate(new TerminationContext

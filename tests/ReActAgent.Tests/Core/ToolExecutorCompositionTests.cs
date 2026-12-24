@@ -13,8 +13,8 @@ using ReActAgent.Tests.Fakes;
 /// 验证工具执行器从容器解析时的协作者装配。
 /// </summary>
 /// <remarks>
-/// 主代理与子代理都依赖容器里的执行器装配。任何一处漏装配协作者，
-/// 宿主钩子、审批策略与会话授权就会对那个执行体静默失效。
+/// 智能体依赖容器里的执行器装配。任何一处漏装配协作者，
+/// 宿主钩子、审批策略与会话授权就会静默失效。
 /// </remarks>
 public sealed class ToolExecutorCompositionTests
 {

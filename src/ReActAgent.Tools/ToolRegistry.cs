@@ -8,7 +8,7 @@ namespace ReActAgent.Tools;
 /// <summary>
 /// 基于内存字典的工具注册表。
 /// </summary>
-public sealed class ToolRegistry : ISharedToolRegistry
+public sealed class ToolRegistry : ISubToolRegistry
 {
     private readonly Dictionary<string, ITool> _tools = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();

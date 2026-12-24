@@ -32,7 +32,7 @@ internal static class ToolExtensions
         ArgumentNullException.ThrowIfNull(options);
 
         // 组合注册表由容器构造：各来源在容器里注册，组合层不再手工拼装。
-        // 组合层是请求作用域对象：来源里含请求作用域的子代理工具，单例会捕获作用域对象。
+        // 组合层是请求作用域对象：与工具执行器、智能体同属一次请求，单例会把作用域对象捕获在根容器里。
         // 先于各来源登记：端口按“先注册者胜出”解析，
         // 宿主若自行注册了 IToolRegistry，这里自动让位。
         services.TryAddScoped<IToolRegistry, CompositeToolRegistry>();

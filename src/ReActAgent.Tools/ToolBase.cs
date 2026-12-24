@@ -57,7 +57,7 @@ public abstract class ToolBase<TParameters> : ITool
     /// <returns>工具执行结果。</returns>
     /// <remarks>
     /// 默认实现把 <see cref="ExecuteAsync(TParameters, CancellationToken)"/> 的文本
-    /// 包成成功结果。需要携带额外结构化信息（例如转交目标）的工具应覆盖本方法。
+    /// 包成成功结果。需要携带额外结构化信息（例如等待用户选择的选项）的工具应覆盖本方法。
     /// </remarks>
     protected virtual async Task<ToolResult> ExecuteCoreAsync(
         ToolCall call,

@@ -133,9 +133,9 @@ public sealed class ConsoleRendererTests
     }
 
     [Fact]
-    public void OnStep_子代理的步骤_带来源前缀()
+    public void OnStep_命名执行体的步骤_带来源前缀()
     {
-        // 主代理与子代理共用同一个渲染器：没有前缀就无法分辨哪一行是谁产生的。
+        // 多个执行体共用同一个渲染器：没有前缀就无法分辨哪一行是谁产生的。
         var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep
@@ -153,7 +153,7 @@ public sealed class ConsoleRendererTests
     [Fact]
     public void OnStep_主代理的步骤_不带来源前缀()
     {
-        // 主代理默认不命名：既有控制台输出的形态因此完全不变。
+        // 执行体默认不命名：既有控制台输出的形态因此完全不变。
         var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Action, ToolName = "read_file" });
@@ -163,36 +163,36 @@ public sealed class ConsoleRendererTests
     }
 
     [Fact]
-    public void OnStep_两个代理的轮次_各自计数()
+    public void OnStep_两个执行体的轮次_各自计数()
     {
-        // 主代理的第 1 轮与子代理的第 1 轮是两件事，不能合并。
+        // 未命名执行体的第 1 轮与命名执行体的第 1 轮是两件事，不能合并。
         var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "主" });
-        renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "子", AgentName = "researcher" });
+        renderer.OnStep(new AgentStep { Iteration = 0, Phase = AgentStepPhase.Reasoning, Thought = "另", AgentName = "researcher" });
 
         renderer.Lines.Should().ContainSingle(l => l.Contains("第 1 轮") && !l.Contains("researcher"));
         renderer.Lines.Should().ContainSingle(l => l.Contains("第 1 轮") && l.Contains("researcher"));
     }
 
     [Fact]
-    public void OnStep_子代理给出最终答案_不消费主代理的活动流()
+    public void OnStep_命名执行体给出最终答案_不消费未命名执行体的活动流()
     {
-        // 子代理的收尾步骤无权清空主代理的活动流：
-        // 清掉的话，主代理已经流式输出的答案会被判定为“未输出过”而重复打印。
+        // 命名执行体的收尾步骤无权清空未命名执行体的活动流：
+        // 清掉的话，已经流式输出的答案会被判定为“未输出过”而重复打印。
         var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
-        renderer.OnContentDelta("主代理的答案");
+        renderer.OnContentDelta("未命名执行体的答案");
         renderer.OnStep(new AgentStep
         {
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
-            FinalAnswer = "子代理的答案",
+            FinalAnswer = "命名执行体的答案",
             AgentName = "researcher",
         });
 
         renderer.HasStreamedContent.Should().BeTrue();
-        renderer.StreamedContent.Should().Be("主代理的答案");
+        renderer.StreamedContent.Should().Be("未命名执行体的答案");
     }
 
     [Fact]
@@ -213,9 +213,9 @@ public sealed class ConsoleRendererTests
     }
 
     [Fact]
-    public void OnStep_命名主代理的最终答案与流式内容相同_不重复打印答案正文()
+    public void OnStep_命名执行体的最终答案与流式内容相同_不重复打印答案正文()
     {
-        // 主代理被显式命名时同样要去重：归属不影响增量通道的判定。
+        // 执行体被显式命名时同样要去重：归属不影响增量通道的判定。
         var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
         renderer.OnContentDelta("答案");
@@ -231,29 +231,28 @@ public sealed class ConsoleRendererTests
     }
 
     [Fact]
-    public void OnStep_子代理给出最终答案后_主代理的最终答案仍能去重()
+    public void OnStep_命名执行体给出最终答案后_未命名执行体的最终答案仍能去重()
     {
-        // 这是子代理接入共享轨迹后最容易回归的一处：
-        // 子代理先收尾，主代理随后收尾；两者共用一条活动流。
+        // 命名执行体先收尾，未命名执行体随后收尾；两者共用一条活动流。
         var renderer = new ConsoleRenderer(Options.Create(new TracingOptions()));
 
-        renderer.OnContentDelta("主代理的答案");
+        renderer.OnContentDelta("未命名执行体的答案");
         renderer.OnStep(new AgentStep
         {
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
-            FinalAnswer = "子代理的答案",
+            FinalAnswer = "命名执行体的答案",
             AgentName = "researcher",
         });
         renderer.OnStep(new AgentStep
         {
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
-            FinalAnswer = "主代理的答案",
+            FinalAnswer = "未命名执行体的答案",
         });
 
-        // 子代理的答案完整打印（它的增量没有转发到渲染器），主代理的答案只补提示。
-        renderer.Lines.Should().ContainSingle(l => l.Contains("结论") && l.Contains("子代理的答案"));
+        // 命名执行体的答案完整打印，未命名执行体的答案只补提示。
+        renderer.Lines.Should().ContainSingle(l => l.Contains("结论") && l.Contains("命名执行体的答案"));
         renderer.Lines.Should().ContainSingle(l => l.Contains("结论") && l.Contains("已给出最终答案"));
     }
 

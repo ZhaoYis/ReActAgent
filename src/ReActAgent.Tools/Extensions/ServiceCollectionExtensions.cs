@@ -95,7 +95,7 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton<SkillToolRegistry>();
 
-        // 技能工具是可被子代理共享的来源：子代理同样能加载技能。
+        // 技能工具作为组合注册表的一个来源登记。
         services.AddSingleton<ISubToolRegistry>(provider => provider.GetRequiredService<SkillToolRegistry>());
 
         return services;

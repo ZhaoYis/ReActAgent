@@ -71,13 +71,12 @@ internal static class Program
         // 轨迹配置从容器取单一来源：手工再绑一份会与容器里的那份产生分叉。
         var tracingOptions = provider.GetRequiredService<IOptions<TracingOptions>>().Value;
 
-        // 智能体、工具注册表与子代理注册表都是请求作用域对象：显式开一个长生命周期作用域，
+        // 智能体与工具注册表都是请求作用域对象：显式开一个长生命周期作用域，
         // 避免在根容器上解析作用域服务，也保证它们来自同一作用域。
         using var scope = provider.CreateScope();
         var scopedServices = scope.ServiceProvider;
 
         var toolRegistry = scopedServices.GetRequiredService<IToolRegistry>();
-        var subAgents = scopedServices.GetService<ISubAgentRegistry>();
         var sessionStore = scopedServices.GetRequiredService<ISessionStore>();
         var grants = scopedServices.GetRequiredService<IToolGrantStore>();
         var sessionOptions = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
@@ -96,7 +95,7 @@ internal static class Program
             return 0;
         }
 
-        // 智能体注册为请求作用域：与工具、子代理注册表取自同一作用域。
+        // 智能体注册为请求作用域：与工具注册表取自同一作用域。
         var agent = scopedServices.GetRequiredService<IAgent>();
 
         using var cts = new CancellationTokenSource();
@@ -110,7 +109,7 @@ internal static class Program
         try
         {
             return cli.Input is null
-                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, grants, tracingOptions, subAgents, cli.SessionId, cts.Token).ConfigureAwait(false)
+                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, grants, tracingOptions, cli.SessionId, cts.Token).ConfigureAwait(false)
                 : await RunSingleTurnAsync(agent, cli, renderer, tracingOptions, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -329,7 +328,6 @@ internal static class Program
     /// <param name="sessionStore">会话存储，用于列举与删除会话。</param>
     /// <param name="grants">会话级工具授权记录。</param>
     /// <param name="tracing">轨迹配置。</param>
-    /// <param name="subAgents">子代理注册表；用于解析转交目标。</param>
     /// <param name="initialSessionId">初始会话标识。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>进程退出码。</returns>
@@ -340,7 +338,6 @@ internal static class Program
         ISessionStore sessionStore,
         IToolGrantStore grants,
         TracingOptions tracing,
-        ISubAgentRegistry? subAgents,
         string? initialSessionId,
         CancellationToken ct)
     {
@@ -356,9 +353,6 @@ internal static class Program
         Console.WriteLine();
 
         var sessionId = initialSessionId;
-
-        // 转交会切换当前对话的代理：子代理接手后，后续输入都发给它。
-        var currentAgent = agent;
 
         while (!ct.IsCancellationRequested)
         {
@@ -443,22 +437,11 @@ internal static class Program
             renderer.Reset();
 
             var result = sessionId is null
-                ? await currentAgent.RunAsync(line, ct).ConfigureAwait(false)
-                : await currentAgent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
+                ? await agent.RunAsync(line, ct).ConfigureAwait(false)
+                : await agent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
 
             // 模型反问时：收集回答后从挂起点续跑，并把回答归入当前会话。
-            result = await ResolveSuspensionAsync(currentAgent, result, ct).ConfigureAwait(false);
-
-            if (result.HandoffTarget is { } handoffTarget)
-            {
-                var next = ResolveHandoffTarget(subAgents, handoffTarget);
-
-                if (next is not null)
-                {
-                    currentAgent = next;
-                    Console.WriteLine($"已转交给子代理：{handoffTarget}");
-                }
-            }
+            result = await ResolveSuspensionAsync(agent, result, ct).ConfigureAwait(false);
 
             if (result.State == AgentRunState.Suspended && result.SessionId is { } suspendedSession)
             {
@@ -475,31 +458,6 @@ internal static class Program
         }
 
         return 0;
-    }
-
-    /// <summary>
-    /// 解析转交目标对应的代理。
-    /// </summary>
-    /// <param name="subAgents">子代理注册表；未配置子代理时为 <see langword="null"/>。</param>
-    /// <param name="target">目标代理名称。</param>
-    /// <returns>目标代理；无法解析时返回 <see langword="null"/> 并给出提示。</returns>
-    private static IAgent? ResolveHandoffTarget(ISubAgentRegistry? subAgents, string target)
-    {
-        if (subAgents is null)
-        {
-            Console.WriteLine($"无法转交：当前未配置子代理（目标 '{target}'）。");
-            return null;
-        }
-
-        try
-        {
-            return subAgents.Resolve(target);
-        }
-        catch (ToolNotFoundException)
-        {
-            Console.WriteLine($"无法转交：未找到子代理 '{target}'。");
-            return null;
-        }
     }
 
     /// <summary>

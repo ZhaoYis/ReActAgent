@@ -97,7 +97,6 @@ public sealed class TerminationTests
     [InlineData(TerminationReason.MaxIterations, "max_iterations")]
     [InlineData(TerminationReason.ConsecutiveErrors, "consecutive_errors")]
     [InlineData(TerminationReason.ExternalSignal, "external_signal")]
-    [InlineData(TerminationReason.Handoff, "handoff")]
     public void ToWireName_每个终止原因_给出稳定的snake_case标识(TerminationReason reason, string expected)
     {
         // 对外标识会写进轨迹文件：任何成员漏掉映射都会被静默记成 "none"，

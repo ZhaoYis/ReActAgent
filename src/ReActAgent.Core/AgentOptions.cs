@@ -96,9 +96,9 @@ public sealed class AgentOptions
     /// 获取或设置本 Agent 的执行体名称。
     /// </summary>
     /// <remarks>
-    /// <para>用于在轨迹里区分“这条记录是谁产生的”：多代理场景下，
-    /// 主代理与子代理的记录进入同一条流，没有名字就无法归属。</para>
-    /// <para>留空表示不命名：主代理默认如此，子代理通常取自己的注册名。</para>
+    /// <para>用于在轨迹里区分“这条记录是谁产生的”：多个执行体的记录进入同一条流时，
+    /// 没有名字就无法归属。</para>
+    /// <para>留空表示不命名。</para>
     /// </remarks>
     public string? AgentName { get; set; }
 
@@ -210,8 +210,7 @@ public sealed class AgentOptions
     /// </summary>
     /// <returns>逐字段复制的副本。</returns>
     /// <remarks>
-    /// <para>用于“派生一份配置再改几个字段”的场景：例如子代理继承主 Agent 的全部参数，
-    /// 只单独覆盖系统提示词。</para>
+    /// <para>用于“派生一份配置再改几个字段”的场景。</para>
     /// <para>逐字段复制，不共享集合引用：派生方改动集合不会影响原件。</para>
     /// </remarks>
     public AgentOptions Clone() => new()

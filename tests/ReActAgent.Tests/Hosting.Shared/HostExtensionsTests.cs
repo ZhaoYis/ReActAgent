@@ -13,7 +13,6 @@ using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Soul;
 using ReActAgent.Hosting.Shared;
-using ReActAgent.Hosting.Shared.Agents;
 using ReActAgent.Mcp;
 using ReActAgent.OpenAI;
 using ReActAgent.Tests.Fakes;
@@ -335,14 +334,14 @@ public sealed class HostExtensionsTests
     }
 
     [Fact]
-    public void 装配服务_开启作用域校验_委派链在请求作用域内解析()
+    public void 装配服务_开启作用域校验_请求作用域服务可以解析()
     {
         // Development 下宿主开启 ValidateScopes：单例捕获作用域对象会直接报错。
-        // 委派链上的服务改成请求作用域后，这条校验是它们的底线。
+        // 智能体、工具执行器与组合注册表都是请求作用域对象，这条校验是它们的底线。
         var services = new ServiceCollection();
 
         services.AddLogging();
-        services.AddReActHostServices(BuildSubAgentConfiguration(), new HostServiceOptions());
+        services.AddReActHostServices(BuildConfiguration(), new HostServiceOptions());
 
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -352,8 +351,8 @@ public sealed class HostExtensionsTests
         using var scope = provider.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<IToolRegistry>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<ISubAgentRegistry>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<SubAgentFactory>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IToolExecutor>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IAgent>().Should().NotBeNull();
     }
 
     /// <summary>
@@ -387,19 +386,6 @@ public sealed class HostExtensionsTests
 
         return scope.ServiceProvider.GetRequiredService<IToolRegistry>().Definitions;
     }
-
-    /// <summary>
-    /// 构造一份声明了子代理的内存配置。
-    /// </summary>
-    /// <returns>配置根对象。</returns>
-    private static IConfiguration BuildSubAgentConfiguration() =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["SubAgents:0:Name"] = "researcher",
-                ["SubAgents:0:Description"] = "负责检索",
-            })
-            .Build();
 
     /// <summary>
     /// 构造一份内存配置。

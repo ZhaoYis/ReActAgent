@@ -24,7 +24,6 @@ public static class TerminationReasonExtensions
         TerminationReason.MaxIterations => "max_iterations",
         TerminationReason.ConsecutiveErrors => "consecutive_errors",
         TerminationReason.ExternalSignal => "external_signal",
-        TerminationReason.Handoff => "handoff",
         _ => "none",
     };
 }

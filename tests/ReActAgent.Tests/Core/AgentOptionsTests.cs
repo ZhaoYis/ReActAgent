@@ -36,8 +36,7 @@ public sealed class AgentOptionsTests
     [Fact]
     public void Clone_集合字段不共享引用()
     {
-        // 共享引用会让派生方改动集合时影响原件：
-        // 子代理与主 Agent 的关键词清单会变成同一份。
+        // 共享引用会让派生方改动集合时影响原件。
         var options = new AgentOptions { BlockedInputKeywords = ["关键词一"] };
 
         var clone = options.Clone();

@@ -572,7 +572,6 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的上下文裁剪口径 | `TokenEstimator` + `ContextTrimmer` | `src/ReActAgent.Core/Sessions/` |
 | 新的临时观测（不进会话历史） | `ITransientObservationTool` | `src/ReActAgent.Abstractions/` |
 | 新的挂起/恢复语义 | `AgentSessionState` / `AgentRunState` / `AgentSession.PendingToolCall` | `src/ReActAgent.Abstractions/Models/` |
-| 新的子代理委派 | `ISubAgentRegistry` + `delegate_to_agent` / `handoff_to_agent` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Tools/` |
 | 新的多代理编排 | `IWorkflow` + `Sequential` / `Concurrent` / `Conditional` | `src/ReActAgent.Core/Workflows/` |
 | 新的服务化宿主 | `Program` 装配 + `AddReActHttpApi` / `MapReActHttpApi` | `src/ReActAgent.Hosting/` |
 | 新的能力装配项 | `HostExtensions.AddReActHostServicesAsync` + `HostServiceOptions` | `src/ReActAgent.Hosting.Shared/` |
@@ -614,6 +613,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | 移除子代理实现：删除 `ISubAgentRegistry`、`SubAgentInfo`、`ISharedToolRegistry`、`SubAgentFactory`、`SubAgents` 配置、`delegate_to_agent` / `handoff_to_agent`，以及只为转交存在的 `ToolResult.HandoffTarget`、`AgentResult.HandoffTarget`、`TerminationReason.Handoff`（**公开契约变更**）。工具来源改为直接实现 `ISubToolRegistry`。保留 `AgentName` 轨迹归属与 `Core/Workflows` 编排 | 系统暂时不做子代理，相关装配、工具与转交链路不再有调用方 |
 | 2026-12 | 端口注册语义统一为“先注册者胜出”：Hosting 的 `IChatModel` / `ITraceSink` / `IPromptBuilder` / `IToolRegistry` 由 `Replace` 改为 `TryAdd` 并调整登记顺序，OpenAI 的 `IModelProvider` / `IChatModel` / `IEmbeddingModel` 由 `AddSingleton` 改为 `TryAddSingleton`（**公开行为变更**） | `Replace` 删掉的是第一个匹配 `ServiceType` 的描述符，而引擎层用 `TryAdd` 登记默认实现：宿主先注册时那份默认实现根本不在容器里，`Replace` 唯一能删掉的就是宿主自己注册的实现——表现为“配置写了却不生效”，且没有任何报错。改为 `TryAdd` 并让装配层的增强实现先于引擎层登记后：宿主注册则宿主胜出，未注册则增强实现落位，每个端口只剩一个描述符 |
 | 2026-12 | Core DI 中 `IRetryPolicy`、`ISessionStoreFactory`、`ISessionStore`、`IToolGrantStore`、`IToolCallGuard` 由单例改为请求作用域；`ExponentialBackoffRetryPolicy` 与 `SessionStoreFactory` 构造函数尾部新增可选参数 `requestTrace`（**公开签名变更**）；会话存储的底层实现保持单例 | 重试与会话摘要原先由单例协作者写入全局轨迹，请求级出口（如 SSE）看不到这两类事件：一次慢调用里其实重试了多次、会话被压缩这一事实都无从察觉。这两个协作者改为绑定本次请求的出口后，事件既能进请求级出口，又由该出口转发到全局轨迹，全局既不漏记也不重复记录。会话存储的底层实现必须保持单例——会话内容跨请求保留，作用域内只多一层摘要装饰器。连带调整授权记录与工具调用判定器：后者依赖前者，单例会捕获作用域对象 |
 | 2026-12 | Core 的 `ISubAgentRegistry`、Tools 的委派与转交工具及其注册表、Hosting 的子代理工厂与组合工具注册表、Core 的 `IToolExecutor` 均由单例改为请求作用域；`SubAgentFactory`（internal）构造函数尾部新增可选参数 `requestTrace`；CLI 与相关测试改为在显式作用域内解析这些服务 | 子代理的事件此前只落进全局轨迹，请求级 SSE 通道里看不到子代理做了什么。根因是生命周期而非接线：请求级出口是请求作用域对象，单例的子代理工厂拿不到它；`IHttpContextAccessor` 不可用（Tools/Core 不依赖 ASP.NET，CLI 与 Eval 没有 HttpContext），`AsyncLocal` 与静态状态被规范禁止，改 `ITool.ExecuteAsync` 签名则波及全部工具。把作用域延伸到委派链上，子代理工厂才能注入请求级出口。内置工具、技能工具与 MCP 来源保持单例：作用域可以依赖单例，反之不行 |

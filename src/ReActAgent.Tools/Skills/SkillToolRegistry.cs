@@ -9,7 +9,7 @@ namespace ReActAgent.Tools.Skills;
 /// <summary>
 /// 承载技能相关工具的注册表。
 /// </summary>
-public sealed class SkillToolRegistry : ISharedToolRegistry
+public sealed class SkillToolRegistry : ISubToolRegistry
 {
     private readonly IReadOnlyList<ITool> _tools;
     private readonly IReadOnlyList<ToolDefinition> _definitions;

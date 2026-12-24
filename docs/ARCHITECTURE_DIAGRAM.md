@@ -385,7 +385,6 @@ flowchart LR
     AGENT --> DELTA["内容增量<br/>OnContentDelta(string)"]
 
     AGENT --> RQ["请求级出口<br/>RequestScopeTraceSink"]
-    SUB["子代理事件<br/>（不带内容增量）"] --> RQ
     RQ --> GLOBAL["全局出口<br/>CompositeTraceSink"]
     RQ --> ATT["挂载的请求级出口<br/>SseTraceSink"]
 

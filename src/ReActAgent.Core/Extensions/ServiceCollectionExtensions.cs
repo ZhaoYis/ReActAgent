@@ -98,21 +98,4 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
-
-    /// <summary>
-    /// 注册可被委派的子代理集合。
-    /// </summary>
-    public static IServiceCollection AddSubAgents(
-        this IServiceCollection services,
-        Func<IServiceProvider, IEnumerable<SubAgentRegistration>> registrations)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(registrations);
-
-        // 子代理注册表是请求作用域对象：注册项工厂在委派发生时才解析子代理工厂，
-        // 子代理工厂绑定到本次请求的轨迹出口。
-        services.AddScoped<ISubAgentRegistry>(provider => new SubAgentRegistry(registrations(provider)));
-
-        return services;
-    }
 }
