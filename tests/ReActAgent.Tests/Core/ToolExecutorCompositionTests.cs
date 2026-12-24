@@ -86,7 +86,9 @@ public sealed class ToolExecutorCompositionTests
     [Fact]
     public async Task Resolve_会话已授权_有副作用的工具跳过确认()
     {
-        var grants = new SessionMetadataGrantStore(new InMemorySessionStore(Options.Create(new SessionOptions())));
+        var grants = new SessionMetadataGrantStore(new SessionStoreFactory(
+            [new InMemorySessionStore(Options.Create(new SessionOptions()))],
+            Options.Create(new SessionOptions())));
         await grants.GrantAsync("s1", "mutating");
 
         var tool = new MutatingStubTool();

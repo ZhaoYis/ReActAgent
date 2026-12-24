@@ -98,37 +98,62 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// 注册会话存储：候选实现按具体类型登记，由工厂按配置挑选生效的存储。
+    /// 注册会话存储：候选实现交给工厂，由工厂按配置挑选生效的存储。
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <remarks>
-    /// 候选实现以具体类型登记、按需交给工厂。若它们也以
-    /// <see cref="ISessionStore"/> 登记，工厂枚举候选时会把生效的存储一并枚举进去，
-    /// 而生效的存储又依赖工厂，形成循环依赖。
+    /// 候选实现只以 <see cref="ISessionStore"/> 的枚举登记交给工厂。
+    /// 生效的存储不登记为 <see cref="ISessionStore"/>：否则工厂枚举候选时会把自己挑出的存储再枚举进去。
+    /// 使用方通过 <see cref="ISessionStoreFactory"/> 取存储。
     /// </remarks>
     private static void RegisterSessionStore(IServiceCollection services)
     {
         services.TryAddSingleton<InMemorySessionState>();
         services.TryAddSingleton<FileSystemSessionLockState>();
 
-        // 存储实例是请求作用域对象：摘要事件写入本次请求的轨迹出口。
-        // 会话表与文件锁条带是单例，跨请求保留。
-        services.TryAddScoped(provider => new InMemorySessionStore(
+        TryAddSessionCandidate<InMemorySessionStore>(services, provider => new InMemorySessionStore(
             provider.GetRequiredService<IOptions<SessionOptions>>(),
             provider.GetRequiredService<InMemorySessionState>(),
-            provider.GetService<IMessageSummarizer>(),
+            ResolveSummarizer(provider),
             provider.GetService<IRequestTraceSink>() ?? provider.GetService<ITraceSink>(),
             provider.GetService<ILogger<InMemorySessionStore>>()));
-        services.TryAddScoped(provider => new FileSystemSessionStore(
+        TryAddSessionCandidate<FileSystemSessionStore>(services, provider => new FileSystemSessionStore(
             provider.GetRequiredService<IOptions<SessionOptions>>(),
             provider.GetRequiredService<FileSystemSessionLockState>(),
-            provider.GetService<IMessageSummarizer>(),
+            ResolveSummarizer(provider),
             provider.GetService<IRequestTraceSink>() ?? provider.GetService<ITraceSink>(),
             provider.GetService<ILogger<FileSystemSessionStore>>()));
 
         services.TryAddScoped<ISessionStoreFactory, SessionStoreFactory>();
-
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISessionStore, InMemorySessionStore>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISessionStore, FileSystemSessionStore>());
     }
+
+    /// <summary>
+    /// 登记一种候选会话存储；该具体类型已登记时不再重复加入。
+    /// </summary>
+    /// <typeparam name="TStore">候选存储的具体类型。</typeparam>
+    /// <param name="services">服务集合。</param>
+    /// <param name="factory">构造该候选存储的工厂。</param>
+    private static void TryAddSessionCandidate<TStore>(
+        IServiceCollection services,
+        Func<IServiceProvider, TStore> factory)
+        where TStore : class, ISessionStore
+    {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(TStore)))
+        {
+            return;
+        }
+
+        services.AddScoped(factory);
+        services.AddScoped<ISessionStore>(provider => provider.GetRequiredService<TStore>());
+    }
+
+    /// <summary>
+    /// 在容器已登记模型时取出摘要器；否则返回空，存储不启用压缩。
+    /// </summary>
+    /// <param name="provider">服务提供程序。</param>
+    /// <returns>摘要器；没有模型时为 <see langword="null"/>。</returns>
+    private static IMessageSummarizer? ResolveSummarizer(IServiceProvider provider) =>
+        provider.GetService<IChatModel>() is null
+            ? null
+            : provider.GetService<IMessageSummarizer>();
 }

@@ -77,7 +77,7 @@ internal static class Program
         var scopedServices = scope.ServiceProvider;
 
         var toolRegistry = scopedServices.GetRequiredService<IToolRegistry>();
-        var sessionStore = scopedServices.GetRequiredService<ISessionStore>();
+        var sessionStore = scopedServices.GetRequiredService<ISessionStoreFactory>().Create();
         var grants = scopedServices.GetRequiredService<IToolGrantStore>();
         var sessionOptions = provider.GetRequiredService<IOptions<SessionOptions>>().Value;
 

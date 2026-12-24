@@ -30,7 +30,7 @@ public sealed class ReActAgent : AgentBase
     /// <param name="retryPolicy">模型调用重试策略。</param>
     /// <param name="options">运行参数。</param>
     /// <param name="trace">可选的轨迹输出目标。</param>
-    /// <param name="sessions">可选的会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
+    /// <param name="sessionStores">可选的会话存储工厂；为 <see langword="null"/> 时不启用会话记忆。非空时在构造时取出与配置匹配的存储。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <param name="hooks">生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
     /// <param name="costEstimator">费用估算器；为 <see langword="null"/> 时不给出费用估算。</param>
@@ -51,7 +51,7 @@ public sealed class ReActAgent : AgentBase
         IRetryPolicy retryPolicy,
         IOptions<AgentOptions> options,
         ITraceSink? trace = null,
-        ISessionStore? sessions = null,
+        ISessionStoreFactory? sessionStores = null,
         ILogger<ReActAgent>? logger = null,
         IAgentHooks? hooks = null,
         ICostEstimator? costEstimator = null,
@@ -64,7 +64,7 @@ public sealed class ReActAgent : AgentBase
             tools,
             promptBuilder,
             retryPolicy,
-            sessions,
+            sessionStores,
             trace,
             logger,
             hooks,

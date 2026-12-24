@@ -11,7 +11,7 @@ namespace ReActAgent.Abstractions;
 public interface ISessionStoreFactory
 {
     /// <summary>
-    /// 取出与给定存储方式匹配的实现。
+    /// 取出与配置的存储方式匹配的实现。
     /// </summary>
     /// <returns>与该方式匹配的存储实现。</returns>
     /// <exception cref="InvalidOperationException">

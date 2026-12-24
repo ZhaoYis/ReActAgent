@@ -19,15 +19,15 @@ public sealed class SessionMetadataGrantStore : IToolGrantStore
     private readonly ISessionStore _sessions;
 
     /// <summary>
-    /// 使用给定的会话存储初始化授权记录。
+    /// 使用会话存储工厂初始化授权记录。
     /// </summary>
-    /// <param name="sessions">会话存储。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="sessions"/> 为 <see langword="null"/> 时抛出。</exception>
-    public SessionMetadataGrantStore(ISessionStore sessions)
+    /// <param name="sessionStores">会话存储工厂；构造时取出与配置匹配的存储。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="sessionStores"/> 为 <see langword="null"/> 时抛出。</exception>
+    public SessionMetadataGrantStore(ISessionStoreFactory sessionStores)
     {
-        ArgumentNullException.ThrowIfNull(sessions);
+        ArgumentNullException.ThrowIfNull(sessionStores);
 
-        _sessions = sessions;
+        _sessions = sessionStores.Create();
     }
 
     /// <summary>

@@ -1081,8 +1081,12 @@ services.AddReActAgent();
 | `IAgent`、`IRequestTraceSink` | `ITraceSink`、`IPromptBuilder`、`IChatModel` |
 | `IToolExecutor`、`IToolCallGuard` | 内置工具注册表、技能工具注册表、MCP 来源 |
 | `IToolRegistry`（装 `Hosting.Shared` 时为组合注册表） | 会话表与文件锁条带、任务登记表 |
-| `ISessionStore`、`ISessionStoreFactory` | `IAgentHooks`、`IConfirmationProvider`、`ICostEstimator` |
+| `ISessionStore`（候选）、`ISessionStoreFactory` | `IAgentHooks`、`IConfirmationProvider`、`ICostEstimator` |
 | `IToolGrantStore`、`IRetryPolicy` | `IReasoningStrategy`、`ITerminationStrategy` |
+
+生效的会话存储不单独登记为 `ISessionStore`。解析该接口得到的是候选实现，不一定是配置选中的那一个。
+要使用当前配置的存储，解析 `ISessionStoreFactory` 并调用 `Create()`。
+宿主若要替换某一种存储，在 `AddReActAgent` 之前把实现登记为 `ISessionStore`：工厂取第一个存储方式匹配的候选。
 
 只装 `ReActAgent.Tools`（如离线评测）时，`IToolRegistry` 是单例的内置工具注册表——
 作用域可以依赖单例，反之不行。

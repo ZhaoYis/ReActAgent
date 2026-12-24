@@ -559,7 +559,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的 ReAct 推理方式 | `IReasoningStrategy`（声明 `Mode`）+ `IReasoningStrategyFactory` | `src/ReActAgent.Core/Reasoning/` |
 | 新的终止条件 | `ITerminationStrategy` | `src/ReActAgent.Core/Termination/` |
 | 新的重试/熔断策略 | `IRetryPolicy` | `src/ReActAgent.Core/Resilience/` |
-| 新的会话存储 | `ISessionStore`（声明 `Mode`）+ `ISessionStoreFactory` | `src/ReActAgent.Core/Sessions/` |
+| 新的会话存储 | `ISessionStore`（声明 `Mode`），登记为候选；使用方通过 `ISessionStoreFactory.Create()` 取存储 | `src/ReActAgent.Core/Sessions/` |
 | 新的追踪输出 | `ITraceSink` / `ITraceSinkContributor`（声明 `IsEnabled`） | `src/ReActAgent.Abstractions/ITraceSink.cs` |
 | 新的请求级追踪输出 | `IRequestTraceSink`（`Attach` / `Detach`） | `src/ReActAgent.Abstractions/IRequestTraceSink.cs` |
 | 新的提示词模板 | `IPromptBuilder` | `src/ReActAgent.Abstractions/IPromptBuilder.cs` |
@@ -613,6 +613,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | 智能体、会话级授权记录与命令行改为通过 `ISessionStoreFactory.Create()` 取会话存储；容器只把候选实现登记为 `ISessionStore`，不再单独登记生效的存储（**公开签名变更**：`AgentBase` / `ReActAgent` 与 `SessionMetadataGrantStore` 的构造参数由 `ISessionStore` 改为 `ISessionStoreFactory`） | 工厂已按配置挑选存储，但原先没有调用方：直接解析 `ISessionStore` 拿到的是最后一个候选，与 `Storage` 配置无关。候选实现带压缩与请求轨迹，生效存储不再单独登记，避免工厂枚举到自己 |
 | 2026-12 | 会话压缩从 `SummarizingSessionStore` 装饰器收进 `SessionStoreBase`；`FileSystemSessionStore` 与 `InMemorySessionStore` 继承该基类，按 `SummarizeAfterMessages` 决定是否压缩。默认存储实例改为请求作用域，会话表与文件锁条带保持单例；`SessionStoreFactory` 只按存储方式挑选，不再包装装饰器（**公开签名变更**：工厂构造函数只接收候选实现） | 装饰器把压缩放在存储之外，默认实现各自重复同一套阈值判断；摘要事件仍要进入本次请求的轨迹出口，所以存储实例绑定请求作用域，而会话内容必须跨请求保留 |
 | 2026-12 | 收口工具执行与模型提供方端口：`IToolExecutor` 的两个 `ExecuteAsync` 合并为一个，`sessionId` 可选；`IToolCallGuard` 删除 `NotifyAfterToolCallAsync`，工具成功执行后由 `ToolExecutor` 直接调用 `IAgentHooks.OnAfterToolCallAsync`，`ToolExecutor` 构造函数在 `guard` 之后新增可选参数 `hooks`；`IModelProvider` 删除无人读取的 `Name` 与 `SupportsStreaming`，保留 `SupportsNativeToolCalls`（**公开契约变更**） | 无会话的执行重载只是把会话标识传成空；事后通知不是判定，挂在判定接口上名不副实；两个模型能力位在生产代码里没有读取方，流式能力由 `IChatModel.StreamAsync` 表达 |
 | 2026-12 | 移除子代理实现：删除 `ISubAgentRegistry`、`SubAgentInfo`、`ISharedToolRegistry`、`SubAgentFactory`、`SubAgents` 配置、`delegate_to_agent` / `handoff_to_agent`，以及只为转交存在的 `ToolResult.HandoffTarget`、`AgentResult.HandoffTarget`、`TerminationReason.Handoff`（**公开契约变更**）。工具来源改为直接实现 `ISubToolRegistry`。保留 `AgentName` 轨迹归属与 `Core/Workflows` 编排 | 系统暂时不做子代理，相关装配、工具与转交链路不再有调用方 |

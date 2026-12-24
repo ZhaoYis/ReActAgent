@@ -25,7 +25,7 @@ public abstract class AgentBase : IAgent
     /// <param name="tools">工具注册表。</param>
     /// <param name="promptBuilder">系统提示词构建器。</param>
     /// <param name="retryPolicy">模型调用重试策略。</param>
-    /// <param name="sessions">会话存储；为 <see langword="null"/> 时不启用会话记忆。</param>
+    /// <param name="sessionStores">会话存储工厂；为 <see langword="null"/> 时不启用会话记忆。非空时在构造时取出与配置匹配的存储。</param>
     /// <param name="trace">轨迹输出目标；为 <see langword="null"/> 时不产生轨迹。</param>
     /// <param name="logger">日志记录器。</param>
     /// <param name="hooks">生命周期钩子；为 <see langword="null"/> 时不做任何拦截。</param>
@@ -43,7 +43,7 @@ public abstract class AgentBase : IAgent
         IToolRegistry tools,
         IPromptBuilder promptBuilder,
         IRetryPolicy retryPolicy,
-        ISessionStore? sessions = null,
+        ISessionStoreFactory? sessionStores = null,
         ITraceSink? trace = null,
         ILogger? logger = null,
         IAgentHooks? hooks = null,
@@ -61,7 +61,8 @@ public abstract class AgentBase : IAgent
         Options = options.Value;
         Tools = tools;
         PromptBuilder = promptBuilder;
-        Sessions = sessions;
+        // 存储方式在进程生命周期内不变，构造时取出即可。
+        Sessions = sessionStores?.Create();
         Souls = souls;
         InputGuardrails = inputGuardrails?.ToArray() ?? [];
         OutputGuardrails = outputGuardrails?.ToArray() ?? [];

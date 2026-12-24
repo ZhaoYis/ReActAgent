@@ -7,6 +7,7 @@ using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
+using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Termination;
 
 namespace ReActAgent.Tests.Fakes;
@@ -93,7 +94,7 @@ public static class TestAgentFactory
             retryPolicy ?? new ExponentialBackoffRetryPolicy(optionsAccessor),
             optionsAccessor,
             trace ?? NullTraceSink.Instance,
-            sessions,
+            Wrap(sessions),
             NullLogger<ReActAgent.Core.ReActAgent>.Instance,
             hooks,
             costEstimator,
@@ -101,4 +102,16 @@ public static class TestAgentFactory
             inputGuardrails,
             outputGuardrails);
     }
+
+    /// <summary>
+    /// 把单个会话存储包成工厂；存储为空时不启用会话记忆。
+    /// </summary>
+    /// <param name="sessions">会话存储。</param>
+    /// <returns>只含该存储的工厂；存储为空时为 <see langword="null"/>。</returns>
+    private static ISessionStoreFactory? Wrap(ISessionStore? sessions) =>
+        sessions is null
+            ? null
+            : new SessionStoreFactory(
+                [sessions],
+                Options.Create(new SessionOptions { Storage = sessions.Mode }));
 }

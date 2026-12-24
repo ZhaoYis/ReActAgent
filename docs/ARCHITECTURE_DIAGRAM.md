@@ -115,7 +115,8 @@ flowchart TB
 | `ITool` | `ToolBase` 派生的 7 个内置工具、`McpTool` | Tools / Mcp |
 | `IToolRegistry` | `ToolRegistry` / `SkillToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | Tools / Mcp |
 | `IToolRiskMetadata` | 全部内置工具 + `McpTool`（决定是否需要人工确认） | Tools / Mcp |
-| `ISessionStore` | `InMemorySessionStore` / `FileSystemSessionStore`（继承 `SessionStoreBase`，自述存储方式，供 `SessionStoreFactory` 挑选） | Core |
+| `ISessionStore` | `InMemorySessionStore` / `FileSystemSessionStore`（继承 `SessionStoreBase`，自述存储方式） | Core |
+| `ISessionStoreFactory` | `SessionStoreFactory`（按配置挑选候选；智能体与授权记录通过它取存储） | Core |
 | `IMessageSummarizer` | `ModelMessageSummarizer` | Core |
 | `IPromptBuilder` | `ReActPromptBuilder` / `SkillAwarePromptBuilder` | Core |
 | `ISoulProvider` | `SoulProvider`（读 `SOUL.md`） | Core |
@@ -352,10 +353,10 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    REQ["用户输入"] --> LOAD["ISessionStore.GetOrCreateAsync"]
-    LOAD --> PICK["SessionStoreFactory.Create(SessionStorageMode)<br/>按存储方式挑选候选"]
-    PICK --> INM["InMemorySessionStore（默认，进程内）"]
-    PICK --> FS["FileSystemSessionStore（落盘，文件锁 + 体积上限）"]
+    REQ["用户输入"] --> PICK["SessionStoreFactory.Create()<br/>按配置的存储方式挑选候选"]
+    PICK --> LOAD["ISessionStore.GetOrCreateAsync"]
+    LOAD --> INM["InMemorySessionStore（默认，进程内）"]
+    LOAD --> FS["FileSystemSessionStore（落盘，文件锁 + 体积上限）"]
     INM --> SUM["SessionStoreBase.CompressAsync<br/>SummarizeAfterMessages 开启时压缩"]
     FS --> SUM
     SUM --> SUMR["ModelMessageSummarizer<br/>IMessageSummarizer"]

@@ -19,17 +19,18 @@ public sealed class SessionStoreFactory : ISessionStoreFactory
     /// <summary>
     /// 使用容器提供的候选实现初始化工厂。
     /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="candidates"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="candidates"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public SessionStoreFactory(IEnumerable<ISessionStore> candidates, IOptions<SessionOptions> options)
     {
         ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(options);
 
         _candidates = candidates.ToArray();
         _sessionOptions = options.Value;
     }
 
     /// <summary>
-    /// 取出与给定存储方式匹配的实现。
+    /// 取出与配置的存储方式匹配的实现。
     /// </summary>
     /// <returns>与该方式匹配的存储实现。</returns>
     /// <exception cref="InvalidOperationException">

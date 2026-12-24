@@ -80,7 +80,7 @@ public sealed class RequestScopedTraceEventsTests
         var attached = new MemoryTraceSink();
         scope.ServiceProvider.GetRequiredService<IRequestTraceSink>().Attach(attached);
 
-        var store = scope.ServiceProvider.GetRequiredService<ISessionStore>();
+        var store = scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create();
 
         await store.SaveAsync(new AgentSession
         {
@@ -108,13 +108,13 @@ public sealed class RequestScopedTraceEventsTests
         using var first = provider.CreateScope();
         using var second = provider.CreateScope();
 
-        await first.ServiceProvider.GetRequiredService<ISessionStore>().SaveAsync(new AgentSession
+        await first.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create().SaveAsync(new AgentSession
         {
             SessionId = "session-1",
             Messages = [ChatMessage.User("记住我。")],
         });
 
-        var session = await second.ServiceProvider.GetRequiredService<ISessionStore>()
+        var session = await second.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create()
             .GetOrCreateAsync("session-1");
 
         session.Messages.Should().ContainSingle(message => message.Content.Contains("记住我。"));
@@ -133,8 +133,8 @@ public sealed class RequestScopedTraceEventsTests
         using var first = provider.CreateScope();
         using var second = provider.CreateScope();
 
-        var store = first.ServiceProvider.GetRequiredService<ISessionStore>();
-        var other = second.ServiceProvider.GetRequiredService<ISessionStore>();
+        var store = first.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create();
+        var other = second.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create();
 
         // 存储实例是请求作用域对象：它绑定本次请求的轨迹出口。
         store.Should().BeOfType<InMemorySessionStore>();

@@ -104,7 +104,7 @@ ReActAgent/
 ├── src/
 │   ├── ReActAgent.Abstractions/       # 领域模型 + 端口 + 异常（零第三方依赖）
 │   │   ├── IAgent.cs  IChatModel.cs  IModelProvider.cs
-│   │   ├── ISessionStore.cs  ISkillProvider.cs  ITool.cs  IToolRegistry.cs
+│   │   ├── ISessionStore.cs  ISessionStoreFactory.cs  ISkillProvider.cs  ITool.cs  IToolRegistry.cs
 │   │   ├── IPromptBuilder.cs  ITraceSink.cs  IAgentHooks.cs
 │   │   ├── IConfirmationProvider.cs  IEmbeddingModel.cs  IMessageSummarizer.cs
 │   │   ├── ISoulProvider.cs  IToolRiskMetadata.cs
@@ -338,7 +338,7 @@ public interface ISkillProvider
 - `AgentSession`：`SessionId + List<ChatMessage> Messages + CreatedAt/UpdatedAt + Metadata`。
 - `InMemorySessionStore`：基于 `ConcurrentDictionary`，线程安全，支持 TTL 清理与容量上限（默认 1000 会话 / 每会话 500 条消息，超限按 FIFO 截断）。
 - `Agent.RunAsync` / `ResumeAsync`：新会话走 `RunAsync`，带 `sessionId` 走 `ResumeAsync` 载入历史。
-- 扩展预留：`ISessionStore` 已抽象，新增实现类即可接入其它存储，不改核心。
+- 扩展预留：`ISessionStore` 已抽象，新增实现类并声明存储方式即可接入其它存储；`ISessionStoreFactory` 按配置挑选，智能体通过工厂取存储，不改核心。
 
 ---
 

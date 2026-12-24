@@ -36,7 +36,7 @@ Core / OpenAI / Tools / Mcp ─> Abstractions
 ### 会话持久化与上下文
 
 会话存储有两个实现：`InMemorySessionStore`（进程内，默认）与 `FileSystemSessionStore`（落盘，跨进程可续接）。
-两者都继承 `SessionStoreBase`，各自声明自己的存储方式（`ISessionStore.Mode`），由 `SessionStoreFactory` 按配置挑选。
+两者都继承 `SessionStoreBase`，各自声明自己的存储方式（`ISessionStore.Mode`）。`SessionStoreFactory` 按配置挑选生效的存储；智能体、会话级授权记录与命令行都通过该工厂取存储，不直接解析 `ISessionStore`。
 两者使用同一套裁剪规则：按**完整回合**丢弃最旧的消息，系统提示词永不裁剪——
 按条数硬截断会切出"工具结果找不到对应调用请求"的非法序列。
 
@@ -78,7 +78,8 @@ Core / OpenAI / Tools / Mcp ─> Abstractions
 | `IModelProvider` | `OpenAiModelProvider` | 声明是否支持原生工具调用，并按调用画像创建模型客户端 |
 | `ITool` | 内置工具 / `McpTool` | 工具统一抽象 |
 | `IToolRegistry` | `ToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | 工具来源可组合 |
-| `ISessionStore` | `InMemorySessionStore` | 会话持久化 |
+| `ISessionStore` | `InMemorySessionStore` / `FileSystemSessionStore` | 会话持久化；由 `ISessionStoreFactory` 按配置挑选 |
+| `ISessionStoreFactory` | `SessionStoreFactory` | 按 `SessionOptions.Storage` 从候选实现中取出存储 |
 | `ISkillProvider` | `FileSystemSkillProvider` / `EmptySkillProvider` | 技能来源 |
 | `ITraceSink` | `ConsoleRenderer`(Cli) / `JsonlTraceSink` / `MemoryTraceSink` / `CompositeTraceSink` | 轨迹输出 |
 | `IRequestTraceSink` | `RequestScopeTraceSink` | 请求级轨迹出口：全局轨迹之上再挂一个只对本次请求有效的出口 |
@@ -133,8 +134,9 @@ MCP 协议由官方 SDK（`ModelContextProtocol.Core` 2.4.0）实现，本项目
 
 重试与会话摘要原先由单例协作者写入全局轨迹，请求级出口同样看不到它们。
 两者因此也改为请求作用域对象，并绑定本次请求的出口：重试策略、会话存储工厂、
-生效的会话存储、会话级授权记录、工具调用判定器。
+候选会话存储、会话级授权记录、工具调用判定器。
 会话内容与文件锁条带仍是单例——会话内容跨请求保留；存储实例本身是请求作用域对象，摘要事件写入本次请求的轨迹出口。
+容器不把生效的存储单独登记为 `ISessionStore`：候选实现已经以该接口登记，再登记生效存储会让工厂枚举到自己。使用方解析 `ISessionStoreFactory` 并调用 `Create()`。
 
 ### 服务注册的口径
 
@@ -308,7 +310,7 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 新推理方式 | 实现 `IReasoningStrategy` 并声明自己的 `Mode`，在容器里登记为 `IReasoningStrategy`；`ReasoningStrategyFactory` 据此挑选 |
 | 新 Agent 范式 | 继承 `AgentBase`，在其 `RunAsync` / `ResumeAsync` 中调用 `ExecuteTaskAsync` |
 | 新终止条件 | 实现 `ITerminationStrategy`，加入 `CompositeTerminationStrategy` |
-| 持久化会话 | 实现 `ISessionStore` 并声明 `SessionStorageMode`，在容器里登记；`SessionStoreFactory` 据此挑选 |
+| 持久化会话 | 实现 `ISessionStore` 并声明 `SessionStorageMode`，在容器里登记为 `ISessionStore`；`SessionStoreFactory` 按配置挑选，使用方通过工厂取存储 |
 | 新技能来源 | 实现 `ISkillProvider`，替换 `FileSystemSkillProvider` |
 | 外部观测平台 | 实现 `ITraceSink`，如 Langfuse / OpenTelemetry |
 | 流程拦截与审批 | 实现 `IAgentHooks`（观察/拒绝）与 `IConfirmationProvider`（人工确认），在 `ToolCallGuard` 处生效 |

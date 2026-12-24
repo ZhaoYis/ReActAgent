@@ -246,7 +246,7 @@ public sealed class HostExtensionsTests
         using var scope = provider.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<IToolRegistry>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<ISessionStore>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create().Should().NotBeNull();
         provider.GetRequiredService<IPromptBuilder>().Should().NotBeNull();
     }
 

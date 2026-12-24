@@ -224,6 +224,10 @@ public sealed class LiveModelTests
             new ExponentialBackoffRetryPolicy(optionsAccessor),
             optionsAccessor,
             trace ?? NullTraceSink.Instance,
-            sessions);
+            sessions is null
+                ? null
+                : new SessionStoreFactory(
+                    [sessions],
+                    Options.Create(new SessionOptions { Storage = sessions.Mode })));
     }
 }

@@ -56,15 +56,16 @@ public sealed class ServiceCollectionExtensionsTests
             .BuildServiceProvider();
 
         using var scope = provider.CreateScope();
-        var store = scope.ServiceProvider.GetService<ISessionStore>();
+        var store = scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create();
 
-        store.Should().NotBeNull();
-        store.Should().BeOfType<FileSystemSessionStore>();
+        store.Should().BeOfType<InMemorySessionStore>();
     }
 
     [Fact]
     public void AddReActAgent_宿主自行注册会话存储_使用宿主的实现()
     {
+        var hostStore = new HostSessionStore();
+
         using var provider = new ServiceCollection()
             .Configure<SessionOptions>(options =>
             {
@@ -73,11 +74,13 @@ public sealed class ServiceCollectionExtensionsTests
                 options.TimeToLive = TimeSpan.FromMinutes(5);
                 options.Storage = SessionStorageMode.Memory;
             })
-            .AddSingleton<ISessionStore, InMemorySessionStore>()
-            // .AddReActAgent()
+            .AddSingleton<ISessionStore>(hostStore)
+            .AddReActAgent()
             .BuildServiceProvider();
 
-        provider.GetRequiredService<ISessionStore>().Should().BeOfType<InMemorySessionStore>();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create()
+            .Should().BeSameAs(hostStore);
     }
 
     [Fact]
@@ -93,7 +96,8 @@ public sealed class ServiceCollectionExtensionsTests
             .BuildServiceProvider();
 
         using var scope = provider.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ISessionStore>().Should().BeOfType<FileSystemSessionStore>();
+        scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create()
+            .Should().BeOfType<FileSystemSessionStore>();
     }
 
     [Fact]
@@ -148,7 +152,8 @@ public sealed class ServiceCollectionExtensionsTests
         options.MaxMessagesPerSession.Should().Be(1);
         options.TimeToLive.Should().Be(TimeSpan.FromMinutes(5));
         using var scope = provider.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ISessionStore>().Should().BeOfType<FileSystemSessionStore>();
+        scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create()
+            .Should().BeOfType<FileSystemSessionStore>();
     }
 
     [Fact]
@@ -284,5 +289,31 @@ public sealed class ServiceCollectionExtensionsTests
         public StubSoulProvider(AgentSoul? soul) => _soul = soul;
 
         public AgentSoul? Current() => _soul;
+    }
+
+    /// <summary>
+    /// 宿主登记的会话存储替身；工厂只读取存储方式。
+    /// </summary>
+    private sealed class HostSessionStore : ISessionStore
+    {
+        public SessionStorageMode Mode => SessionStorageMode.Memory;
+
+        public Task<AgentSession> GetOrCreateAsync(string sessionId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task SaveAsync(AgentSession session, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<AgentSession> UpdateAsync(
+            string sessionId,
+            Func<AgentSession, AgentSession> updater,
+            CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<string>> ListSessionIdsAsync(CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> RemoveAsync(string sessionId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

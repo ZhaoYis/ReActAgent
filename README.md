@@ -21,7 +21,7 @@ dotnet run --project src/ReActAgent.Cli -- --list-tools
 | **双 ReAct 模式** | `NativeToolCall`（原生 function calling，推荐）/ `Textual`（经典 Thought-Action-Observation 文本协议） |
 | **流式输出** | SSE 增量输出；流式下工具参数按 `index` 跨分片聚合，聚合完整才执行工具 |
 | **可插拔工具集** | 内置计算器/时间/文件/HTTP/Shell 工具；MCP 服务器工具与内置工具完全等价 |
-| **会话记忆** | `ISessionStore` 抽象：内存实现（默认）/ 文件实现（跨进程可续接），同会话的读改写原子化 |
+| **会话记忆** | `ISessionStore` 抽象：内存实现（默认）/ 文件实现（跨进程可续接），由 `ISessionStoreFactory` 按配置挑选，同会话的读改写原子化 |
 | **危险操作需确认** | 有副作用的工具（写文件、执行进程、HTTP 写请求）执行前需人工确认，**默认拒绝**；只读工具不受影响 |
 | **上下文有界** | 请求前按"完整回合"裁剪历史，长会话可滚动摘要；摘要与成本进入轨迹可复核 |
 | **技能装载** | 渐进式披露：提示词只放技能清单，正文按需用 `load_skill` 加载；默认关闭，仓库示例配置只扫描随应用分发的示例技能 |
