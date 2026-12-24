@@ -8,17 +8,6 @@ namespace ReActAgent.Abstractions;
 public interface IToolExecutor
 {
     /// <summary>
-    /// 执行一批工具调用。
-    /// </summary>
-    /// <param name="calls">待执行的调用请求。</param>
-    /// <param name="ct">取消令牌，用于中止正在进行的执行。</param>
-    /// <returns>与输入一一对应的执行结果；顺序与输入一致。</returns>
-    /// <exception cref="OperationCanceledException">调用方取消时抛出。</exception>
-    Task<IReadOnlyList<ToolResult>> ExecuteAsync(
-        IReadOnlyList<ToolCall> calls,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// 在指定会话上下文中执行一批工具调用。
     /// </summary>
     /// <param name="calls">待执行的调用请求。</param>
@@ -28,7 +17,7 @@ public interface IToolExecutor
     /// <exception cref="OperationCanceledException">调用方取消时抛出。</exception>
     Task<IReadOnlyList<ToolResult>> ExecuteAsync(
         IReadOnlyList<ToolCall> calls,
-        string? sessionId,
+        string? sessionId = null,
         CancellationToken ct = default);
 
     /// <summary>

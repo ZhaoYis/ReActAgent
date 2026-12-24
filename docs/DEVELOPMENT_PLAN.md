@@ -196,8 +196,6 @@ public interface IToolRegistry
 // —— 模型提供方（为 D5 的可扩展性预留）
 public interface IModelProvider
 {
-    string Name { get; }
-    bool SupportsStreaming { get; }
     bool SupportsNativeToolCalls { get; }
     IChatModel CreateChatModel(ModelProfile profile);
 }

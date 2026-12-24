@@ -75,7 +75,7 @@ Core / OpenAI / Tools / Mcp ─> Abstractions
 | 端口（Abstractions） | 适配器 | 说明 |
 |---|---|---|
 | `IChatModel` | `OpenAiChatModel` | 屏蔽协议差异 |
-| `IModelProvider` | `OpenAiModelProvider` | 声明能力位（流式/原生工具调用） |
+| `IModelProvider` | `OpenAiModelProvider` | 声明是否支持原生工具调用，并按调用画像创建模型客户端 |
 | `ITool` | 内置工具 / `McpTool` | 工具统一抽象 |
 | `IToolRegistry` | `ToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | 工具来源可组合 |
 | `ISessionStore` | `InMemorySessionStore` | 会话持久化 |

@@ -15,6 +15,7 @@ public sealed class ToolExecutor : IToolExecutor
     private readonly IToolRegistry _registry;
     private readonly ToolExecutionOptions _options;
     private readonly IToolCallGuard _guard;
+    private readonly IAgentHooks _hooks;
     private readonly ILogger<ToolExecutor> _logger;
 
     /// <summary>
@@ -23,6 +24,7 @@ public sealed class ToolExecutor : IToolExecutor
     /// <param name="registry">工具注册表。</param>
     /// <param name="options">执行参数。</param>
     /// <param name="guard">调用判定器；负责钩子否决、人工确认与授权查询。</param>
+    /// <param name="hooks">生命周期钩子；工具成功执行后通知宿主。为 <see langword="null"/> 时使用空实现。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <exception cref="ArgumentNullException"><paramref name="registry"/>、<paramref name="options"/>
     /// 或 <paramref name="guard"/> 为 <see langword="null"/> 时抛出。</exception>
@@ -30,6 +32,7 @@ public sealed class ToolExecutor : IToolExecutor
         IToolRegistry registry,
         IOptions<ToolExecutionOptions> options,
         IToolCallGuard guard,
+        IAgentHooks? hooks = null,
         ILogger<ToolExecutor>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
@@ -40,19 +43,8 @@ public sealed class ToolExecutor : IToolExecutor
         _options = options.Value;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolExecutor>.Instance;
         _guard = guard;
+        _hooks = hooks ?? NoOpAgentHooks.Instance;
     }
-
-    /// <summary>
-    /// 执行一批工具调用。
-    /// </summary>
-    /// <param name="calls">待执行的调用请求。</param>
-    /// <param name="ct">取消令牌，用于中止正在进行的执行。</param>
-    /// <returns>与输入一一对应的执行结果；顺序与输入一致。</returns>
-    /// <exception cref="OperationCanceledException">调用方取消时抛出。</exception>
-    public Task<IReadOnlyList<ToolResult>> ExecuteAsync(
-        IReadOnlyList<ToolCall> calls,
-        CancellationToken ct = default) =>
-        ExecuteAsync(calls, sessionId: null, ct);
 
     /// <summary>
     /// 在指定会话上下文中执行一批工具调用。
@@ -64,7 +56,7 @@ public sealed class ToolExecutor : IToolExecutor
     /// <exception cref="OperationCanceledException">调用方取消时抛出。</exception>
     public async Task<IReadOnlyList<ToolResult>> ExecuteAsync(
         IReadOnlyList<ToolCall> calls,
-        string? sessionId,
+        string? sessionId = null,
         CancellationToken ct = default) =>
         await ExecuteCallsAsync(calls, sessionId, approvedCallId: null, ct).ConfigureAwait(false);
 
@@ -178,7 +170,7 @@ public sealed class ToolExecutor : IToolExecutor
                 OutputLength = originalLength,
             };
 
-            await _guard.NotifyAfterToolCallAsync(call, final, ct).ConfigureAwait(false);
+            await NotifyAfterToolCallAsync(call, final, ct).ConfigureAwait(false);
 
             return final;
         }
@@ -229,6 +221,32 @@ public sealed class ToolExecutor : IToolExecutor
                 ToolErrorNames.Unexpected,
                 $"错误: 工具 {call.FunctionName} 执行失败：{ex.Message}",
                 stopwatch.Elapsed);
+        }
+    }
+
+    /// <summary>
+    /// 通知宿主钩子工具调用已完成。
+    /// </summary>
+    /// <param name="call">已执行的调用。</param>
+    /// <param name="result">工具执行结果（已按上限截断）。</param>
+    /// <param name="ct">取消令牌。</param>
+    /// <returns>表示异步通知操作的任务。</returns>
+    /// <remarks>
+    /// 钩子异常不改变已经得到的工具结果：调用方取消时向上抛出，其它异常只记警告。
+    /// </remarks>
+    private async Task NotifyAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct)
+    {
+        try
+        {
+            await _hooks.OnAfterToolCallAsync(call, result, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "工具 {ToolName} 的后置钩子抛出异常。", call.FunctionName);
         }
     }
 

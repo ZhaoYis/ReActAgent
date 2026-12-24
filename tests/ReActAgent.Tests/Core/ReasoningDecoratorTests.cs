@@ -266,12 +266,6 @@ public sealed class ReasoningDecoratorTests
             _supportsNativeToolCalls = supportsNativeToolCalls;
 
         /// <inheritdoc/>
-        public string Name => "stub";
-
-        /// <inheritdoc/>
-        public bool SupportsStreaming => true;
-
-        /// <inheritdoc/>
         public bool SupportsNativeToolCalls => _supportsNativeToolCalls;
 
         /// <inheritdoc/>

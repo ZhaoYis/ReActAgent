@@ -76,7 +76,7 @@ public static class TestAgentFactory
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
             MaxOutputChars = options.MaxToolOutputChars,
-        }), new ToolCallGuard(hooks, null, null, null, approvalOptions is null ? null : Options.Create(approvalOptions)));
+        }), new ToolCallGuard(hooks, null, null, null, approvalOptions is null ? null : Options.Create(approvalOptions)), hooks);
 
         return new ReActAgent.Core.ReActAgent(
             new ReasoningStrategyFactory(

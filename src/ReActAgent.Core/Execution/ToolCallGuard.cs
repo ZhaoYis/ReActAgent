@@ -99,29 +99,6 @@ public sealed class ToolCallGuard : IToolCallGuard
     }
 
     /// <summary>
-    /// 通知宿主钩子工具调用已完成。
-    /// </summary>
-    /// <param name="call">已执行的调用。</param>
-    /// <param name="result">工具执行结果（已按上限截断）。</param>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>表示异步通知操作的任务。</returns>
-    public async Task NotifyAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct)
-    {
-        try
-        {
-            await _hooks.OnAfterToolCallAsync(call, result, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "工具 {ToolName} 的后置钩子抛出异常。", call.FunctionName);
-        }
-    }
-
-    /// <summary>
     /// 判断该次工具调用是否需要人工确认，并在需要时征求确认。
     /// </summary>
     /// <param name="tool">将要执行的工具。</param>

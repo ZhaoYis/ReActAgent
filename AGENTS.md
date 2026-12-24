@@ -128,7 +128,7 @@ ReActAgent.Cli / ReActAgent.Hosting   宿主：配置装配与启动
 | 类型 | 一个类型一个文件 | `TextualReasoningStrategy.cs` |
 | 接口 | `I` 前缀 | `IToolRegistry` |
 | 异步方法 | `Async` 后缀 + 返回 `Task`/`ValueTask`/`IAsyncEnumerable<T>` | `CompleteAsync` |
-| 布尔属性 | `Is/Has/Can` 前缀 | `IsError`、`SupportsStreaming` |
+| 布尔属性 | `Is/Has/Can` 前缀 | `IsError`、`SupportsNativeToolCalls` |
 | 私有字段 | `_camelCase` | `_httpClient` |
 | 常量 | `PascalCase` | `MaxToolOutputChars` |
 
@@ -578,7 +578,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 | 新的 HTTP 端点 | Controller + DTO（`[ApiController]` + 特性路由，**禁用 Minimal API**） | `src/ReActAgent.HttpApi/Controllers/` |
 | 新的长时任务 | `IJobRegistry` + `get_job_status` | `src/ReActAgent.Abstractions/`、`src/ReActAgent.Core/` |
 | 新的工具授权粒度 | `IToolGrantStore` | `src/ReActAgent.Core/Execution/IToolGrantStore.cs` |
-| 新的工具调用判定策略 | `IToolCallGuard` | `src/ReActAgent.Core/Execution/IToolCallGuard.cs` |
+| 新的工具调用判定策略 | `IToolCallGuard` | `src/ReActAgent.Abstractions/IToolCallGuard.cs` |
 | 新的上下文压缩方式 | `IMessageSummarizer` | `src/ReActAgent.Abstractions/IMessageSummarizer.cs` |
 | 新的向量化来源 | `IEmbeddingModel` | `src/ReActAgent.Abstractions/IEmbeddingModel.cs` |
 
@@ -613,6 +613,7 @@ delta.tool_calls[] 按 index 聚合成同一次调用：
 
 | 日期 | 变更 | 原因 |
 |---|---|---|
+| 2026-12 | 收口工具执行与模型提供方端口：`IToolExecutor` 的两个 `ExecuteAsync` 合并为一个，`sessionId` 可选；`IToolCallGuard` 删除 `NotifyAfterToolCallAsync`，工具成功执行后由 `ToolExecutor` 直接调用 `IAgentHooks.OnAfterToolCallAsync`，`ToolExecutor` 构造函数在 `guard` 之后新增可选参数 `hooks`；`IModelProvider` 删除无人读取的 `Name` 与 `SupportsStreaming`，保留 `SupportsNativeToolCalls`（**公开契约变更**） | 无会话的执行重载只是把会话标识传成空；事后通知不是判定，挂在判定接口上名不副实；两个模型能力位在生产代码里没有读取方，流式能力由 `IChatModel.StreamAsync` 表达 |
 | 2026-12 | 移除子代理实现：删除 `ISubAgentRegistry`、`SubAgentInfo`、`ISharedToolRegistry`、`SubAgentFactory`、`SubAgents` 配置、`delegate_to_agent` / `handoff_to_agent`，以及只为转交存在的 `ToolResult.HandoffTarget`、`AgentResult.HandoffTarget`、`TerminationReason.Handoff`（**公开契约变更**）。工具来源改为直接实现 `ISubToolRegistry`。保留 `AgentName` 轨迹归属与 `Core/Workflows` 编排 | 系统暂时不做子代理，相关装配、工具与转交链路不再有调用方 |
 | 2026-12 | 端口注册语义统一为“先注册者胜出”：Hosting 的 `IChatModel` / `ITraceSink` / `IPromptBuilder` / `IToolRegistry` 由 `Replace` 改为 `TryAdd` 并调整登记顺序，OpenAI 的 `IModelProvider` / `IChatModel` / `IEmbeddingModel` 由 `AddSingleton` 改为 `TryAddSingleton`（**公开行为变更**） | `Replace` 删掉的是第一个匹配 `ServiceType` 的描述符，而引擎层用 `TryAdd` 登记默认实现：宿主先注册时那份默认实现根本不在容器里，`Replace` 唯一能删掉的就是宿主自己注册的实现——表现为“配置写了却不生效”，且没有任何报错。改为 `TryAdd` 并让装配层的增强实现先于引擎层登记后：宿主注册则宿主胜出，未注册则增强实现落位，每个端口只剩一个描述符 |
 | 2026-12 | Core DI 中 `IRetryPolicy`、`ISessionStoreFactory`、`ISessionStore`、`IToolGrantStore`、`IToolCallGuard` 由单例改为请求作用域；`ExponentialBackoffRetryPolicy` 与 `SessionStoreFactory` 构造函数尾部新增可选参数 `requestTrace`（**公开签名变更**）；会话存储的底层实现保持单例 | 重试与会话摘要原先由单例协作者写入全局轨迹，请求级出口（如 SSE）看不到这两类事件：一次慢调用里其实重试了多次、会话被压缩这一事实都无从察觉。这两个协作者改为绑定本次请求的出口后，事件既能进请求级出口，又由该出口转发到全局轨迹，全局既不漏记也不重复记录。会话存储的底层实现必须保持单例——会话内容跨请求保留，作用域内只多一层摘要装饰器。连带调整授权记录与工具调用判定器：后者依赖前者，单例会捕获作用域对象 |

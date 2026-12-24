@@ -113,7 +113,7 @@ public sealed class AgentHooksTests
             .EnqueueText("工具被拒绝了");
         var tool = new RecordingTool();
         var hooks = new ThrowingHooks();
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(hooks, Options.Create(new AgentHooksOptions { FailClosed = true }), null, null, null));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(hooks, Options.Create(new AgentHooksOptions { FailClosed = true }), null, null, null), hooks);
 
         var results = await executor.ExecuteAsync(
         [

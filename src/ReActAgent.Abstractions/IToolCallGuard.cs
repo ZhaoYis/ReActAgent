@@ -27,13 +27,4 @@ public interface IToolCallGuard
         string? sessionId,
         bool approvalGranted,
         CancellationToken ct);
-
-    /// <summary>
-    /// 通知宿主钩子工具调用已完成。
-    /// </summary>
-    /// <param name="call">已执行的调用。</param>
-    /// <param name="result">工具执行结果（已按上限截断）。</param>
-    /// <param name="ct">取消令牌。</param>
-    /// <returns>表示异步通知操作的任务。</returns>
-    Task NotifyAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct);
 }

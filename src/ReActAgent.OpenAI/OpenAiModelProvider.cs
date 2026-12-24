@@ -28,16 +28,6 @@ public sealed class OpenAiModelProvider : IModelProvider
     }
 
     /// <summary>
-    /// 获取提供方名称，用于配置选择与日志标识。
-    /// </summary>
-    public string Name => "openai";
-
-    /// <summary>
-    /// 获取该提供方产出的模型是否支持流式输出。
-    /// </summary>
-    public bool SupportsStreaming => true;
-
-    /// <summary>
     /// 获取该提供方产出的模型是否支持原生工具调用。
     /// </summary>
     /// <remarks>

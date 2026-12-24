@@ -11,20 +11,6 @@ namespace ReActAgent.Tests.OpenAI;
 public sealed class OpenAiModelProviderTests
 {
     [Fact]
-    public void Name_为openai_用于配置选择与日志标识()
-    {
-        var provider = CreateProvider();
-
-        provider.Name.Should().Be("openai");
-    }
-
-    [Fact]
-    public void SupportsStreaming_为真_支持SSE流式输出()
-    {
-        CreateProvider().SupportsStreaming.Should().BeTrue();
-    }
-
-    [Fact]
     public void SupportsNativeToolCalls_为真_支持原生函数调用()
     {
         CreateProvider().SupportsNativeToolCalls.Should().BeTrue();
