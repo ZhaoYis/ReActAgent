@@ -14,11 +14,12 @@ public sealed class SummaryTraceTests
     public async Task SaveAsync_发生压缩_轨迹里出现摘要事件()
     {
         var trace = new MemoryTraceSink();
-        var store = new SummarizingSessionStore(
-            new InMemorySessionStore(Options.Create(new SessionOptions())),
-            new StubSummarizer("摘要正文"),
+        var store = new InMemorySessionStore(
             Options.Create(new SessionOptions { SummarizeAfterMessages = 3, KeepRecentMessages = 2 }),
-            trace: trace);
+            new InMemorySessionState(),
+            new StubSummarizer("摘要正文"),
+            trace,
+            logger: null);
 
         await store.SaveAsync(new AgentSession
         {
@@ -48,15 +49,17 @@ public sealed class SummaryTraceTests
     [Fact]
     public async Task SaveAsync_开启保留原文_摘要与原始消息并存()
     {
-        var store = new SummarizingSessionStore(
-            new InMemorySessionStore(Options.Create(new SessionOptions())),
-            new StubSummarizer("摘要正文"),
+        var store = new InMemorySessionStore(
             Options.Create(new SessionOptions
             {
                 SummarizeAfterMessages = 3,
                 KeepRecentMessages = 2,
                 KeepOriginalMessages = true,
-            }));
+            }),
+            new InMemorySessionState(),
+            new StubSummarizer("摘要正文"),
+            trace: null,
+            logger: null);
 
         await store.SaveAsync(new AgentSession
         {

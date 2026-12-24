@@ -1,6 +1,6 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
@@ -11,7 +11,7 @@ namespace ReActAgent.Core.Sessions;
 /// <summary>
 /// 基于文件系统的会话存储实现。
 /// </summary>
-public sealed class FileSystemSessionStore : ISessionStore
+public sealed class FileSystemSessionStore : SessionStoreBase
 {
     private readonly string _rootPath;
     private readonly long _maxSessionFileBytes;
@@ -19,13 +19,13 @@ public sealed class FileSystemSessionStore : ISessionStore
     private readonly TimeSpan _timeToLive;
     private readonly TimeSpan _lockTimeout;
     private readonly SessionFileCodec _codec = new();
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _lockStripes = new(StringComparer.Ordinal);
+    private readonly FileSystemSessionLockState _locks;
 
     /// <summary>
     /// 使用会话配置初始化存储。
     /// </summary>
     /// <param name="options">
-    /// 会话配置；提供存放目录、单文件体积上限、存活时长、单会话消息上限与锁等待上限。
+    /// 会话配置；提供存放目录、单文件体积上限、存活时长、单会话消息上限、锁等待上限与压缩阈值。
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <exception cref="ArgumentException">存放目录为空时抛出。</exception>
@@ -34,13 +34,38 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// 未启用文件存储的宿主不会留下空目录。
     /// </remarks>
     public FileSystemSessionStore(IOptions<SessionOptions> options)
+        : this(options, new FileSystemSessionLockState(), summarizer: null, trace: null, logger: null)
+    {
+    }
+
+    /// <summary>
+    /// 使用共享锁状态初始化存储。
+    /// </summary>
+    /// <param name="options">
+    /// 会话配置；提供存放目录、单文件体积上限、存活时长、单会话消息上限、锁等待上限与压缩阈值。
+    /// </param>
+    /// <param name="locks">跨请求共享的进程内锁条带。</param>
+    /// <param name="summarizer">摘要生成器；未提供或压缩阈值小于 1 时不压缩。</param>
+    /// <param name="trace">轨迹输出目标；用于记录摘要内容。</param>
+    /// <param name="logger">日志记录器。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 或 <paramref name="locks"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentException">存放目录为空时抛出。</exception>
+    internal FileSystemSessionStore(
+        IOptions<SessionOptions> options,
+        FileSystemSessionLockState locks,
+        IMessageSummarizer? summarizer,
+        ITraceSink? trace,
+        ILogger<FileSystemSessionStore>? logger)
+        : base(options, summarizer, trace, logger)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(locks);
 
         var value = options.Value;
 
         ArgumentException.ThrowIfNullOrWhiteSpace(value.StoragePath);
 
+        _locks = locks;
         _rootPath = Path.GetFullPath(value.StoragePath);
         _maxSessionFileBytes = value.MaxSessionFileBytes > 0 ? value.MaxSessionFileBytes : long.MaxValue;
         _maxMessagesPerSession = value.MaxMessagesPerSession;
@@ -53,7 +78,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// <summary>
     /// 获取该实现对应的存储方式。
     /// </summary>
-    public SessionStorageMode Mode => SessionStorageMode.FileSystem;
+    public override SessionStorageMode Mode => SessionStorageMode.FileSystem;
 
     /// <summary>
     /// 获取会话文件的存放目录。
@@ -84,7 +109,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// <param name="ct">取消令牌，用于中止正在进行的存储访问。</param>
     /// <returns>会话快照。</returns>
     /// <exception cref="SessionStorageException">会话文件损坏或读写失败时抛出。</exception>
-    public async Task<AgentSession> GetOrCreateAsync(string sessionId, CancellationToken ct = default)
+    public override async Task<AgentSession> GetOrCreateAsync(string sessionId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
@@ -137,19 +162,20 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// <param name="ct">取消令牌，用于中止正在进行的存储访问。</param>
     /// <returns>表示异步保存操作的任务。</returns>
     /// <exception cref="SessionStorageException">会话文件超出体积上限或写入失败时抛出。</exception>
-    public async Task SaveAsync(AgentSession session, CancellationToken ct = default)
+    public override async Task SaveAsync(AgentSession session, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(session);
 
         ct.ThrowIfCancellationRequested();
 
-        var path = GetSessionPath(session.SessionId);
+        var compressed = await CompressAsync(session, ct).ConfigureAwait(false);
+        var path = GetSessionPath(compressed.SessionId);
 
-        using var gate = await AcquireLockAsync(session.SessionId, ct).ConfigureAwait(false);
+        using var gate = await AcquireLockAsync(compressed.SessionId, ct).ConfigureAwait(false);
 
-        var trimmed = session with
+        var trimmed = compressed with
         {
-            Messages = TrimMessages(session.Messages),
+            Messages = TrimMessages(compressed.Messages),
             UpdatedAt = DateTimeOffset.UtcNow,
         };
 
@@ -164,7 +190,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// <param name="ct">取消令牌，用于中止正在进行的存储访问。</param>
     /// <returns>更新后的会话快照。</returns>
     /// <exception cref="SessionStorageException">会话文件损坏或读写失败时抛出。</exception>
-    public async Task<AgentSession> UpdateAsync(
+    public override async Task<AgentSession> UpdateAsync(
         string sessionId,
         Func<AgentSession, AgentSession> updater,
         CancellationToken ct = default)
@@ -175,16 +201,27 @@ public sealed class FileSystemSessionStore : ISessionStore
         ct.ThrowIfCancellationRequested();
 
         var path = GetSessionPath(sessionId);
+        AgentSession updated;
 
-        using var gate = await AcquireLockAsync(sessionId, ct).ConfigureAwait(false);
-
-        AgentSession current;
-
-        if (File.Exists(path))
+        using (var gate = await AcquireLockAsync(sessionId, ct).ConfigureAwait(false))
         {
-            current = await ReadAsync(path, sessionId, ct).ConfigureAwait(false);
+            AgentSession current;
 
-            if (IsExpired(current))
+            if (File.Exists(path))
+            {
+                current = await ReadAsync(path, sessionId, ct).ConfigureAwait(false);
+
+                if (IsExpired(current))
+                {
+                    current = new AgentSession
+                    {
+                        SessionId = sessionId,
+                        CreatedAt = DateTimeOffset.UtcNow,
+                        UpdatedAt = DateTimeOffset.UtcNow,
+                    };
+                }
+            }
+            else
             {
                 current = new AgentSession
                 {
@@ -193,28 +230,53 @@ public sealed class FileSystemSessionStore : ISessionStore
                     UpdatedAt = DateTimeOffset.UtcNow,
                 };
             }
-        }
-        else
-        {
-            current = new AgentSession
+
+            // updater 只允许被调用一次：它可能包含有副作用的逻辑。
+            var proposed = updater(current);
+            updated = proposed with
             {
-                SessionId = sessionId,
-                CreatedAt = DateTimeOffset.UtcNow,
+                Messages = TrimMessages(proposed.Messages),
                 UpdatedAt = DateTimeOffset.UtcNow,
             };
+
+            await WriteAsync(path, updated, ct).ConfigureAwait(false);
         }
 
-        // updater 只允许被调用一次：它可能包含有副作用的逻辑。
-        var proposed = updater(current);
-        var updated = proposed with
+        if (SummarizeAfterMessages < 1)
         {
-            Messages = TrimMessages(proposed.Messages),
+            return updated;
+        }
+
+        var compressed = await CompressAsync(updated, ct).ConfigureAwait(false);
+
+        if (ReferenceEquals(compressed, updated))
+        {
+            return updated;
+        }
+
+        using var rewrite = await AcquireLockAsync(sessionId, ct).ConfigureAwait(false);
+
+        if (!File.Exists(path))
+        {
+            return updated;
+        }
+
+        var currentAfter = await ReadAsync(path, sessionId, ct).ConfigureAwait(false);
+
+        if (currentAfter.UpdatedAt != updated.UpdatedAt)
+        {
+            return currentAfter;
+        }
+
+        var replaced = compressed with
+        {
+            Messages = TrimMessages(compressed.Messages),
             UpdatedAt = DateTimeOffset.UtcNow,
         };
 
-        await WriteAsync(path, updated, ct).ConfigureAwait(false);
+        await WriteAsync(path, replaced, ct).ConfigureAwait(false);
 
-        return updated;
+        return replaced;
     }
 
     /// <summary>
@@ -227,7 +289,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// 没必要把整个会话（可达几 MB）读进内存。
     /// 头部读不到标识时回落到整文件读取，保证结果与全量读取一致。
     /// </remarks>
-    public async Task<IReadOnlyList<string>> ListSessionIdsAsync(CancellationToken ct = default)
+    public override async Task<IReadOnlyList<string>> ListSessionIdsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 
@@ -301,7 +363,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     /// <param name="sessionId">会话标识。</param>
     /// <param name="ct">取消令牌，用于中止正在进行的存储访问。</param>
     /// <returns>会话原本存在返回 <see langword="true"/>，否则返回 <see langword="false"/>。</returns>
-    public async Task<bool> RemoveAsync(string sessionId, CancellationToken ct = default)
+    public override async Task<bool> RemoveAsync(string sessionId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
@@ -450,7 +512,7 @@ public sealed class FileSystemSessionStore : ISessionStore
     {
         // 进程内先串行化：同进程内的并发更新根本不需要走文件锁。
         // 用信号量而非 Monitor：Monitor 绑定线程，await 之后线程可能已变。
-        var gate = _lockStripes.GetOrAdd(sessionId, static _ => new SemaphoreSlim(1, 1));
+        var gate = _locks.LockStripes.GetOrAdd(sessionId, static _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct).ConfigureAwait(false);
 
         try

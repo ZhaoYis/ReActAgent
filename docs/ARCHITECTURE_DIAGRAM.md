@@ -62,7 +62,7 @@ flowchart TB
         TSY["终止策略<br/>Composite（FinalAnswer / MaxIterations / ConsecutiveError）"]
         TEX["ToolExecutor : IToolExecutor<br/>执行 + 错误转观测"]
         GUARD["ToolCallGuard<br/>钩子否决 + 人工确认 + 授权"]
-        SESS["会话存储实现<br/>InMemory / FileSystem / Summarizing<br/>SessionStoreFactory 按存储方式挑选"]
+        SESS["会话存储实现<br/>InMemory / FileSystem<br/>SessionStoreFactory 按存储方式挑选"]
         TRIM["ContextTrimmer<br/>字符预算裁剪"]
         PROMPT["提示词构建器<br/>ReActPromptBuilder / SkillAwarePromptBuilder"]
         SOUL["人设来源<br/>SoulProvider（人设前置注入）"]
@@ -115,8 +115,7 @@ flowchart TB
 | `ITool` | `ToolBase` 派生的 7 个内置工具、`McpTool` | Tools / Mcp |
 | `IToolRegistry` | `ToolRegistry` / `SkillToolRegistry` / `McpToolRegistry` / `CompositeToolRegistry` | Tools / Mcp |
 | `IToolRiskMetadata` | 全部内置工具 + `McpTool`（决定是否需要人工确认） | Tools / Mcp |
-| `ISessionStore` | `InMemorySessionStore` / `FileSystemSessionStore` / `SummarizingSessionStore` | Core |
-| `ISessionStoreBackend` | `InMemorySessionStore` / `FileSystemSessionStore`（自述存储方式，供 `SessionStoreFactory` 挑选） | Core |
+| `ISessionStore` | `InMemorySessionStore` / `FileSystemSessionStore`（继承 `SessionStoreBase`，自述存储方式，供 `SessionStoreFactory` 挑选） | Core |
 | `IMessageSummarizer` | `ModelMessageSummarizer` | Core |
 | `IPromptBuilder` | `ReActPromptBuilder` / `SkillAwarePromptBuilder` | Core |
 | `ISoulProvider` | `SoulProvider`（读 `SOUL.md`） | Core |
@@ -357,7 +356,8 @@ flowchart TB
     LOAD --> PICK["SessionStoreFactory.Create(SessionStorageMode)<br/>按存储方式挑选候选"]
     PICK --> INM["InMemorySessionStore（默认，进程内）"]
     PICK --> FS["FileSystemSessionStore（落盘，文件锁 + 体积上限）"]
-    LOAD --> SUM["SummarizingSessionStore（装饰器）"]
+    INM --> SUM["SessionStoreBase.CompressAsync<br/>SummarizeAfterMessages 开启时压缩"]
+    FS --> SUM
     SUM --> SUMR["ModelMessageSummarizer<br/>IMessageSummarizer"]
     SUM --> SUME["OnEvent(SessionSummary) 摘要入轨迹"]
 
@@ -416,7 +416,7 @@ flowchart TB
     E3["新工具来源"] --> P3["实现 IToolRegistry<br/>与内置工具组合成 CompositeToolRegistry"]
     E4["新推理方式"] --> P4["实现 IReasoningStrategy<br/>主循环零改动"]
     E5["新终止条件"] --> P5["实现 ITerminationStrategy<br/>挂到 CompositeTerminationStrategy"]
-    E6["新会话存储"] --> P6["实现 ISessionStoreBackend 并声明存储方式"]
+    E6["新会话存储"] --> P6["实现 ISessionStore 并声明存储方式"]
     E7["新轨迹输出"] --> P7["实现 ITraceSink"]
     E8["新提示词"] --> P8["实现 IPromptBuilder"]
     E9["新技能来源"] --> P9["实现 ISkillProvider"]

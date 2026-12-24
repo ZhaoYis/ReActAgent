@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 
@@ -15,67 +14,32 @@ namespace ReActAgent.Core.Sessions;
 public sealed class SessionStoreFactory : ISessionStoreFactory
 {
     private readonly IReadOnlyList<ISessionStore> _candidates;
-    private readonly IOptions<SessionOptions> _options;
-    private readonly IChatModel? _model;
-    private readonly ITraceSink? _trace;
-    private readonly IRequestTraceSink? _requestTrace;
-    private readonly ILogger<SummarizingSessionStore>? _logger;
-    private readonly IMessageSummarizer _summarizer;
+    private readonly SessionOptions _sessionOptions;
 
     /// <summary>
     /// 使用容器提供的候选实现初始化工厂。
     /// </summary>
-    public SessionStoreFactory(
-        IEnumerable<ISessionStore> candidates,
-        IOptions<SessionOptions> options,
-        IMessageSummarizer summarizer,
-        IChatModel? model = null,
-        ITraceSink? trace = null,
-        ILogger<SummarizingSessionStore>? logger = null,
-        IRequestTraceSink? requestTrace = null)
+    /// <exception cref="ArgumentNullException"><paramref name="candidates"/> 为 <see langword="null"/> 时抛出。</exception>
+    public SessionStoreFactory(IEnumerable<ISessionStore> candidates, IOptions<SessionOptions> options)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        ArgumentNullException.ThrowIfNull(options);
 
-        _candidates = candidates.Where(candidate => true).ToArray();
-        _options = options;
-        _summarizer = summarizer;
-        _model = model;
-        _trace = trace;
-        _logger = logger;
-        _requestTrace = requestTrace;
+        _candidates = candidates.ToArray();
+        _sessionOptions = options.Value;
     }
 
     /// <summary>
     /// 取出与给定存储方式匹配的实现。
     /// </summary>
-    /// <param name="mode">目标存储方式。</param>
-    /// <returns>
-    /// 与该方式匹配的存储实现；开启滚动摘要且有模型客户端时，外面还套一层摘要装饰器。
-    /// </returns>
+    /// <returns>与该方式匹配的存储实现。</returns>
     /// <exception cref="InvalidOperationException">
     /// 没有实现声明该存储方式时抛出。
     /// </exception>
-    public ISessionStore Create(SessionStorageMode mode)
+    public ISessionStore Create()
     {
-        var inner = _candidates.FirstOrDefault(candidate => candidate.Mode == mode)
-            ?? throw new InvalidOperationException(
-                $"没有注册存储方式 {mode} 对应的会话存储。可用方式：{DescribeAvailable()}。");
-
-        var options = _options.Value;
-
-        if (options.SummarizeAfterMessages <= 0 || _model is null)
-        {
-            // 没有摘要能力时保持原样的存储：滚动摘要要额外消耗一次模型调用。
-            return inner;
-        }
-
-        return new SummarizingSessionStore(
-            inner,
-            _summarizer,
-            _options,
-            _requestTrace ?? _trace,
-            _logger);
+        return _candidates.FirstOrDefault(candidate => candidate.Mode == _sessionOptions.Storage)
+               ?? throw new InvalidOperationException(
+                   $"没有注册存储方式 {_sessionOptions.Storage} 对应的会话存储。可用方式：{DescribeAvailable()}。");
     }
 
     /// <summary>

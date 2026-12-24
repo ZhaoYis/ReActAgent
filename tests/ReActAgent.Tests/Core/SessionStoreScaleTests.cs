@@ -65,10 +65,10 @@ public sealed class SessionStoreScaleTests
         var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
 
         var field = typeof(InMemorySessionStore)
-            .GetField("_lockStripes", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            .GetField("_state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
         field.Should().NotBeNull();
-        field!.GetValue(store).Should().BeOfType<object[]>()
-            .Which.Should().HaveCount(64);
+        field!.GetValue(store).Should().BeOfType<InMemorySessionState>()
+            .Which.LockStripes.Should().HaveCount(64);
     }
 }

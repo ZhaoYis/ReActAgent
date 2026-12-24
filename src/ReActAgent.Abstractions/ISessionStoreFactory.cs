@@ -13,10 +13,9 @@ public interface ISessionStoreFactory
     /// <summary>
     /// 取出与给定存储方式匹配的实现。
     /// </summary>
-    /// <param name="mode">目标存储方式。</param>
     /// <returns>与该方式匹配的存储实现。</returns>
     /// <exception cref="InvalidOperationException">
     /// 没有实现声明该存储方式时抛出。
     /// </exception>
-    ISessionStore Create(SessionStorageMode mode);
+    ISessionStore Create();
 }

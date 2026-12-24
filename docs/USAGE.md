@@ -1080,7 +1080,7 @@ services.AddReActAgent();
 |---|---|
 | `IAgent`、`IRequestTraceSink` | `ITraceSink`、`IPromptBuilder`、`IChatModel` |
 | `IToolExecutor`、`IToolCallGuard` | 内置工具注册表、技能工具注册表、MCP 来源 |
-| `IToolRegistry`（装 `Hosting.Shared` 时为组合注册表） | 会话存储的底层实现、任务登记表 |
+| `IToolRegistry`（装 `Hosting.Shared` 时为组合注册表） | 会话表与文件锁条带、任务登记表 |
 | `ISessionStore`、`ISessionStoreFactory` | `IAgentHooks`、`IConfirmationProvider`、`ICostEstimator` |
 | `IToolGrantStore`、`IRetryPolicy` | `IReasoningStrategy`、`ITerminationStrategy` |
 

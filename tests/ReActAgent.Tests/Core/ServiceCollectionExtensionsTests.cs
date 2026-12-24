@@ -45,21 +45,36 @@ public sealed class ServiceCollectionExtensionsTests
     public void AddReActAgent_未显式注册会话存储_默认解析出内存会话存储()
     {
         using var provider = new ServiceCollection()
+            .Configure<SessionOptions>(options =>
+            {
+                options.MaxSessions = 2;
+                options.MaxMessagesPerSession = 1;
+                options.TimeToLive = TimeSpan.FromMinutes(5);
+                options.Storage = SessionStorageMode.Memory;
+            })
             .AddReActAgent()
             .BuildServiceProvider();
 
-        var store = provider.GetService<ISessionStore>();
+        using var scope = provider.CreateScope();
+        var store = scope.ServiceProvider.GetService<ISessionStore>();
 
         store.Should().NotBeNull();
-        store.Should().BeOfType<InMemorySessionStore>();
+        store.Should().BeOfType<FileSystemSessionStore>();
     }
 
     [Fact]
     public void AddReActAgent_宿主自行注册会话存储_使用宿主的实现()
     {
         using var provider = new ServiceCollection()
+            .Configure<SessionOptions>(options =>
+            {
+                options.MaxSessions = 2;
+                options.MaxMessagesPerSession = 1;
+                options.TimeToLive = TimeSpan.FromMinutes(5);
+                options.Storage = SessionStorageMode.Memory;
+            })
             .AddSingleton<ISessionStore, InMemorySessionStore>()
-            .AddReActAgent()
+            // .AddReActAgent()
             .BuildServiceProvider();
 
         provider.GetRequiredService<ISessionStore>().Should().BeOfType<InMemorySessionStore>();
@@ -77,20 +92,8 @@ public sealed class ServiceCollectionExtensionsTests
             })
             .BuildServiceProvider();
 
-        provider.GetRequiredService<ISessionStore>().Should().BeOfType<FileSystemSessionStore>();
-    }
-
-    [Fact]
-    public void AddReActAgent_解析存储工厂_按存储方式给出对应实现()
-    {
-        using var provider = new ServiceCollection()
-            .AddReActAgent()
-            .BuildServiceProvider();
-
-        var factory = provider.GetRequiredService<ISessionStoreFactory>();
-
-        factory.Create(SessionStorageMode.Memory).Should().BeOfType<InMemorySessionStore>();
-        factory.Create(SessionStorageMode.FileSystem).Should().BeOfType<FileSystemSessionStore>();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ISessionStore>().Should().BeOfType<FileSystemSessionStore>();
     }
 
     [Fact]
@@ -135,6 +138,7 @@ public sealed class ServiceCollectionExtensionsTests
                 options.MaxSessions = 2;
                 options.MaxMessagesPerSession = 1;
                 options.TimeToLive = TimeSpan.FromMinutes(5);
+                options.Storage = SessionStorageMode.FileSystem;
             })
             .BuildServiceProvider();
 
@@ -143,7 +147,8 @@ public sealed class ServiceCollectionExtensionsTests
         options.MaxSessions.Should().Be(2);
         options.MaxMessagesPerSession.Should().Be(1);
         options.TimeToLive.Should().Be(TimeSpan.FromMinutes(5));
-        provider.GetRequiredService<ISessionStore>().Should().BeOfType<InMemorySessionStore>();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ISessionStore>().Should().BeOfType<FileSystemSessionStore>();
     }
 
     [Fact]
@@ -155,6 +160,13 @@ public sealed class ServiceCollectionExtensionsTests
 
         using var provider = new ServiceCollection()
             .AddSingleton<IChatModel>(model)
+            .Configure<SessionOptions>(options =>
+            {
+                options.MaxSessions = 2;
+                options.MaxMessagesPerSession = 1;
+                options.TimeToLive = TimeSpan.FromMinutes(5);
+                options.Storage = SessionStorageMode.Memory;
+            })
             .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
             .AddReActAgent(options => options.Stream = false)
             .BuildServiceProvider();

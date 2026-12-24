@@ -36,12 +36,12 @@ Core / OpenAI / Tools / Mcp ─> Abstractions
 ### 会话持久化与上下文
 
 会话存储有两个实现：`InMemorySessionStore`（进程内，默认）与 `FileSystemSessionStore`（落盘，跨进程可续接）。
-两者各自声明自己的存储方式（`ISessionStoreBackend.Mode`），由 `SessionStoreFactory` 按配置挑选。
+两者都继承 `SessionStoreBase`，各自声明自己的存储方式（`ISessionStore.Mode`），由 `SessionStoreFactory` 按配置挑选。
 两者使用同一套裁剪规则：按**完整回合**丢弃最旧的消息，系统提示词永不裁剪——
 按条数硬截断会切出"工具结果找不到对应调用请求"的非法序列。
 
 上下文有界由三层共同保证：`ContextTrimmer` 在请求前按字符预算裁剪；
-`SummarizingSessionStore` 在写入时把早期对话压缩为摘要（摘要内容写入轨迹以便复核）；
+`SessionStoreBase` 在写入时按 `SummarizeAfterMessages` 把早期对话压缩为摘要（摘要内容写入轨迹以便复核）；
 会话文件本身还有体积上限，超限时写入失败而不是静默丢历史。
 
 ### Agent 基类与范式扩展
@@ -134,7 +134,7 @@ MCP 协议由官方 SDK（`ModelContextProtocol.Core` 2.4.0）实现，本项目
 重试与会话摘要原先由单例协作者写入全局轨迹，请求级出口同样看不到它们。
 两者因此也改为请求作用域对象，并绑定本次请求的出口：重试策略、会话存储工厂、
 生效的会话存储、会话级授权记录、工具调用判定器。
-会话存储的**底层实现仍是单例**——会话内容跨请求保留，作用域内只多一层摘要装饰器。
+会话内容与文件锁条带仍是单例——会话内容跨请求保留；存储实例本身是请求作用域对象，摘要事件写入本次请求的轨迹出口。
 
 ### 服务注册的口径
 
@@ -308,9 +308,9 @@ JSON/纯文本/数字三种 `Action Input`、单条回复多个 `Action:`。
 | 新推理方式 | 实现 `IReasoningStrategy` 并声明自己的 `Mode`，在容器里登记为 `IReasoningStrategy`；`ReasoningStrategyFactory` 据此挑选 |
 | 新 Agent 范式 | 继承 `AgentBase`，在其 `RunAsync` / `ResumeAsync` 中调用 `ExecuteTaskAsync` |
 | 新终止条件 | 实现 `ITerminationStrategy`，加入 `CompositeTerminationStrategy` |
-| 持久化会话 | 实现 `ISessionStoreBackend` 并声明 `SessionStorageMode`，在容器里登记；`SessionStoreFactory` 据此挑选 |
+| 持久化会话 | 实现 `ISessionStore` 并声明 `SessionStorageMode`，在容器里登记；`SessionStoreFactory` 据此挑选 |
 | 新技能来源 | 实现 `ISkillProvider`，替换 `FileSystemSkillProvider` |
 | 外部观测平台 | 实现 `ITraceSink`，如 Langfuse / OpenTelemetry |
 | 流程拦截与审批 | 实现 `IAgentHooks`（观察/拒绝）与 `IConfirmationProvider`（人工确认），在 `ToolCallGuard` 处生效 |
-| 会话压缩 | 实现 `IMessageSummarizer`，由 `SummarizingSessionStore` 在写入时调用 |
+| 会话压缩 | 实现 `IMessageSummarizer`，由 `SessionStoreBase` 在写入时按 `SummarizeAfterMessages` 调用 |
 | 向量化 | 实现 `IEmbeddingModel`（只做"文本→向量"，不含检索） |

@@ -121,7 +121,7 @@ public sealed class RequestScopedTraceEventsTests
     }
 
     [Fact]
-    public void 会话存储_开启摘要_每个请求各自持有装饰器()
+    public void 会话存储_每个请求各自持有存储实例()
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -136,8 +136,8 @@ public sealed class RequestScopedTraceEventsTests
         var store = first.ServiceProvider.GetRequiredService<ISessionStore>();
         var other = second.ServiceProvider.GetRequiredService<ISessionStore>();
 
-        // 摘要装饰器是请求作用域对象：它绑定本次请求的轨迹出口。
-        store.Should().BeOfType<SummarizingSessionStore>();
+        // 存储实例是请求作用域对象：它绑定本次请求的轨迹出口。
+        store.Should().BeOfType<InMemorySessionStore>();
         store.Should().NotBeSameAs(other);
     }
 }

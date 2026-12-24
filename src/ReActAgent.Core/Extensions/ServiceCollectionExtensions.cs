@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Core.Execution;
@@ -69,10 +70,7 @@ public static class ServiceCollectionExtensions
         // 依赖请求作用域的会话存储，因此是请求作用域对象。
         services.TryAddScoped<IToolGrantStore, SessionMetadataGrantStore>();
 
-        // 工厂是请求作用域对象：它按请求创建"生效的存储"，并把该请求的轨迹出口交给摘要装饰器。
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISessionStore, InMemorySessionStore>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISessionStore, FileSystemSessionStore>());
-        services.TryAddScoped<ISessionStoreFactory, SessionStoreFactory>();
+        RegisterSessionStore(services);
 
         services.TryAddSingleton<IPromptBuilder, ReActPromptBuilder>();
 
@@ -97,5 +95,40 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<IAgent, ReActAgent>();
 
         return services;
+    }
+
+    /// <summary>
+    /// 注册会话存储：候选实现按具体类型登记，由工厂按配置挑选生效的存储。
+    /// </summary>
+    /// <param name="services">服务集合。</param>
+    /// <remarks>
+    /// 候选实现以具体类型登记、按需交给工厂。若它们也以
+    /// <see cref="ISessionStore"/> 登记，工厂枚举候选时会把生效的存储一并枚举进去，
+    /// 而生效的存储又依赖工厂，形成循环依赖。
+    /// </remarks>
+    private static void RegisterSessionStore(IServiceCollection services)
+    {
+        services.TryAddSingleton<InMemorySessionState>();
+        services.TryAddSingleton<FileSystemSessionLockState>();
+
+        // 存储实例是请求作用域对象：摘要事件写入本次请求的轨迹出口。
+        // 会话表与文件锁条带是单例，跨请求保留。
+        services.TryAddScoped(provider => new InMemorySessionStore(
+            provider.GetRequiredService<IOptions<SessionOptions>>(),
+            provider.GetRequiredService<InMemorySessionState>(),
+            provider.GetService<IMessageSummarizer>(),
+            provider.GetService<IRequestTraceSink>() ?? provider.GetService<ITraceSink>(),
+            provider.GetService<ILogger<InMemorySessionStore>>()));
+        services.TryAddScoped(provider => new FileSystemSessionStore(
+            provider.GetRequiredService<IOptions<SessionOptions>>(),
+            provider.GetRequiredService<FileSystemSessionLockState>(),
+            provider.GetService<IMessageSummarizer>(),
+            provider.GetService<IRequestTraceSink>() ?? provider.GetService<ITraceSink>(),
+            provider.GetService<ILogger<FileSystemSessionStore>>()));
+
+        services.TryAddScoped<ISessionStoreFactory, SessionStoreFactory>();
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISessionStore, InMemorySessionStore>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISessionStore, FileSystemSessionStore>());
     }
 }

@@ -40,8 +40,8 @@
 - **为什么必须**：当前会话消息硬截断 500 条，长会话会先撑爆上下文窗口、再被服务端拒绝；
   这是唯一会让"跑得久"直接失败的缺陷，属于可用性底线。
 - **做什么**：
-  - Abstractions 新增 `IMessageSummarizer` 端口；Core 新增 `SummarizingSessionStore` 装饰器，
-    消息数超阈值时把最早的一段压缩为摘要消息。
+  - Abstractions 新增 `IMessageSummarizer` 端口；Core 的 `SessionStoreBase` 在消息数超阈值时
+    把最早的一段压缩为摘要消息。
   - 请求前按字符级估算裁剪（对齐 `MaxContextTokens`），**优先保留系统提示词、最新消息与摘要**。
 - **不做**：向量检索、语义记忆（F 阶段）。
 - **验收**：长会话（>100 轮）上下文长度单调有界；摘要内容写入轨迹可复核；裁剪后不出现服务端 400。
