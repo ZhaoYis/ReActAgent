@@ -1,7 +1,6 @@
 namespace ReActAgent.Tests.Core;
 
 using System.Text.Json;
-
 using ReActAgent.Abstractions;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Sessions;
@@ -14,7 +13,8 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task GrantAsync_授权后_查询结果为已授权()
     {
-        var grants = new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+        var grants =
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -25,7 +25,8 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 授权只对同一会话生效()
     {
-        var grants = new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+        var grants =
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -35,7 +36,8 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task RevokeAsync_撤销后_查询结果为未授权()
     {
-        var grants = new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+        var grants =
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.RevokeAsync("s1", "write_file");
@@ -46,7 +48,8 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 重复授权同一工具_不会产生重复条目()
     {
-        var grants = new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+        var grants =
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.GrantAsync("s1", "write_file");
@@ -63,12 +66,14 @@ public sealed class ToolGrantTests
 
         var tool = new MutatingStubTool();
         var confirmation = new CountingConfirmationProvider();
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, confirmation, grants, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()),
+            new ToolCallGuard(null, null, confirmation, grants,
+                Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         var results = await executor.ExecuteAsync(
-        [
-            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
-        ],
+            [
+                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+            ],
             "s1");
 
         confirmation.Calls.Should().Be(0);
@@ -84,12 +89,14 @@ public sealed class ToolGrantTests
 
         var tool = new MutatingStubTool();
         var confirmation = new CountingConfirmationProvider();
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(null, null, confirmation, grants, Options.Create(new ToolApprovalOptions { RequireApproval = true })));
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()),
+            new ToolCallGuard(null, null, confirmation, grants,
+                Options.Create(new ToolApprovalOptions { RequireApproval = true })));
 
         await executor.ExecuteAsync(
-        [
-            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
-        ],
+            [
+                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+            ],
             "s1");
 
         confirmation.Calls.Should().Be(1);
@@ -124,6 +131,11 @@ public sealed class ToolGrantTests
         public string Name => "mutating";
 
         public string Description => "测试用工具。";
+
+        /// <summary>
+        /// 获取工具当前是否可用。
+        /// </summary>
+        public bool IsAvailable => true;
 
         public JsonElement ParametersSchema =>
             JsonDocument.Parse("""{"type":"object","properties":{}}""").RootElement.Clone();

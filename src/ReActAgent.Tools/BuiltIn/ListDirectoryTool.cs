@@ -6,6 +6,7 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
+
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -52,6 +53,11 @@ public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>, ITool
         "列出沙箱内某个目录下的文件与子目录。路径必须相对于沙箱根目录，越界路径会被拒绝。";
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public override bool IsAvailable => true;
+
+    /// <summary>
     /// 列出目录内容。
     /// </summary>
     /// <param name="parameters">工具参数，包含目录路径。</param>
@@ -83,5 +89,4 @@ public sealed class ListDirectoryTool : ToolBase<ListDirectoryParameters>, ITool
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
-
 }

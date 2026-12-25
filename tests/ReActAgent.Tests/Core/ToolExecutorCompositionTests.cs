@@ -102,9 +102,9 @@ public sealed class ToolExecutorCompositionTests
         var executor = scope.ServiceProvider.GetRequiredService<IToolExecutor>();
 
         var results = await executor.ExecuteAsync(
-        [
-            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
-        ],
+            [
+                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+            ],
             "s1");
 
         results[0].IsError.Should().BeFalse();
@@ -200,6 +200,11 @@ public sealed class ToolExecutorCompositionTests
 
         /// <inheritdoc/>
         public string Description => "测试用：会改变外部状态的工具。";
+
+        /// <summary>
+        /// 获取工具当前是否可用。
+        /// </summary>
+        public bool IsAvailable => true;
 
         /// <inheritdoc/>
         public System.Text.Json.JsonElement ParametersSchema =>

@@ -6,6 +6,7 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
+
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -60,6 +61,11 @@ public sealed class ReadFileTool : ToolBase<ReadFileParameters>, IToolRiskMetada
         "读取沙箱内的文本文件内容。路径必须相对于沙箱根目录，越界路径会被拒绝。";
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public override bool IsAvailable => true;
+
+    /// <summary>
     /// 读取文件内容。
     /// </summary>
     /// <param name="parameters">工具参数，包含文件路径与可选的截断长度。</param>
@@ -110,5 +116,4 @@ public sealed class ReadFileTool : ToolBase<ReadFileParameters>, IToolRiskMetada
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
-
 }

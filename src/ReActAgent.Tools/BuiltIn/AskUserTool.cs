@@ -31,7 +31,7 @@ public sealed record AskUserParameters
 /// 向用户提问、等待人工输入的工具。
 /// </summary>
 [Tool]
-public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata, IToolAvailability
+public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
 {
     private readonly ToolOptions _options;
 
@@ -50,7 +50,7 @@ public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
     /// <remarks>
     /// 追问工具默认开启；宿主可以关掉它，让 Agent 不再向用户提问。
     /// </remarks>
-    public bool IsAvailable => _options.EnableAskUserTool;
+    public override bool IsAvailable => _options.EnableAskUserTool;
 
     /// <summary>
     /// 获取工具名称。

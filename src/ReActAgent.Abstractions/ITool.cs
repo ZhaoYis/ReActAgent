@@ -22,6 +22,14 @@ public interface ITool
     string Description { get; }
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    /// <remarks>
+    /// 取值在进程生命周期内不变：注册表据此决定工具是否进入清单。
+    /// </remarks>
+    bool IsAvailable { get; }
+
+    /// <summary>
     /// 获取描述工具参数结构的 JSON Schema。
     /// </summary>
     /// <remarks>

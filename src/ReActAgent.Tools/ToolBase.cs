@@ -28,6 +28,11 @@ public abstract class ToolBase<TParameters> : ITool
     public abstract string Description { get; }
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public abstract bool IsAvailable { get; }
+
+    /// <summary>
     /// 获取描述工具参数结构的 JSON Schema。
     /// </summary>
     public JsonElement ParametersSchema => ToolSchemaFactory.CreateSchema<TParameters>();

@@ -6,6 +6,7 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
+
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -67,6 +68,11 @@ public sealed class WriteFileTool : ToolBase<WriteFileParameters>, IToolRiskMeta
         "向沙箱内的文本文件写入内容。路径必须相对于沙箱根目录，越界路径会被拒绝。";
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public override bool IsAvailable => true;
+
+    /// <summary>
     /// 写入文件内容。
     /// </summary>
     /// <param name="parameters">工具参数，包含路径、内容与追加标志。</param>
@@ -111,11 +117,11 @@ public sealed class WriteFileTool : ToolBase<WriteFileParameters>, IToolRiskMeta
 
         return $"已写入文件 {parameters.Path}，共 {content.Length} 个字符。";
     }
+
     /// <summary>
     /// 获取本次调用的风险等级。
     /// </summary>
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>写文件恒为 <see cref="ToolRisk.Mutating"/>。</returns>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
-
 }

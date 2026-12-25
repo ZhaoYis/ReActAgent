@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
+
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -32,6 +33,11 @@ public sealed class DateTimeTool : ToolBase<DateTimeParameters>, IToolRiskMetada
     /// </summary>
     public override string Description =>
         "获取当前的日期与时间。可传入 IANA 时区标识（如 Asia/Shanghai、UTC）指定时区，留空则使用系统本地时区。";
+
+    /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public override bool IsAvailable => true;
 
     /// <summary>
     /// 查询当前时间。
@@ -80,5 +86,4 @@ public sealed class DateTimeTool : ToolBase<DateTimeParameters>, IToolRiskMetada
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
-
 }

@@ -39,6 +39,11 @@ public sealed class McpTool : ITool
     public string Description => _descriptor.Description;
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public bool IsAvailable => true;
+
+    /// <summary>
     /// 获取描述工具参数结构的 JSON Schema。
     /// </summary>
     public JsonElement ParametersSchema => _descriptor.InputSchema.Clone();

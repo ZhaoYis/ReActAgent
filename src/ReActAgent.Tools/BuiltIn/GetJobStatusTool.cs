@@ -23,7 +23,7 @@ public sealed record JobStatusParameters
 /// 查询长时任务状态的工具。
 /// </summary>
 [Tool]
-public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>, IToolAvailability
+public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
 {
     private readonly IJobRegistry? _jobs;
 
@@ -42,7 +42,7 @@ public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>, IToolAvail
     /// <remarks>
     /// 依赖任务登记表：没有登记表的宿主不会看到该工具。
     /// </remarks>
-    public bool IsAvailable => _jobs is not null;
+    public override bool IsAvailable => _jobs is not null;
 
     /// <summary>
     /// 获取工具名称。

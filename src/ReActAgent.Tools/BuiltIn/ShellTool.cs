@@ -7,6 +7,7 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
+
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -32,7 +33,7 @@ public sealed record ShellCommandParameters
 /// 执行本机命令的工具。
 /// </summary>
 [Tool]
-public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetadata, IToolAvailability
+public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetadata
 {
     private readonly ToolOptions _options;
     private readonly IJobRegistry? _jobs;
@@ -58,7 +59,7 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
     /// <remarks>
     /// Shell 工具默认关闭：执行本机命令必须显式开启。
     /// </remarks>
-    public bool IsAvailable => _options.EnableShellTool;
+    public override bool IsAvailable => _options.EnableShellTool;
 
     /// <summary>
     /// 获取工具名称。
@@ -145,9 +146,7 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
         catch (OperationCanceledException)
         {
             TryKill(process);
-            throw new ToolExecutionException(
-                $"命令执行超时（{_options.ShellTimeoutSeconds} 秒）：{parameters.Command}", null)
-            { ToolName = Name };
+            throw new ToolExecutionException($"命令执行超时（{_options.ShellTimeoutSeconds} 秒）：{parameters.Command}", null) { ToolName = Name };
         }
 
         var stdout = await stdoutTask.ConfigureAwait(false);
@@ -387,11 +386,11 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
 
         return result;
     }
+
     /// <summary>
     /// 获取本次调用的风险等级。
     /// </summary>
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>执行进程恒为 <see cref="ToolRisk.Dangerous"/>。</returns>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.Dangerous;
-
 }

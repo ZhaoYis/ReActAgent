@@ -231,6 +231,12 @@ public sealed class UserInteractionTests
         public int Calls { get; private set; }
         public string Name => "mutate";
         public string Description => "记录一次副作用调用。";
+
+        /// <summary>
+        /// 获取工具当前是否可用。
+        /// </summary>
+        public bool IsAvailable => true;
+
         public System.Text.Json.JsonElement ParametersSchema => Schema;
         public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
 

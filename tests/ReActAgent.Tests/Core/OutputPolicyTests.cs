@@ -156,6 +156,11 @@ public sealed class OutputPolicyTests
 
         public string Description => "产出临时观测的测试工具。";
 
+        /// <summary>
+        /// 获取工具当前是否可用。
+        /// </summary>
+        public bool IsAvailable => true;
+
         public System.Text.Json.JsonElement ParametersSchema => System.Text.Json.JsonDocument
             .Parse("""{"type":"object","properties":{"text":{"type":"string"}}}""")
             .RootElement.Clone();

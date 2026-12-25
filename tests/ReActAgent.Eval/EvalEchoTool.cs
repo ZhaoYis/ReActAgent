@@ -25,10 +25,15 @@ public sealed class EvalEchoTool : ITool, IToolRiskMetadata
     public string Description => "回显传入的 text 参数，用于离线评测自检。";
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public bool IsAvailable => true;
+
+    /// <summary>
     /// 获取描述工具参数结构的 JSON Schema。
     /// </summary>
     public JsonElement ParametersSchema => JsonDocument.Parse(
-        """{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}""")
+            """{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}""")
         .RootElement.Clone();
 
     /// <summary>

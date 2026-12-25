@@ -4,6 +4,7 @@ using System.Globalization;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
+
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -35,6 +36,11 @@ public sealed class CalculatorTool : ToolBase<CalculatorParameters>, IToolRiskMe
     /// </summary>
     public override string Description =>
         "计算数学表达式的值。支持 + - * / % ^ 运算与括号，例如 (1+2)*3。表达式非法或除以零时返回错误说明。";
+
+    /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public override bool IsAvailable => true;
 
     /// <summary>
     /// 执行计算。
@@ -70,5 +76,4 @@ public sealed class CalculatorTool : ToolBase<CalculatorParameters>, IToolRiskMe
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
     public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
-
 }

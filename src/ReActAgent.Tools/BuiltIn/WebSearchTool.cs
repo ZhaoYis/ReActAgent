@@ -27,7 +27,7 @@ public sealed record WebSearchParameters
 /// 检索外部资料的工具。
 /// </summary>
 [Tool]
-public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMetadata, IToolAvailability
+public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMetadata
 {
     /// <summary>
     /// 最多跟随的重定向跳数。
@@ -94,7 +94,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// 搜索工具需要同时具备端点与域名白名单：
     /// 白名单为空时工具不注册，避免模型发出无处可去的请求。
     /// </remarks>
-    public bool IsAvailable =>
+    public override bool IsAvailable =>
         !string.IsNullOrWhiteSpace(_options.SearchEndpoint) && _options.AllowedHosts.Count > 0;
 
     /// <summary>

@@ -9,6 +9,7 @@ using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
 using ReActAgent.Tools.Options;
+
 namespace ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -122,6 +123,11 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
         + $"当前允许的请求方法：{string.Join("、", _options.AllowedMethods)}。";
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public override bool IsAvailable => true;
+
+    /// <summary>
     /// 发起 HTTP 请求。
     /// </summary>
     /// <param name="parameters">工具参数，包含 URL、方法、请求体与请求头。</param>
@@ -190,9 +196,7 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
         }
         catch (OperationCanceledException)
         {
-            throw new ToolExecutionException(
-                $"请求超时（{_options.HttpTimeoutSeconds} 秒）：{uri}", null)
-            { ToolName = Name };
+            throw new ToolExecutionException($"请求超时（{_options.HttpTimeoutSeconds} 秒）：{uri}", null) { ToolName = Name };
         }
         catch (HttpRequestException ex)
         {
@@ -423,6 +427,7 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
             }
         }
     }
+
     /// <summary>
     /// 获取本次调用的风险等级。
     /// </summary>
@@ -482,5 +487,4 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
 
         return ToolRisk.Mutating;
     }
-
 }

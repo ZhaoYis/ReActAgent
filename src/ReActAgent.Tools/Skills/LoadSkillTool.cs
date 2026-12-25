@@ -79,6 +79,11 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
         + "用技能名称调用本工具获取详细步骤，然后按说明执行。";
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public override bool IsAvailable => true;
+
+    /// <summary>
     /// 加载技能说明。
     /// </summary>
     /// <param name="parameters">工具参数，包含技能名称与可选的资源相对路径。</param>
@@ -185,7 +190,8 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
         var target = Path.GetFullPath(Path.Combine(skillDirectory, resource));
         var realDirectory = PathSafety.ResolveRealPath(skillDirectory);
 
-        if (!PathSafety.IsInsideRoot(target, skillDirectory) || !PathSafety.IsInsideRoot(PathSafety.ResolveRealPath(target), realDirectory))
+        if (!PathSafety.IsInsideRoot(target, skillDirectory) ||
+            !PathSafety.IsInsideRoot(PathSafety.ResolveRealPath(target), realDirectory))
         {
             throw new ToolExecutionException(
                 $"资源路径 '{resource}' 超出技能 '{skill.Name}' 的目录范围，已被拒绝。", null)

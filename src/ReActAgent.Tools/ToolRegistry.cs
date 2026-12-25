@@ -24,10 +24,6 @@ public sealed class ToolRegistry : ISubToolRegistry
     /// <summary>
     /// 使用给定的工具集合初始化注册表。
     /// </summary>
-    /// <param name="tools">
-    /// 候选工具集合。声明了 <see cref="IToolAvailability"/> 的工具，
-    /// 仅在自身可用时才进入注册表。
-    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="tools"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <exception cref="InvalidOperationException">存在同名工具时抛出。</exception>
     public ToolRegistry(IEnumerable<ITool> tools)
@@ -36,7 +32,7 @@ public sealed class ToolRegistry : ISubToolRegistry
 
         foreach (var tool in tools)
         {
-            if (tool is IToolAvailability availability && !availability.IsAvailable)
+            if (!tool.IsAvailable)
             {
                 // 当前配置下不可用的工具不进清单：模型看不到它，也就不会调用它。
                 continue;

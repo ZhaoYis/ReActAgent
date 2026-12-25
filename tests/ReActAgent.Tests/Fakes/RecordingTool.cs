@@ -40,9 +40,15 @@ public sealed class RecordingTool : ITool, IToolRiskMetadata
     public string Description => "回显传入参数的测试工具。";
 
     /// <summary>
+    /// 获取工具当前是否可用。
+    /// </summary>
+    public bool IsAvailable => true;
+
+    /// <summary>
     /// 获取描述工具参数结构的 JSON Schema。
     /// </summary>
-    public JsonElement ParametersSchema => JsonDocument.Parse("""{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}""").RootElement.Clone();
+    public JsonElement ParametersSchema => JsonDocument
+        .Parse("""{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}""").RootElement.Clone();
 
     /// <summary>
     /// 获取本次调用的风险等级。

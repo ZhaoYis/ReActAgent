@@ -77,6 +77,11 @@ public sealed class ToolDiscoveryTests
 
         public string Description => "用于验证自动发现的测试工具";
 
+        /// <summary>
+        /// 获取工具当前是否可用。
+        /// </summary>
+        public bool IsAvailable => true;
+
         public System.Text.Json.JsonElement ParametersSchema =>
             System.Text.Json.JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone();
 
@@ -108,6 +113,11 @@ public sealed class ToolDiscoveryTests
         public string Name => "no_default_ctor_tool";
 
         public string Description => "不应被发现的类型";
+
+        /// <summary>
+        /// 获取工具当前是否可用。
+        /// </summary>
+        public bool IsAvailable => true;
 
         public System.Text.Json.JsonElement ParametersSchema =>
             System.Text.Json.JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone();
