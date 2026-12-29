@@ -22,50 +22,30 @@ public sealed class FileSystemSessionStore : SessionStoreBase
     private readonly FileSystemSessionLockState _locks;
 
     /// <summary>
-    /// 使用会话配置初始化存储。
-    /// </summary>
-    /// <param name="options">
-    /// 会话配置；提供存放目录、单文件体积上限、存活时长、单会话消息上限、锁等待上限与压缩阈值。
-    /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
-    /// <exception cref="ArgumentException">存放目录为空时抛出。</exception>
-    /// <remarks>
-    /// 存放目录在首次写入时才创建：构造阶段不产生文件系统副作用，
-    /// 未启用文件存储的宿主不会留下空目录。
-    /// </remarks>
-    public FileSystemSessionStore(IOptions<SessionOptions> options)
-        : this(options, new FileSystemSessionLockState(), summarizer: null, trace: null, logger: null)
-    {
-    }
-
-    /// <summary>
     /// 使用共享锁状态初始化存储。
     /// </summary>
     /// <param name="options">
     /// 会话配置；提供存放目录、单文件体积上限、存活时长、单会话消息上限、锁等待上限与压缩阈值。
     /// </param>
-    /// <param name="locks">跨请求共享的进程内锁条带。</param>
     /// <param name="summarizer">摘要生成器；未提供或压缩阈值小于 1 时不压缩。</param>
-    /// <param name="trace">轨迹输出目标；用于记录摘要内容。</param>
+    /// <param name="trace">轨迹输出目标；用于记录摘要内容。容器装配时传入本次请求的轨迹出口。</param>
     /// <param name="logger">日志记录器。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="options"/> 或 <paramref name="locks"/> 为 <see langword="null"/> 时抛出。</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <exception cref="ArgumentException">存放目录为空时抛出。</exception>
-    internal FileSystemSessionStore(
+    public FileSystemSessionStore(
         IOptions<SessionOptions> options,
-        FileSystemSessionLockState locks,
         IMessageSummarizer? summarizer,
         ITraceSink? trace,
         ILogger<FileSystemSessionStore>? logger)
         : base(options, summarizer, trace, logger)
     {
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(locks);
 
         var value = options.Value;
 
         ArgumentException.ThrowIfNullOrWhiteSpace(value.StoragePath);
 
-        _locks = locks;
+        _locks = new FileSystemSessionLockState();
         _rootPath = Path.GetFullPath(value.StoragePath);
         _maxSessionFileBytes = value.MaxSessionFileBytes > 0 ? value.MaxSessionFileBytes : long.MaxValue;
         _maxMessagesPerSession = value.MaxMessagesPerSession;
@@ -84,6 +64,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
     /// 获取会话文件的存放目录。
     /// </summary>
     public string RootPath => _rootPath;
+
     /// <summary>
     /// 确保存放目录存在且权限受限。
     /// </summary>

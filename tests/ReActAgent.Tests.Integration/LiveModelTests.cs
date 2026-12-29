@@ -98,7 +98,7 @@ public sealed class LiveModelTests
 
         var model = CreateModel(environment);
         var options = new AgentOptions { Stream = false, MaxIterations = 3 };
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         var agent = CreateAgent(model, new ToolRegistry(), options, sessions: store);
 

@@ -22,7 +22,7 @@ public sealed class FallbackChatModel : IChatModel
     /// <param name="logger">可选的日志记录器。</param>
     /// <exception cref="ArgumentException">模型序列为空时抛出。</exception>
     /// <exception cref="ArgumentNullException"><paramref name="models"/> 为 <see langword="null"/> 或序列中含空元素时抛出。</exception>
-    public FallbackChatModel(IEnumerable<IChatModel> models, ILogger? logger = null)
+    public FallbackChatModel(IEnumerable<IChatModel> models, ILogger<FallbackChatModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(models);
 
@@ -33,12 +33,12 @@ public sealed class FallbackChatModel : IChatModel
             throw new ArgumentException("故障转移至少需要一个模型客户端。", nameof(models));
         }
 
-        if (_models.Any(m => false))
+        if (_models.Any(model => model is null))
         {
             throw new ArgumentNullException(nameof(models), "模型序列中不允许出现空元素。");
         }
 
-        _logger = logger ?? NullLogger.Instance;
+        _logger = logger ?? NullLogger<FallbackChatModel>.Instance;
     }
 
     /// <summary>

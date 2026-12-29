@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -52,6 +53,25 @@ public sealed class OpenAiChatModel : IChatModel
         _httpClient = httpClient;
         _options = options;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenAiChatModel>.Instance;
+    }
+
+    /// <summary>
+    /// 使用 HTTP 客户端工厂与配置初始化模型客户端。
+    /// </summary>
+    /// <param name="httpClientFactory">HTTP 客户端工厂；用于创建具名客户端，本类不会释放它。</param>
+    /// <param name="options">连接参数与默认采样参数。</param>
+    /// <param name="logger">可选的日志记录器。</param>
+    /// <exception cref="ArgumentNullException"><paramref name="httpClientFactory"/> 或 <paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public OpenAiChatModel(
+        IHttpClientFactory httpClientFactory,
+        IOptions<OpenAiOptions> options,
+        ILogger<OpenAiChatModel>? logger = null)
+        : this(
+            (httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory)))
+                .CreateClient(HttpClientName),
+            (options ?? throw new ArgumentNullException(nameof(options))).Value,
+            logger)
+    {
     }
 
     /// <summary>

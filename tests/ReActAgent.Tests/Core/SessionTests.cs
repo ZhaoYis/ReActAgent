@@ -7,7 +7,7 @@ public sealed class SessionTests
     [Fact]
     public async Task GetOrCreateAsync_首次调用_返回空会话()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         var session = await store.GetOrCreateAsync("s1");
 
@@ -18,7 +18,7 @@ public sealed class SessionTests
     [Fact]
     public async Task UpdateAsync_多次更新_消息累加而不是覆盖()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         await store.UpdateAsync("s1", s => s with { Messages = [.. s.Messages, ChatMessage.User("一")] });
         var updated = await store.UpdateAsync("s1", s => s with { Messages = [.. s.Messages, ChatMessage.User("二")] });
@@ -31,7 +31,7 @@ public sealed class SessionTests
     [Fact]
     public async Task UpdateAsync_并发更新_不丢失消息()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         await Task.WhenAll(Enumerable.Range(0, 20).Select(i =>
             store.UpdateAsync("s1", s => s with { Messages = [.. s.Messages, ChatMessage.User($"m{i}")] })));
@@ -43,7 +43,7 @@ public sealed class SessionTests
     [Fact]
     public async Task GetOrCreateAsync_同一会话正在更新_等待更新完成而不是返回空会话()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         var updateEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseUpdate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -81,7 +81,7 @@ public sealed class SessionTests
             MaxSessions = 10,
             MaxMessagesPerSession = 3,
             TimeToLive = TimeSpan.Zero,
-        }));
+        }), null, null, null);
 
         var messages = Enumerable.Range(0, 10).Select(i => ChatMessage.User($"m{i}")).ToList();
         await store.SaveAsync(new AgentSession { SessionId = "s1", Messages = messages });
@@ -95,7 +95,7 @@ public sealed class SessionTests
     [Fact]
     public async Task RemoveAsync_删除已存在会话_返回true()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
         await store.GetOrCreateAsync("s1");
 
         (await store.RemoveAsync("s1")).Should().BeTrue();
@@ -110,7 +110,7 @@ public sealed class SessionTests
             MaxSessions = 3,
             MaxMessagesPerSession = 10,
             TimeToLive = TimeSpan.Zero,
-        }));
+        }), null, null, null);
 
         await store.UpdateAsync("s1", s => s with { Messages = [ChatMessage.User("a")] });
         await Task.Delay(10);
@@ -137,7 +137,7 @@ public sealed class SessionTests
             MaxSessions = 2,
             MaxMessagesPerSession = 10,
             TimeToLive = TimeSpan.Zero,
-        }));
+        }), null, null, null);
 
         await store.UpdateAsync("s1", s => s with { Messages = [ChatMessage.User("a")] });
         await Task.Delay(10);

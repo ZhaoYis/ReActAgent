@@ -137,7 +137,6 @@ public sealed class SessionStoreCompressionTests
         });
         var store = new FileSystemSessionStore(
             options,
-            new FileSystemSessionLockState(),
             new StubSummarizer("摘要内容"),
             trace: null,
             logger: null);
@@ -170,7 +169,6 @@ public sealed class SessionStoreCompressionTests
                 SummarizeAfterMessages = summarizeAfter,
                 KeepRecentMessages = keepRecent,
             }),
-            new InMemorySessionState(),
             summarizer,
             trace: null,
             logger: null);

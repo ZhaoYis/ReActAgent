@@ -22,13 +22,13 @@ public sealed class CompositeTraceSink : ITraceSink
     /// </param>
     /// <param name="logger">可选的日志记录器，用于记录单个目标的输出异常。</param>
     /// <exception cref="ArgumentNullException"><paramref name="sinks"/> 为 <see langword="null"/> 时抛出。</exception>
-    public CompositeTraceSink(IEnumerable<ITraceSinkContributor> sinks, ILogger? logger = null)
+    public CompositeTraceSink(IEnumerable<ITraceSinkContributor> sinks, ILogger<CompositeTraceSink>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(sinks);
 
         // 未启用的来源不汇入：是否输出是来源自己的配置，组合层只负责取舍。
         _sinks = sinks.Where(sink => sink.IsEnabled).ToArray();
-        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<CompositeTraceSink>.Instance;
     }
 
     /// <summary>

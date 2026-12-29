@@ -32,14 +32,14 @@ public sealed class ToolCallGuard : IToolCallGuard
         IConfirmationProvider? confirmation,
         IToolGrantStore? grants,
         IOptions<ToolApprovalOptions>? approvalOptions,
-        ILogger? logger = null)
+        ILogger<ToolCallGuard>? logger = null)
     {
         _hooks = hooks ?? NoOpAgentHooks.Instance;
         _hooksOptions = hooksOptions?.Value ?? new AgentHooksOptions();
         _confirmation = confirmation;
         _grants = grants;
         _approvalOptions = approvalOptions?.Value ?? new ToolApprovalOptions();
-        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ToolCallGuard>.Instance;
     }
 
     /// <summary>

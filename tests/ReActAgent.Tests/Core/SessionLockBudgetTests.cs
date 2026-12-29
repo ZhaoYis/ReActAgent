@@ -17,7 +17,7 @@ public sealed class SessionLockBudgetTests
             MaxSessionFileBytes = 1024 * 1024,
             TimeToLive = TimeSpan.Zero,
             LockTimeout = TimeSpan.FromDays(30),
-        }));
+        }), null, null, null);
 
         await store.SaveAsync(new AgentSession
         {

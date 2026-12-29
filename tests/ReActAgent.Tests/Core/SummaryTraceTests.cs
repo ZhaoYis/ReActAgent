@@ -16,7 +16,6 @@ public sealed class SummaryTraceTests
         var trace = new MemoryTraceSink();
         var store = new InMemorySessionStore(
             Options.Create(new SessionOptions { SummarizeAfterMessages = 3, KeepRecentMessages = 2 }),
-            new InMemorySessionState(),
             new StubSummarizer("摘要正文"),
             trace,
             logger: null);
@@ -56,7 +55,6 @@ public sealed class SummaryTraceTests
                 KeepRecentMessages = 2,
                 KeepOriginalMessages = true,
             }),
-            new InMemorySessionState(),
             new StubSummarizer("摘要正文"),
             trace: null,
             logger: null);

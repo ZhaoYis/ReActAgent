@@ -16,37 +16,23 @@ public sealed class InMemorySessionStore : SessionStoreBase
     private readonly TimeSpan _timeToLive;
 
     /// <summary>
-    /// 使用会话配置中的容量参数初始化存储。
-    /// </summary>
-    /// <param name="options">会话配置；提供会话数量上限、单会话消息上限、存活时长与压缩阈值。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
-    public InMemorySessionStore(IOptions<SessionOptions> options)
-        : this(options, new InMemorySessionState(), summarizer: null, trace: null, logger: null)
-    {
-    }
-
-    /// <summary>
     /// 使用共享会话状态初始化存储。
     /// </summary>
     /// <param name="options">会话配置；提供会话数量上限、单会话消息上限、存活时长与压缩阈值。</param>
-    /// <param name="state">跨请求共享的会话表与锁条带。</param>
     /// <param name="summarizer">摘要生成器；未提供或压缩阈值小于 1 时不压缩。</param>
-    /// <param name="trace">轨迹输出目标；用于记录摘要内容。</param>
+    /// <param name="trace">轨迹输出目标；用于记录摘要内容。容器装配时传入本次请求的轨迹出口。</param>
     /// <param name="logger">日志记录器。</param>
-    /// <exception cref="ArgumentNullException"><paramref name="options"/> 或 <paramref name="state"/> 为 <see langword="null"/> 时抛出。</exception>
-    internal InMemorySessionStore(
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
+    public InMemorySessionStore(
         IOptions<SessionOptions> options,
-        InMemorySessionState state,
         IMessageSummarizer? summarizer,
         ITraceSink? trace,
         ILogger<InMemorySessionStore>? logger)
         : base(options, summarizer, trace, logger)
     {
-        ArgumentNullException.ThrowIfNull(state);
-
         var value = options.Value;
 
-        _state = state;
+        _state = new InMemorySessionState();
         _maxSessions = Math.Max(1, value.MaxSessions);
         _maxMessagesPerSession = Math.Max(1, value.MaxMessagesPerSession);
         _timeToLive = value.TimeToLive;

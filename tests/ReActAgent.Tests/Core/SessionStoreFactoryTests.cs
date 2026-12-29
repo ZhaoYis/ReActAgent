@@ -31,7 +31,7 @@ public sealed class SessionStoreFactoryTests
     {
         var options = Options.Create(new SessionOptions { Storage = SessionStorageMode.Memory, StoragePath = "./.sessions-test" });
 
-        new InMemorySessionStore(options).Mode.Should().Be(SessionStorageMode.Memory);
+        new InMemorySessionStore(options, null, null, null).Mode.Should().Be(SessionStorageMode.Memory);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class SessionStoreFactoryTests
     {
         var options = Options.Create(new SessionOptions { Storage = SessionStorageMode.FileSystem, StoragePath = "./.sessions-test" });
         var factory = new SessionStoreFactory(
-            [new InMemorySessionStore(options)], options);
+            [new InMemorySessionStore(options, null, null, null)], options);
 
         var act = () => factory.Create();
 
@@ -65,8 +65,8 @@ public sealed class SessionStoreFactoryTests
     {
         return new SessionStoreFactory(
         [
-            new InMemorySessionStore(options),
-            new FileSystemSessionStore(options),
+            new InMemorySessionStore(options, null, null, null),
+            new FileSystemSessionStore(options, null, null, null),
         ], options);
     }
 }

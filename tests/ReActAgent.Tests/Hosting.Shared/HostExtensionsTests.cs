@@ -17,6 +17,7 @@ using ReActAgent.Mcp;
 using ReActAgent.OpenAI;
 using ReActAgent.Tests.Fakes;
 using ReActAgent.Tests.Mcp;
+using ReActAgent.Tools.Options;
 
 /// <summary>
 /// 验证宿主共用装配。
@@ -103,6 +104,33 @@ public sealed class HostExtensionsTests
 
         provider.GetRequiredService<IOptions<OpenAiOptions>>()
             .Value.Model.Should().Be("test-model");
+    }
+
+    [Fact]
+    public void 装配配置段_运行参数取自配置()
+    {
+        var provider = BuildProvider("Agent:MaxIterations", "7");
+
+        provider.GetRequiredService<IOptions<AgentOptions>>()
+            .Value.MaxIterations.Should().Be(7);
+    }
+
+    [Fact]
+    public void 装配配置段_工具沙箱取自配置()
+    {
+        var provider = BuildProvider("Tools:SandboxRoot", "./.sandbox-test");
+
+        provider.GetRequiredService<IOptions<ToolOptions>>()
+            .Value.SandboxRoot.Should().Be("./.sandbox-test");
+    }
+
+    [Fact]
+    public void 装配配置段_MCP开关取自配置()
+    {
+        var provider = BuildProvider("Mcp:Enabled", "true");
+
+        provider.GetRequiredService<IOptions<McpOptions>>()
+            .Value.Enabled.Should().BeTrue();
     }
 
     [Fact]

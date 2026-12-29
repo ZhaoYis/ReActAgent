@@ -62,6 +62,21 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddOpenAiChatModel_解析模型客户端_由容器构造OpenAiChatModel()
+    {
+        using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddOpenAiChatModel(options =>
+            {
+                options.ApiKey = "sk-test";
+                options.Model = "demo-model";
+            })
+            .BuildServiceProvider();
+
+        provider.GetRequiredService<IChatModel>().Should().BeOfType<OpenAiChatModel>();
+    }
+
+    [Fact]
     public void 构造_服务集合为null_抛出ArgumentNullException()
     {
         var act = () => ServiceCollectionExtensions.AddOpenAiChatModel(null!);

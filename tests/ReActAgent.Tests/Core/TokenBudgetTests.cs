@@ -96,7 +96,7 @@ public sealed class TokenBudgetTests
         }
 
         var options = new AgentOptions { MaxContextTokens = 60 };
-        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         var agent = Fakes.TestAgentFactory.Create(model, Fakes.ToolRegistryBuilder.Build(), options, sessions: sessions);
 
@@ -128,7 +128,7 @@ public sealed class TokenBudgetTests
             model,
             Fakes.ToolRegistryBuilder.Build(),
             new AgentOptions(),
-            sessions: new InMemorySessionStore(Options.Create(new SessionOptions())));
+            sessions: new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null));
 
         for (var i = 0; i < 4; i++)
         {

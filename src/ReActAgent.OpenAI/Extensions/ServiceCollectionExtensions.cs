@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 
@@ -41,15 +40,9 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton<IModelProvider, OpenAiModelProvider>();
 
-        // 主模型客户端：协议配置按模型实例不同（备用模型有各自的连接参数），
-        // 在注册处构造。
-        services.TryAddSingleton<IChatModel>(provider =>
-        {
-            var factory = provider.GetRequiredService<IHttpClientFactory>();
-            OpenAiOptions options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
-            ILogger<OpenAiChatModel> logger = provider.GetRequiredService<ILogger<OpenAiChatModel>>();
-            return new OpenAiChatModel(factory.CreateClient(OpenAiChatModel.HttpClientName), options, logger);
-        });
+        // 主模型客户端由容器构造：具名客户端与配置都能从容器取到。
+        // 备用模型各自的连接参数不同，仍由工厂按实例构造。
+        services.TryAddSingleton<IChatModel, OpenAiChatModel>();
 
         return services;
     }

@@ -87,7 +87,7 @@ public sealed class SoulInjectionTests
     [Fact]
     public async Task ResumeAsync_会话已有系统消息_灵魂不重复叠加()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
         var model = new ScriptedChatModel().EnqueueText("答案一").EnqueueText("答案二");
         var agent = TestAgentFactory.Create(
             model,

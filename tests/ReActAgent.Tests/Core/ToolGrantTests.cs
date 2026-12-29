@@ -14,7 +14,7 @@ public sealed class ToolGrantTests
     public async Task GrantAsync_授权后_查询结果为已授权()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -26,7 +26,7 @@ public sealed class ToolGrantTests
     public async Task 授权只对同一会话生效()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -37,7 +37,7 @@ public sealed class ToolGrantTests
     public async Task RevokeAsync_撤销后_查询结果为未授权()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.RevokeAsync("s1", "write_file");
@@ -49,7 +49,7 @@ public sealed class ToolGrantTests
     public async Task 重复授权同一工具_不会产生重复条目()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()))));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.GrantAsync("s1", "write_file");
@@ -60,7 +60,7 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 已授权工具_跳过人工确认()
     {
-        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
         var grants = new SessionMetadataGrantStore(Wrap(sessions));
         await grants.GrantAsync("s1", "mutating");
 
@@ -84,7 +84,7 @@ public sealed class ToolGrantTests
     [Fact]
     public async Task 未授权工具_仍然需要人工确认()
     {
-        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
         var grants = new SessionMetadataGrantStore(Wrap(sessions));
 
         var tool = new MutatingStubTool();

@@ -31,7 +31,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     public ExponentialBackoffRetryPolicy(
         IOptions<AgentOptions> options,
-        ILogger? logger = null,
+        ILogger<ExponentialBackoffRetryPolicy>? logger = null,
         ITraceSink? trace = null,
         IRequestTraceSink? requestTrace = null)
     {
@@ -42,7 +42,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
         _maxRetries = Math.Max(0, value.MaxModelRetries);
         _baseDelay = value.RetryBaseDelay < TimeSpan.Zero ? TimeSpan.Zero : value.RetryBaseDelay;
         _maxDelay = _baseDelay * 32;
-        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ExponentialBackoffRetryPolicy>.Instance;
         _trace = trace ?? NullTraceSink.Instance;
         _requestTrace = requestTrace;
     }

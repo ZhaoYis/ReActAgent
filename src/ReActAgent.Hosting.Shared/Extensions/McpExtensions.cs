@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Mcp;
 
@@ -30,8 +31,11 @@ internal static class McpExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
+        // 连接发生在容器建成之前，这里从配置段读出本次发现要用的值。
+        // 同时登记 IOptions<McpOptions>，后续解析与其它配置段一致。
         var options = new McpOptions();
         configuration.GetSection(McpOptions.SectionName).Bind(options);
+        services.Configure<McpOptions>(bound => configuration.GetSection(McpOptions.SectionName).Bind(bound));
 
         if (!options.Enabled || options.Servers.Count == 0)
         {

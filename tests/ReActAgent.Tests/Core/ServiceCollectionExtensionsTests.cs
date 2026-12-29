@@ -84,6 +84,32 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddReActAgent_调用两次_会话存储候选不重复()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetServices<ISessionStore>().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void AddReActAgent_未注册模型_会话存储仍可解析()
+    {
+        using var provider = new ServiceCollection()
+            .AddReActAgent()
+            .BuildServiceProvider();
+
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create()
+            .Should().BeOfType<InMemorySessionStore>();
+    }
+
+    [Fact]
     public void AddReActAgent_配置为文件存储_按存储方式挑出文件实现()
     {
         using var provider = new ServiceCollection()

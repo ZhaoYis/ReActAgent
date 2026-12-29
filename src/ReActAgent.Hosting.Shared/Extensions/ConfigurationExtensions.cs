@@ -1,9 +1,14 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;
 using ReActAgent.Core.Soul;
+using ReActAgent.Mcp;
+using ReActAgent.OpenAI;
+using ReActAgent.Tools.Options;
+using ReActAgent.Tools.Skills;
 
 namespace ReActAgent.Hosting.Shared.Extensions;
 
@@ -38,6 +43,16 @@ internal static class ConfigurationExtensions
             configuration.GetSection(ToolApprovalOptions.SectionName).Bind(options));
         services.Configure<TracingOptions>(options =>
             configuration.GetSection(TracingOptions.SectionName).Bind(options));
+        services.Configure<AgentOptions>(options =>
+            configuration.GetSection(AgentOptions.SectionName).Bind(options));
+        services.Configure<OpenAiOptions>(options =>
+            OpenAiExtensions.BindOpenAiOptions(configuration, options));
+        services.Configure<ToolOptions>(options =>
+            configuration.GetSection(ToolOptions.SectionName).Bind(options));
+        services.Configure<SkillOptions>(options =>
+            configuration.GetSection(SkillOptions.SectionName).Bind(options));
+        services.Configure<McpOptions>(options =>
+            configuration.GetSection(McpOptions.SectionName).Bind(options));
 
         return services;
     }

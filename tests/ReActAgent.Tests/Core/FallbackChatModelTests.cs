@@ -104,6 +104,14 @@ public sealed class FallbackChatModelTests
         act.Should().Throw<ArgumentException>();
     }
 
+    [Fact]
+    public void 模型序列含空元素_抛出参数异常()
+    {
+        var act = () => new FallbackChatModel([null!]);
+
+        act.Should().Throw<ArgumentNullException>();
+    }
+
     /// <summary>
     /// 总是以指定异常失败的模型客户端。
     /// </summary>

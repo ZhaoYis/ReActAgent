@@ -20,7 +20,7 @@ public sealed class SessionStoreScaleTests
             MaxSessions = 100_000,
             MaxMessagesPerSession = 10,
             TimeToLive = TimeSpan.Zero,
-        }));
+        }), null, null, null);
 
         const int sessionCount = 500;
 
@@ -37,7 +37,7 @@ public sealed class SessionStoreScaleTests
     [Fact]
     public async Task UpdateAsync_同一会话高并发_仍然不丢消息()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         await Task.WhenAll(Enumerable.Range(0, 200).Select(i =>
             store.UpdateAsync("same", s => s with { Messages = [.. s.Messages, ChatMessage.User($"m{i}")] })));
@@ -49,7 +49,7 @@ public sealed class SessionStoreScaleTests
     [Fact]
     public async Task RemoveAsync_删除会话_锁结构不受影响且后续会话仍可更新()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         await store.UpdateAsync("temp", s => s with { Messages = [ChatMessage.User("x")] });
         await store.RemoveAsync("temp");
@@ -62,7 +62,7 @@ public sealed class SessionStoreScaleTests
     [Fact]
     public void 锁条带数量固定_不随会话数量增长()
     {
-        var store = new InMemorySessionStore(Options.Create(new SessionOptions()));
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
         var field = typeof(InMemorySessionStore)
             .GetField("_state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);

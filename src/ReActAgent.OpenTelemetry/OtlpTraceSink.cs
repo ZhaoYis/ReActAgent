@@ -41,7 +41,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
     public OtlpTraceSink(
         IHttpClientFactory httpClientFactory,
         IOptions<OtlpTraceOptions> options,
-        ILogger? logger = null)
+        ILogger<OtlpTraceSink>? logger = null)
         : this(
             (httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory)))
                 .CreateClient(HttpClientName),
@@ -62,7 +62,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
         HttpClient client,
         OtlpTraceOptions options,
         OtlpEventMapper? mapper = null,
-        ILogger? logger = null)
+        ILogger<OtlpTraceSink>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(options);
@@ -70,7 +70,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
         _client = client;
         _options = options;
         _mapper = mapper ?? new OtlpEventMapper();
-        _logger = logger ?? NullLogger.Instance;
+        _logger = logger ?? NullLogger<OtlpTraceSink>.Instance;
 
         _worker = Task.Run(() => FlushLoopAsync(_shutdown.Token));
     }
