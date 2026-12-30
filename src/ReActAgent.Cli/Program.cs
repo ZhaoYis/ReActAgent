@@ -277,9 +277,10 @@ internal static class Program
         // 渲染器是进程内单例，必须先清掉上一次任务的残留状态。
         renderer.Reset();
 
-        var result = string.IsNullOrWhiteSpace(cli.SessionId)
-            ? await agent.RunAsync(cli.Input!, ct).ConfigureAwait(false)
-            : await agent.ResumeAsync(cli.SessionId, cli.Input!, ct).ConfigureAwait(false);
+        var sessionId = CommandLineOptions.ResolveSessionId(cli.SessionId);
+        Console.WriteLine($"当前会话：{sessionId}");
+
+        var result = await agent.ResumeAsync(sessionId, cli.Input!, ct).ConfigureAwait(false);
 
         // 模型可能反问用户：把问题转交给用户，拿到回答后从挂起点续跑。
         result = await ResolveSuspensionAsync(agent, result, ct).ConfigureAwait(false);
@@ -348,16 +349,18 @@ internal static class Program
         Console.WriteLine("  /sessions  列出全部会话");
         Console.WriteLine("  /session <标识> 切换或创建会话");
         Console.WriteLine("  /session delete <标识> 删除会话");
-        Console.WriteLine("  /new       开启不带历史的新会话");
+        Console.WriteLine("  /new       开启一个新会话");
         Console.WriteLine("  /grant <工具名>   允许当前会话直接调用该工具（跳过重复确认）");
         Console.WriteLine("  /revoke <工具名>  撤销当前会话对该工具的授权");
         Console.WriteLine();
 
-        var sessionId = initialSessionId;
+        var sessionId = CommandLineOptions.ResolveSessionId(initialSessionId);
+        Console.WriteLine($"当前会话：{sessionId}");
+        Console.WriteLine();
 
         while (!ct.IsCancellationRequested)
         {
-            Console.Write(sessionId is null ? "> " : $"[{sessionId}] > ");
+            Console.Write($"[{sessionId}] > ");
             var line = Console.ReadLine();
 
             if (line is null)
@@ -391,8 +394,8 @@ internal static class Program
 
             if (line == "/new")
             {
-                sessionId = null;
-                Console.WriteLine("已切换到无历史的新会话。");
+                sessionId = CommandLineOptions.CreateSessionId();
+                Console.WriteLine($"已开启新会话：{sessionId}");
                 continue;
             }
 
@@ -423,24 +426,22 @@ internal static class Program
 
                     if (string.Equals(target, sessionId, StringComparison.Ordinal))
                     {
-                        sessionId = null;
-                        Console.WriteLine("已切换到无历史的新会话。");
+                        sessionId = CommandLineOptions.CreateSessionId();
+                        Console.WriteLine($"已开启新会话：{sessionId}");
                     }
 
                     continue;
                 }
 
-                sessionId = argument.Length == 0 ? null : argument;
-                Console.WriteLine(sessionId is null ? "已切换到无历史的新会话。" : $"当前会话：{sessionId}");
+                sessionId = CommandLineOptions.ResolveSessionId(argument);
+                Console.WriteLine($"当前会话：{sessionId}");
                 continue;
             }
 
             // 每一轮都是一次新任务：先清掉上一轮可能残留的渲染状态。
             renderer.Reset();
 
-            var result = sessionId is null
-                ? await agent.RunAsync(line, ct).ConfigureAwait(false)
-                : await agent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
+            var result = await agent.ResumeAsync(sessionId, line, ct).ConfigureAwait(false);
 
             // 模型反问时：收集回答后从挂起点续跑，并把回答归入当前会话。
             result = await ResolveSuspensionAsync(agent, result, ct).ConfigureAwait(false);
@@ -530,7 +531,7 @@ internal static class Program
             return;
         }
 
-        if (sessionId is null)
+        if (string.IsNullOrWhiteSpace(sessionId))
         {
             Console.WriteLine("当前没有会话：请先执行 /session <标识> 切换或创建会话。");
             return;

@@ -21,6 +21,9 @@ public sealed class CommandLineOptions
     /// <summary>
     /// 获取或设置会话标识；提供后本次对话会带上历史上下文。
     /// </summary>
+    /// <remarks>
+    /// 未提供时由宿主自动生成，见 <see cref="ResolveSessionId"/>。
+    /// </remarks>
     public string? SessionId { get; init; }
 
     /// <summary>
@@ -166,7 +169,7 @@ public sealed class CommandLineOptions
         Console.WriteLine();
         Console.WriteLine("选项：");
         Console.WriteLine("  -i, --input <文本>    单次提问；不提供则进入交互模式");
-        Console.WriteLine("  -s, --session <标识>  使用指定会话（自动带上历史上下文）");
+        Console.WriteLine("  -s, --session <标识>  使用指定会话（自动带上历史上下文）；未提供时自动创建");
         Console.WriteLine("  -m, --mode <模式>    推理模式：native | textual | auto");
         Console.WriteLine("      --model <名称>   模型名，覆盖配置文件");
         Console.WriteLine("      --base-url <地址> 服务地址，覆盖配置文件");
@@ -178,6 +181,30 @@ public sealed class CommandLineOptions
         Console.WriteLine("  OPENAI_API_KEY   访问凭据（优先用环境变量；不要写入入库的配置文件）");
         Console.WriteLine("  OPENAI_BASE_URL  服务基础地址");
         Console.WriteLine("  OPENAI_MODEL     模型名");
+    }
+
+    /// <summary>
+    /// 解析本次运行使用的会话标识。
+    /// </summary>
+    /// <param name="sessionId">命令行或交互指令传入的会话标识；为空时自动生成。</param>
+    /// <returns>去掉首尾空白后的已有标识，或新生成的会话标识。</returns>
+    public static string ResolveSessionId(string? sessionId)
+    {
+        return string.IsNullOrWhiteSpace(sessionId) ? CreateSessionId() : sessionId.Trim();
+    }
+
+    /// <summary>
+    /// 自动生成的会话标识长度。
+    /// </summary>
+    public const int SessionIdLength = 8;
+
+    /// <summary>
+    /// 生成一个新的会话标识。
+    /// </summary>
+    /// <returns>长度为 <see cref="SessionIdLength"/> 的十六进制会话标识。</returns>
+    public static string CreateSessionId()
+    {
+        return Guid.NewGuid().ToString("N")[..SessionIdLength];
     }
 
     private static string? NextValue(string[] args, ref int index)

@@ -26,7 +26,7 @@ dotnet run --project src/ReActAgent.Cli
 用法：dotnet run --project src/ReActAgent.Cli -- [选项] [问题]
 
   -i, --input <文本>    单次提问；不提供则进入交互模式
-  -s, --session <标识>  使用指定会话（自动带上历史上下文）
+  -s, --session <标识>  使用指定会话（自动带上历史上下文）；未提供时自动创建
   -m, --mode <模式>    推理模式：native | textual | auto
       --model <名称>   模型名，覆盖配置文件
       --base-url <地址> 服务地址，覆盖配置文件
@@ -44,7 +44,7 @@ dotnet run --project src/ReActAgent.Cli
 | `/sessions` | 列出全部会话 |
 | `/session <标识>` | 切换或创建会话（后续提问带上历史） |
 | `/session delete <标识>` | 删除会话 |
-| `/new` | 开启不带历史的新会话 |
+| `/new` | 开启一个新会话 |
 | `/grant <工具名>` | 允许当前会话直接调用该工具（跳过重复确认） |
 | `/revoke <工具名>` | 撤销当前会话对该工具的授权 |
 
@@ -233,7 +233,8 @@ jq -c 'select(.type == "tool.result") | {name, durationMs, isError}' trace.jsonl
 | `KeepOriginalMessages` | `false` | 压缩后是否保留被摘要的原始消息（便于复核摘要是否失真，代价是上下文体积回升） |
 
 > 会话存储默认是**进程内存**实现：会话只在同一个 CLI 进程内有效，
-> 退出进程即丢失。交互模式用 `/session <标识>` 切换会话，
+> 退出进程即丢失。CLI 未传入会话标识时会自动创建一个；
+> 交互模式用 `/session <标识>` 切换会话，`/new` 开启新会话，
 > 单次模式用 `--session <标识>` 指定。
 > 改成 `Storage: FileSystem` 后会话落盘，进程重启可续接；
 > 落盘目录已被 `.gitignore` 排除，但其中含有对话内容，请自行管理其可见范围。

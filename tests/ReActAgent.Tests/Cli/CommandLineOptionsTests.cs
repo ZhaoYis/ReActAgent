@@ -38,4 +38,33 @@ public sealed class CommandLineOptionsTests
         options.Mode.Should().Be("native");
         options.Input.Should().Be("问题");
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ResolveSessionId_未传入_生成非空标识(string? sessionId)
+    {
+        var resolved = CommandLineOptions.ResolveSessionId(sessionId);
+
+        resolved.Should().HaveLength(CommandLineOptions.SessionIdLength);
+        resolved.Should().MatchRegex("^[0-9a-f]{8}$");
+    }
+
+    [Fact]
+    public void ResolveSessionId_已传入_沿用原标识()
+    {
+        CommandLineOptions.ResolveSessionId(" demo ").Should().Be("demo");
+    }
+
+    [Fact]
+    public void CreateSessionId_连续两次_互不相同()
+    {
+        var first = CommandLineOptions.CreateSessionId();
+        var second = CommandLineOptions.CreateSessionId();
+
+        first.Should().HaveLength(CommandLineOptions.SessionIdLength);
+        second.Should().HaveLength(CommandLineOptions.SessionIdLength);
+        first.Should().NotBe(second);
+    }
 }
