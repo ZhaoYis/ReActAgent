@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Abstractions;
 using ReActAgent.Core.Extensions;
+using ReActAgent.Core.Sessions;
 using ReActAgent.HttpApi.Extensions;
 using ReActAgent.HttpApi.Swagger;
 using ReActAgent.Tools;
@@ -38,11 +39,14 @@ internal sealed class ApiTestHost : IAsyncDisposable
     /// </summary>
     /// <param name="model">模型替身。</param>
     /// <param name="environmentName">运行环境名；Swagger 只在 Development 环境挂载。</param>
+    /// <param name="tools">可选的工具集合；为 <see langword="null"/> 时不注册工具。</param>
+    /// <param name="sessionStore">可选的共享会话存储；为 <see langword="null"/> 时使用容器默认存储。</param>
     /// <returns>宿主句柄；释放时关闭应用。</returns>
     public static async Task<ApiTestHost> StartAsync(
         IChatModel model,
         string? environmentName = null,
-        IEnumerable<ITool>? tools = null)
+        IEnumerable<ITool>? tools = null,
+        ISessionStore? sessionStore = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -60,6 +64,12 @@ internal sealed class ApiTestHost : IAsyncDisposable
         var toolRegistry = new ToolRegistry();
         toolRegistry.RegisterRange(tools ?? []);
         builder.Services.AddSingleton<IToolRegistry>(toolRegistry);
+        if (sessionStore is not null)
+        {
+            // 先登记共享存储：工厂按登记顺序挑选，后续请求才能读到上一请求写入的会话。
+            builder.Services.AddSingleton(sessionStore);
+        }
+
         builder.Services.AddReActAgent();
         builder.Services.AddReActHttpApi();
         builder.Services.AddReActSwagger();

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Models;
@@ -23,6 +24,7 @@ public sealed class ServiceCollectionExtensionsTests
     public void AddReActAgent_解析智能体_全部协作者均可解析()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
             .AddSingleton<IChatModel>(new ScriptedChatModel())
             .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
             .AddReActAgent()
@@ -45,6 +47,8 @@ public sealed class ServiceCollectionExtensionsTests
     public void AddReActAgent_未显式注册会话存储_默认解析出内存会话存储()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IChatModel>(new ScriptedChatModel())
             .Configure<SessionOptions>(options =>
             {
                 options.MaxSessions = 2;
@@ -67,6 +71,8 @@ public sealed class ServiceCollectionExtensionsTests
         var hostStore = new HostSessionStore();
 
         using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IChatModel>(new ScriptedChatModel())
             .Configure<SessionOptions>(options =>
             {
                 options.MaxSessions = 2;
@@ -87,6 +93,8 @@ public sealed class ServiceCollectionExtensionsTests
     public void AddReActAgent_调用两次_会话存储候选不重复()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IChatModel>(new ScriptedChatModel())
             .AddReActAgent()
             .AddReActAgent()
             .BuildServiceProvider();
@@ -97,22 +105,27 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddReActAgent_未注册模型_会话存储仍可解析()
+    public void AddReActAgent_未注册模型_解析会话存储失败()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
             .AddReActAgent()
             .BuildServiceProvider();
 
         using var scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create()
-            .Should().BeOfType<InMemorySessionStore>();
+        // 会话存储构造依赖摘要器，摘要器又依赖模型；模型未登记时解析失败。
+        var act = () => scope.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*IChatModel*");
     }
 
     [Fact]
     public void AddReActAgent_配置为文件存储_按存储方式挑出文件实现()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IChatModel>(new ScriptedChatModel())
             .AddReActAgent()
             .Configure<SessionOptions>(options =>
             {
@@ -162,6 +175,8 @@ public sealed class ServiceCollectionExtensionsTests
     public void AddReActAgent_配置会话容量_选项按配置生效()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IChatModel>(new ScriptedChatModel())
             .AddReActAgent()
             .Configure<SessionOptions>(options =>
             {
@@ -190,6 +205,7 @@ public sealed class ServiceCollectionExtensionsTests
             .EnqueueText("第二个回答");
 
         using var provider = new ServiceCollection()
+            .AddLogging()
             .AddSingleton<IChatModel>(model)
             .Configure<SessionOptions>(options =>
             {
@@ -255,6 +271,7 @@ public sealed class ServiceCollectionExtensionsTests
         var model = new ScriptedChatModel().EnqueueText("回答");
 
         using var provider = new ServiceCollection()
+            .AddLogging()
             .AddSingleton<IChatModel>(model)
             .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
             .AddReActAgent(options => options.Stream = false)
@@ -274,6 +291,7 @@ public sealed class ServiceCollectionExtensionsTests
     public void AddReActAgent_同一作用域内解析智能体_返回同一实例()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
             .AddSingleton<IChatModel>(new ScriptedChatModel())
             .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
             .AddReActAgent()
@@ -291,6 +309,7 @@ public sealed class ServiceCollectionExtensionsTests
     public void AddReActAgent_不同作用域解析智能体_返回不同实例()
     {
         using var provider = new ServiceCollection()
+            .AddLogging()
             .AddSingleton<IChatModel>(new ScriptedChatModel())
             .AddSingleton<IToolRegistry>(ToolRegistryBuilder.Build(new RecordingTool()))
             .AddReActAgent()

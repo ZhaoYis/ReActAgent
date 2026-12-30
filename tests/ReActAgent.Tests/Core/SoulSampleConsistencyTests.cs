@@ -21,10 +21,24 @@ public sealed class SoulSampleConsistencyTests
 
         File.Exists(samplePath).Should().BeTrue("示例人设文件应存在：{0}", samplePath);
 
-        var sample = File.ReadAllText(samplePath).Trim();
-        var builtin = DefaultSoul.DefaultDescription.Trim();
+        var sample = ContentLines(File.ReadAllText(samplePath));
+        var builtin = ContentLines(DefaultSoul.DefaultDescription);
 
-        sample.Should().Be(builtin, "示例人设与内置人设是同一段文字的两处定义，必须同步修改");
+        sample.Should().Equal(builtin, "示例人设与内置人设是同一段文字的两处定义，必须同步修改");
+    }
+
+    /// <summary>
+    /// 取出人设正文中的非空行，忽略示例文件里多出来的空行。
+    /// </summary>
+    /// <param name="text">人设正文。</param>
+    /// <returns>去掉空行后的内容行。</returns>
+    private static string[] ContentLines(string text)
+    {
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0)
+            .ToArray();
     }
 
     /// <summary>

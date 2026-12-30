@@ -4,6 +4,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
+using ReActAgent.Core.Sessions;
 using ReActAgent.HttpApi.Contracts;
 using Fakes;
 using ReActAgent.Tools.BuiltIn;
@@ -19,7 +21,9 @@ public sealed class ChatControllerTests
         var model = new ScriptedChatModel();
         model.EnqueueToolCall("ask_user", """{"question":"选择方案","options":["A","B"]}""", "call_api_choice");
         model.EnqueueText("已按方案 A 继续。");
-        await using var host = await ApiTestHost.StartAsync(model, tools: [new AskUserTool()]);
+        // 默认内存存储不跨请求共享会话；跨请求恢复要由测试提供一份共享存储。
+        var store = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
+        await using var host = await ApiTestHost.StartAsync(model, tools: [new AskUserTool()], sessionStore: store);
 
         var first = await host.Client.PostAsync(
             "/chat/stream",

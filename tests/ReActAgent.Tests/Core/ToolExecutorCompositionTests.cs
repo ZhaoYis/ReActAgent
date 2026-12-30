@@ -127,6 +127,7 @@ public sealed class ToolExecutorCompositionTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IChatModel>(new ScriptedChatModel());
         services.AddReActAgent();
 
         services.Replace(ServiceDescriptor.Singleton(registry));
