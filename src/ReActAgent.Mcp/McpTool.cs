@@ -71,7 +71,7 @@ public sealed class McpTool : ITool
         {
             throw new ToolExecutionException($"调用 MCP 工具 {_descriptor.Name} 失败：{ex.Message}", ex)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
         catch (OperationCanceledException)
@@ -82,7 +82,7 @@ public sealed class McpTool : ITool
         {
             throw new ToolExecutionException($"调用 MCP 工具 {_descriptor.Name} 失败：{ex.Message}", ex)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
     }

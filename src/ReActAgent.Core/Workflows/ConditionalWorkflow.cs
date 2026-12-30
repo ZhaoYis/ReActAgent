@@ -65,7 +65,7 @@ public sealed class ConditionalWorkflow : IWorkflow
         ArgumentNullException.ThrowIfNull(input);
 
         var selected = Steps.FirstOrDefault(step => step.Condition is null || step.Condition(input))
-            ?? Fallback;
+                       ?? Fallback;
 
         if (selected is null)
         {
@@ -80,7 +80,7 @@ public sealed class ConditionalWorkflow : IWorkflow
             Output = result.Content,
             StepOutputs = new Dictionary<string, string> { [selected.Name] = result.Content },
             ExecutedSteps = [selected.Name],
-            Steps = result.Steps,
+            Steps = result.Steps
         };
     }
 }

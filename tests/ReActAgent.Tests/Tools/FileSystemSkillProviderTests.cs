@@ -12,7 +12,10 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         "reactagent-skills",
         Guid.NewGuid().ToString("n"));
 
-    public FileSystemSkillProviderTests() => Directory.CreateDirectory(_root);
+    public FileSystemSkillProviderTests()
+    {
+        Directory.CreateDirectory(_root);
+    }
 
     [Fact]
     public void 构造函数_目录含合法技能包_装载出技能()
@@ -232,7 +235,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
     [Fact]
     public void 构造函数_正文超过上限_被截断并标注原始长度()
     {
-        WriteSkill("demo", "demo-skill", "演示技能", body: new string('x', 500));
+        WriteSkill("demo", "demo-skill", "演示技能", new string('x', 500));
 
         var options = new SkillOptions();
         options.Directories.Add(_root);
@@ -259,7 +262,7 @@ public sealed class FileSystemSkillProviderTests : IDisposable
         {
             if (Directory.Exists(_root))
             {
-                Directory.Delete(_root, recursive: true);
+                Directory.Delete(_root, true);
             }
         }
         catch (IOException)

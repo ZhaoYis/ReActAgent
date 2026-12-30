@@ -41,13 +41,13 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     {
         // 重定向必须由本工具手动跟随：自动跟随不会重新校验域名白名单，
         // 白名单内的站点就能把请求引到白名单之外，搜索凭据会随请求头一起过去。
-        AllowAutoRedirect = false,
+        AllowAutoRedirect = false
     };
 
     private static readonly HttpClient SharedClient = new(SharedHandler)
     {
         // 单次请求的超时由本工具用取消令牌控制，避免与共享客户端的全局超时冲突。
-        Timeout = Timeout.InfiniteTimeSpan,
+        Timeout = Timeout.InfiniteTimeSpan
     };
 
     private readonly ToolOptions _options;
@@ -118,7 +118,10 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// 声明为只读是必要的：未声明风险等级的工具一律按有副作用处理，
     /// 会被拦在人工确认环节，而检索正是最常用的操作。
     /// </remarks>
-    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        return ToolRisk.ReadOnly;
+    }
 
     /// <summary>
     /// 执行一次检索。
@@ -150,7 +153,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
         {
             throw new ToolExecutionException($"搜索端点只支持 http 与 https，收到 '{endpoint.Scheme}'。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -160,7 +163,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
                 $"搜索端点域名 '{endpoint.Host}' 不在允许访问的白名单内，请求已被拒绝。",
                 null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -191,7 +194,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
                 $"搜索请求超时（{_options.SearchTimeoutSeconds} 秒）。",
                 null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
         catch (HttpRequestException ex)
@@ -285,7 +288,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
                 $"重定向目标只支持 http 与 https，收到 '{target.Scheme}'。",
                 null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -295,7 +298,7 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
                 $"重定向目标域名 '{target.Host}' 不在允许访问的白名单内，请求已被拒绝。",
                 null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
     }
@@ -305,12 +308,14 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// </summary>
     /// <param name="status">响应状态码。</param>
     /// <returns>是重定向返回 <see langword="true"/>。</returns>
-    private static bool IsRedirect(HttpStatusCode status) =>
-        status is HttpStatusCode.MovedPermanently
+    private static bool IsRedirect(HttpStatusCode status)
+    {
+        return status is HttpStatusCode.MovedPermanently
             or HttpStatusCode.Found
             or HttpStatusCode.SeeOther
             or HttpStatusCode.TemporaryRedirect
             or HttpStatusCode.PermanentRedirect;
+    }
 
     /// <summary>
     /// 解析重定向目标地址。
@@ -377,7 +382,10 @@ public sealed class WebSearchTool : ToolBase<WebSearchParameters>, IToolRiskMeta
     /// </summary>
     /// <param name="host">目标域名。</param>
     /// <returns>在白名单内返回 <see langword="true"/>。</returns>
-    private bool IsHostAllowed(string host) => HostAllowlist.IsAllowed(_options.AllowedHosts, host);
+    private bool IsHostAllowed(string host)
+    {
+        return HostAllowlist.IsAllowed(_options.AllowedHosts, host);
+    }
 
     /// <summary>
     /// 读取响应体并按上限截断。

@@ -47,8 +47,10 @@ public sealed class SessionStoreFactory : ISessionStoreFactory
     /// 生成可用存储方式的清单文本。
     /// </summary>
     /// <returns>形如"Memory、FileSystem"的文本。</returns>
-    private string DescribeAvailable() =>
-        _candidates.Count == 0
+    private string DescribeAvailable()
+    {
+        return _candidates.Count == 0
             ? "（无）"
             : string.Join("、", _candidates.Select(candidate => candidate.Mode.ToString()));
+    }
 }

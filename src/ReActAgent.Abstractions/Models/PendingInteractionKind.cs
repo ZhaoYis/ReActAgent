@@ -18,5 +18,5 @@ public enum PendingInteractionKind
     /// <summary>
     /// 等待用户批准或拒绝一次工具调用。
     /// </summary>
-    Approval = 2,
+    Approval = 2
 }

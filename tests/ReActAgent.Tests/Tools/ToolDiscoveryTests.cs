@@ -85,8 +85,10 @@ public sealed class ToolDiscoveryTests
         public System.Text.Json.JsonElement ParametersSchema =>
             System.Text.Json.JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone();
 
-        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default) =>
-            Task.FromResult(ToolResult.Success(call.Id, "ok"));
+        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
+        {
+            return Task.FromResult(ToolResult.Success(call.Id, "ok"));
+        }
     }
 
     /// <summary>
@@ -122,7 +124,9 @@ public sealed class ToolDiscoveryTests
         public System.Text.Json.JsonElement ParametersSchema =>
             System.Text.Json.JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone();
 
-        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default) =>
-            Task.FromResult(ToolResult.Success(call.Id, "ok"));
+        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
+        {
+            return Task.FromResult(ToolResult.Success(call.Id, "ok"));
+        }
     }
 }

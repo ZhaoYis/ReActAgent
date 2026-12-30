@@ -99,7 +99,8 @@ public sealed class RetryPolicyTests
     public async Task ExecuteAsync_发生重试_轨迹记录重试事件()
     {
         var sink = new MemoryTraceSink();
-        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }), trace: sink);
+        var policy = new ExponentialBackoffRetryPolicy(
+            Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }), trace: sink);
         var attempts = 0;
 
         await policy.ExecuteAsync<int>(_ =>
@@ -122,7 +123,8 @@ public sealed class RetryPolicyTests
     public async Task ExecuteAsync_未发生重试_轨迹无重试事件()
     {
         var sink = new MemoryTraceSink();
-        var policy = new ExponentialBackoffRetryPolicy(Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }), trace: sink);
+        var policy = new ExponentialBackoffRetryPolicy(
+            Options.Create(new AgentOptions { MaxModelRetries = 3, RetryBaseDelay = TimeSpan.Zero }), trace: sink);
 
         await policy.ExecuteAsync(_ => Task.FromResult(1));
 

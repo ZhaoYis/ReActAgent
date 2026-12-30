@@ -3,9 +3,9 @@ namespace ReActAgent.Tests.OpenTelemetry;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using ReActAgent.Abstractions.Models;
+using Abstractions.Models;
 using ReActAgent.OpenTelemetry;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证 OTLP 导出：事件映射、批量发送与失败降级。
@@ -23,7 +23,7 @@ public sealed class OtlpTraceSinkTests
             Name = "echo",
             Timestamp = DateTimeOffset.UtcNow,
             Iteration = 1,
-            ToolCallId = "c1",
+            ToolCallId = "c1"
         });
 
         span.TraceId.Should().HaveLength(32);
@@ -45,7 +45,7 @@ public sealed class OtlpTraceSinkTests
             Type = TraceEventType.ToolCall,
             Name = "echo",
             Timestamp = DateTimeOffset.UtcNow,
-            AgentName = "researcher",
+            AgentName = "researcher"
         });
 
         span.Attributes.Should().Contain(a => a.Key == "agent_name" && a.Value.StringValue == "researcher");
@@ -59,13 +59,13 @@ public sealed class OtlpTraceSinkTests
         var turn = mapper.Map(new TraceEvent
         {
             Type = TraceEventType.TurnStart,
-            Timestamp = DateTimeOffset.UtcNow,
+            Timestamp = DateTimeOffset.UtcNow
         });
 
         var tool = mapper.Map(new TraceEvent
         {
             Type = TraceEventType.ToolCall,
-            Timestamp = DateTimeOffset.UtcNow,
+            Timestamp = DateTimeOffset.UtcNow
         });
 
         tool.TraceId.Should().Be(turn.TraceId);
@@ -94,7 +94,7 @@ public sealed class OtlpTraceSinkTests
             Type = TraceEventType.ToolResult,
             Timestamp = DateTimeOffset.UtcNow,
             IsError = true,
-            ErrorName = "tool_failed",
+            ErrorName = "tool_failed"
         });
 
         span.Status.Code.Should().Be(2);

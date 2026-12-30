@@ -109,7 +109,7 @@ internal static class PathSafety
                 break;
             }
 
-            var target = info.ResolveLinkTarget(returnFinalTarget: true);
+            var target = info.ResolveLinkTarget(true);
             if (target is null)
             {
                 break;

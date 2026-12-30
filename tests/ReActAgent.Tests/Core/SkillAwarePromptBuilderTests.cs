@@ -29,7 +29,7 @@ public sealed class SkillAwarePromptBuilderTests
         var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }),
             new StubSkillProvider(
             [
-                new AgentSkill { Name = "demo-skill", Description = "演示技能", Body = "正文" },
+                new AgentSkill { Name = "demo-skill", Description = "演示技能", Body = "正文" }
             ]));
 
         var prompt = builder.BuildSystemPrompt([]);
@@ -46,7 +46,7 @@ public sealed class SkillAwarePromptBuilderTests
             new StubSkillProvider(
             [
                 new AgentSkill { Name = "skill-a", Description = "技能 A", Body = "正文" },
-                new AgentSkill { Name = "skill-b", Description = "技能 B", Body = "正文" },
+                new AgentSkill { Name = "skill-b", Description = "技能 B", Body = "正文" }
             ]));
 
         var prompt = builder.BuildSystemPrompt([]);
@@ -62,7 +62,7 @@ public sealed class SkillAwarePromptBuilderTests
             new StubSkillProvider(
             [
                 new AgentSkill { Name = "no-desc", Description = string.Empty, Body = "正文" },
-                new AgentSkill { Name = "skill-b", Description = "技能 B", Body = "正文" },
+                new AgentSkill { Name = "skill-b", Description = "技能 B", Body = "正文" }
             ]));
 
         var prompt = builder.BuildSystemPrompt([]);
@@ -76,7 +76,8 @@ public sealed class SkillAwarePromptBuilderTests
     {
         var options = Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall });
         var inner = new ReActPromptBuilder(options);
-        var builder = new ReActPromptBuilder(options, new StubSkillProvider([new AgentSkill { Name = "no-desc", Description = string.Empty, Body = "正文" }]));
+        var builder = new ReActPromptBuilder(options,
+            new StubSkillProvider([new AgentSkill { Name = "no-desc", Description = string.Empty, Body = "正文" }]));
 
         builder.BuildSystemPrompt([]).Should().Be(inner.BuildSystemPrompt([]));
     }
@@ -118,12 +119,20 @@ public sealed class SkillAwarePromptBuilderTests
     {
         private readonly IReadOnlyList<AgentSkill> _skills;
 
-        public StubSkillProvider(IReadOnlyList<AgentSkill> skills) => _skills = skills;
+        public StubSkillProvider(IReadOnlyList<AgentSkill> skills)
+        {
+            _skills = skills;
+        }
 
-        public IReadOnlyList<AgentSkill> List() => _skills;
+        public IReadOnlyList<AgentSkill> List()
+        {
+            return _skills;
+        }
 
-        public AgentSkill? Find(string name) =>
-            _skills.FirstOrDefault(skill => string.Equals(skill.Name, name, StringComparison.OrdinalIgnoreCase));
+        public AgentSkill? Find(string name)
+        {
+            return _skills.FirstOrDefault(skill => string.Equals(skill.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     /// <summary>
@@ -131,8 +140,14 @@ public sealed class SkillAwarePromptBuilderTests
     /// </summary>
     private sealed class EmptySkillProvider : ISkillProvider
     {
-        public IReadOnlyList<AgentSkill> List() => [];
+        public IReadOnlyList<AgentSkill> List()
+        {
+            return [];
+        }
 
-        public AgentSkill? Find(string name) => null;
+        public AgentSkill? Find(string name)
+        {
+            return null;
+        }
     }
 }

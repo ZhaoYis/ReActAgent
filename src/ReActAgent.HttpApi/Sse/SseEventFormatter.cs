@@ -40,49 +40,60 @@ public static class SseEventFormatter
     /// <param name="type">事件名。</param>
     /// <param name="data">事件数据（JSON 文本）。</param>
     /// <returns>帧文本，末尾含空行。</returns>
-    public static string Format(string type, string data) =>
-        $"event: {type}\ndata: {data}\n\n";
+    public static string Format(string type, string data)
+    {
+        return $"event: {type}\ndata: {data}\n\n";
+    }
 
     /// <summary>
     /// 生成内容增量事件。
     /// </summary>
     /// <param name="delta">增量文本。</param>
     /// <returns>SSE 事件。</returns>
-    public static SseEvent Delta(string delta) =>
-        new(DeltaEvent, JsonSerializer.Serialize(new DeltaPayload(delta), SerializerOptions));
+    public static SseEvent Delta(string delta)
+    {
+        return new SseEvent(DeltaEvent, JsonSerializer.Serialize(new DeltaPayload(delta), SerializerOptions));
+    }
 
     /// <summary>
     /// 生成轨迹事件。
     /// </summary>
     /// <param name="traceEvent">轨迹事件。</param>
     /// <returns>SSE 事件。</returns>
-    public static SseEvent Event(TraceEvent traceEvent) =>
-        new(EventEvent, JsonSerializer.Serialize(traceEvent, SerializerOptions));
+    public static SseEvent Event(TraceEvent traceEvent)
+    {
+        return new SseEvent(EventEvent, JsonSerializer.Serialize(traceEvent, SerializerOptions));
+    }
 
     /// <summary>
     /// 生成结束事件。
     /// </summary>
     /// <param name="result">本次执行的结果。</param>
     /// <returns>SSE 事件。</returns>
-    public static SseEvent Done(AgentResult result) =>
-        new(DoneEvent, JsonSerializer.Serialize(ToResponse(result), SerializerOptions));
+    public static SseEvent Done(AgentResult result)
+    {
+        return new SseEvent(DoneEvent, JsonSerializer.Serialize(ToResponse(result), SerializerOptions));
+    }
 
     /// <summary>
     /// 把执行结果转换成对外的响应对象。
     /// </summary>
     /// <param name="result">执行结果。</param>
     /// <returns>响应对象。</returns>
-    public static ChatResponseDto ToResponse(AgentResult result) => new()
+    public static ChatResponseDto ToResponse(AgentResult result)
     {
-        Content = result.Content,
-        SessionId = result.SessionId,
-        Iterations = result.Iterations,
-        Usage = result.Usage,
-        EstimatedCost = result.EstimatedCost,
-        State = result.State == AgentRunState.Suspended ? "suspended" : "completed",
-        PendingQuestion = result.PendingQuestion,
-        PendingInteraction = result.PendingInteraction,
-    };
+        return new ChatResponseDto
+        {
+            Content = result.Content,
+            SessionId = result.SessionId,
+            Iterations = result.Iterations,
+            Usage = result.Usage,
+            EstimatedCost = result.EstimatedCost,
+            State = result.State == AgentRunState.Suspended ? "suspended" : "completed",
+            PendingQuestion = result.PendingQuestion,
+            PendingInteraction = result.PendingInteraction
+        };
+    }
 
     /// <summary>
     /// 内容增量的载荷。

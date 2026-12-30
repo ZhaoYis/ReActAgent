@@ -13,13 +13,16 @@ public static class ReActApiJson
     /// 创建一份 API 专用的序列化选项。
     /// </summary>
     /// <returns>新的序列化选项。</returns>
-    public static JsonSerializerOptions CreateOptions() => new()
+    public static JsonSerializerOptions CreateOptions()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new JsonStringEnumConverter() },
-    };
+        return new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            Converters = { new JsonStringEnumConverter() }
+        };
+    }
 
     /// <summary>
     /// 把 API 的序列化约定应用到给定选项。

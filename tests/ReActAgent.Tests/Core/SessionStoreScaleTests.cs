@@ -19,7 +19,7 @@ public sealed class SessionStoreScaleTests
         {
             MaxSessions = 100_000,
             MaxMessagesPerSession = 10,
-            TimeToLive = TimeSpan.Zero,
+            TimeToLive = TimeSpan.Zero
         }), null, null, null);
 
         const int sessionCount = 500;

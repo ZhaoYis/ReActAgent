@@ -49,7 +49,8 @@ public sealed class McpLiveTests
         await registry.InitializeAsync();
 
         registry.Count.Should().BeGreaterThan(0);
-        registry.Definitions.Should().OnlyContain(d => d.Function.Name.StartsWith("mcp__live__", StringComparison.Ordinal));
+        registry.Definitions.Should()
+            .OnlyContain(d => d.Function.Name.StartsWith("mcp__live__", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -69,7 +70,7 @@ public sealed class McpLiveTests
             Name = "live",
             Transport = "stdio",
             Command = command,
-            TimeoutSeconds = 60,
+            TimeoutSeconds = 60
         };
 
         var arguments = Environment.GetEnvironmentVariable("MCP_TEST_ARGS");

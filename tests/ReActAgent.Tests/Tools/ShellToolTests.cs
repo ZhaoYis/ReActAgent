@@ -13,11 +13,11 @@ public sealed class ShellToolTests
     {
         var tool = new ShellTool(Options.Create(new ToolOptions { EnableShellTool = false }));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"echo hi"}""",
+            ArgumentsJson = """{"command":"echo hi"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -30,11 +30,11 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         var tool = new ShellTool(Options.Create(options));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"rm -rf /tmp/x"}""",
+            ArgumentsJson = """{"command":"rm -rf /tmp/x"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -47,11 +47,11 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         var tool = new ShellTool(Options.Create(options));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"   "}""",
+            ArgumentsJson = """{"command":"   "}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -63,11 +63,11 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         var tool = new ShellTool(Options.Create(options));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"/definitely/not/existing/cmd"}""",
+            ArgumentsJson = """{"command":"/definitely/not/existing/cmd"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -80,11 +80,11 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true, ShellTimeoutSeconds = 1 };
         var tool = new ShellTool(Options.Create(options));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"sleep 30"}""",
+            ArgumentsJson = """{"command":"sleep 30"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -97,11 +97,11 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         var tool = new ShellTool(Options.Create(options));
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"echo hello-shell"}""",
+            ArgumentsJson = """{"command":"echo hello-shell"}"""
         });
 
         result.Content.Should().Contain("退出码：0");
@@ -132,11 +132,11 @@ public sealed class ShellToolTests
         var options = new ToolOptions { EnableShellTool = true };
         var tool = new ShellTool(Options.Create(options));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = $$"""{"command":{{System.Text.Json.JsonSerializer.Serialize(command)}}}""",
+            ArgumentsJson = $$"""{"command":{{System.Text.Json.JsonSerializer.Serialize(command)}}}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -151,11 +151,11 @@ public sealed class ShellToolTests
 
         var tool = new ShellTool(Options.Create(options));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"cat /etc/hosts"}""",
+            ArgumentsJson = """{"command":"cat /etc/hosts"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -170,11 +170,11 @@ public sealed class ShellToolTests
 
         var tool = new ShellTool(Options.Create(options));
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"echo allowed"}""",
+            ArgumentsJson = """{"command":"echo allowed"}"""
         });
 
         result.Content.Should().Contain("退出码：0");
@@ -191,11 +191,11 @@ public sealed class ShellToolTests
 
         var tool = new ShellTool(Options.Create(options));
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"sh -c \"echo from-sh\""}""",
+            ArgumentsJson = """{"command":"sh -c \"echo from-sh\""}"""
         });
 
         result.Content.Should().Contain("退出码：0");

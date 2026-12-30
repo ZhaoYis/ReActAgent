@@ -80,10 +80,12 @@ internal static class SkillFrontmatterParser
     /// </summary>
     /// <param name="content">原始文本。</param>
     /// <returns>行数组。</returns>
-    private static string[] SplitLines(string content) =>
-        content.Replace("\r\n", "\n", StringComparison.Ordinal)
+    private static string[] SplitLines(string content)
+    {
+        return content.Replace("\r\n", "\n", StringComparison.Ordinal)
             .Replace('\r', '\n')
             .Split('\n');
+    }
 
     /// <summary>
     /// 查找 frontmatter 的起始分隔符。

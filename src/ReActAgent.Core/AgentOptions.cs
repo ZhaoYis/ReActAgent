@@ -213,30 +213,33 @@ public sealed class AgentOptions
     /// <para>用于“派生一份配置再改几个字段”的场景。</para>
     /// <para>逐字段复制，不共享集合引用：派生方改动集合不会影响原件。</para>
     /// </remarks>
-    public AgentOptions Clone() => new()
+    public AgentOptions Clone()
     {
-        Mode = Mode,
-        MaxIterations = MaxIterations,
-        MaxModelRetries = MaxModelRetries,
-        RetryBaseDelay = RetryBaseDelay,
-        Temperature = Temperature,
-        MaxTokens = MaxTokens,
-        Stream = Stream,
-        ParallelToolCalls = ParallelToolCalls,
-        MaxConsecutiveErrors = MaxConsecutiveErrors,
-        ToolTimeout = ToolTimeout,
-        MaxToolOutputChars = MaxToolOutputChars,
-        AgentName = AgentName,
-        SystemPrompt = SystemPrompt,
-        EnableSessionMemory = EnableSessionMemory,
-        MaxContextChars = MaxContextChars,
-        MaxContextTokens = MaxContextTokens,
-        BlockedInputKeywords = [.. BlockedInputKeywords],
-        EnablePlanning = EnablePlanning,
-        EnableReflection = EnableReflection,
-        MaxOutputChars = MaxOutputChars,
-        ResponseFormatType = ResponseFormatType,
-        ResponseFormatSchema = ResponseFormatSchema,
-        TaskTimeout = TaskTimeout,
-    };
+        return new AgentOptions
+        {
+            Mode = Mode,
+            MaxIterations = MaxIterations,
+            MaxModelRetries = MaxModelRetries,
+            RetryBaseDelay = RetryBaseDelay,
+            Temperature = Temperature,
+            MaxTokens = MaxTokens,
+            Stream = Stream,
+            ParallelToolCalls = ParallelToolCalls,
+            MaxConsecutiveErrors = MaxConsecutiveErrors,
+            ToolTimeout = ToolTimeout,
+            MaxToolOutputChars = MaxToolOutputChars,
+            AgentName = AgentName,
+            SystemPrompt = SystemPrompt,
+            EnableSessionMemory = EnableSessionMemory,
+            MaxContextChars = MaxContextChars,
+            MaxContextTokens = MaxContextTokens,
+            BlockedInputKeywords = [.. BlockedInputKeywords],
+            EnablePlanning = EnablePlanning,
+            EnableReflection = EnableReflection,
+            MaxOutputChars = MaxOutputChars,
+            ResponseFormatType = ResponseFormatType,
+            ResponseFormatSchema = ResponseFormatSchema,
+            TaskTimeout = TaskTimeout
+        };
+    }
 }

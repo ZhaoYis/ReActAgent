@@ -21,5 +21,5 @@ internal enum TextualKeyword
     Observation = 4,
 
     /// <summary><c>Final Answer:</c>，最终答案。</summary>
-    FinalAnswer = 5,
+    FinalAnswer = 5
 }

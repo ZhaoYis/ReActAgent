@@ -61,7 +61,7 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
             Tools = [],
             Temperature = _options.Temperature,
             MaxTokens = _options.MaxTokens,
-            Stream = _options.Stream,
+            Stream = _options.Stream
         };
 
         string content;
@@ -122,7 +122,7 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
             return ReasoningStep.Final(parsed.FinalAnswer, parsed.Thought, usage) with
             {
                 Elapsed = stopwatch.Elapsed,
-                TimeToFirstToken = timeToFirstToken,
+                TimeToFirstToken = timeToFirstToken
             };
         }
 
@@ -133,24 +133,22 @@ public sealed class TextualReasoningStrategy : IReasoningStrategy
                 {
                     Id = $"textual_{Guid.NewGuid():N}"[..17],
                     FunctionName = a.ToolName,
-                    ArgumentsJson = a.ArgumentsJson,
+                    ArgumentsJson = a.ArgumentsJson
                 })
                 .ToList();
 
             return ReasoningStep.Action(toolCalls, parsed.Thought, usage) with
             {
                 Elapsed = stopwatch.Elapsed,
-                TimeToFirstToken = timeToFirstToken,
+                TimeToFirstToken = timeToFirstToken
             };
         }
 
         // 既没有行动也没有答案：说明模型没有遵守协议格式，交由 Agent 纠正。
-        return ReasoningStep.Unknown(
-            string.IsNullOrWhiteSpace(content) ? null : content,
-            usage) with
+        return ReasoningStep.Unknown(string.IsNullOrWhiteSpace(content) ? null : content, usage) with
         {
             Elapsed = stopwatch.Elapsed,
-            TimeToFirstToken = timeToFirstToken,
+            TimeToFirstToken = timeToFirstToken
         };
     }
 }

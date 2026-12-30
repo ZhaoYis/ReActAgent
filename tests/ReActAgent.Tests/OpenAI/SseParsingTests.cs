@@ -52,7 +52,7 @@ public sealed class SseParsingTests
         var bytes = Encoding.UTF8.GetBytes(raw);
 
         // 用一个每次只吐出少量字节的流模拟分块到达
-        var stream = new ChunkedStream(bytes, chunkSize: 3);
+        var stream = new ChunkedStream(bytes, 3);
 
         var payloads = await CollectAsync(stream);
 
@@ -69,8 +69,10 @@ public sealed class SseParsingTests
         payloads.Should().Equal("{\"a\":1}");
     }
 
-    private static Stream BuildStream(string content) =>
-        new MemoryStream(Encoding.UTF8.GetBytes(content));
+    private static Stream BuildStream(string content)
+    {
+        return new MemoryStream(Encoding.UTF8.GetBytes(content));
+    }
 
     private static async Task<List<string>> CollectAsync(Stream stream)
     {
@@ -131,10 +133,19 @@ public sealed class SseParsingTests
         {
         }
 
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            throw new NotSupportedException();
+        }
 
-        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void SetLength(long value)
+        {
+            throw new NotSupportedException();
+        }
 
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

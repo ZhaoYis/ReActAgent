@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ReActAgent.Abstractions;
+using Abstractions;
 using ReActAgent.Core.Extensions;
 using ReActAgent.HttpApi.Extensions;
 using ReActAgent.HttpApi.Swagger;
@@ -49,7 +49,7 @@ internal sealed class ApiTestHost : IAsyncDisposable
             // 内容根固定在应用目录：默认取当前工作目录，
             // 而其它用例可能临时改动进程级的工作目录，会让本用例偶发失败。
             ContentRootPath = AppContext.BaseDirectory,
-            EnvironmentName = environmentName ?? Environments.Development,
+            EnvironmentName = environmentName ?? Environments.Development
         });
 
         // 只绑定回环地址与随机端口：不占用固定端口，也不触达外部网络。

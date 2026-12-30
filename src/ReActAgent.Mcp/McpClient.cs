@@ -111,7 +111,7 @@ public sealed class McpClient : IAsyncDisposable
                 : new McpClientOptions { InitializationTimeout = _initializationTimeout.Value };
 
             _client = await SdkMcpClient
-                .CreateAsync(_transport, clientOptions, loggerFactory: _loggerFactory, ct)
+                .CreateAsync(_transport, clientOptions, _loggerFactory, ct)
                 .ConfigureAwait(false);
 
             _logger.LogDebug("MCP 服务器 {Server} 初始化完成。", _serverName);
@@ -127,7 +127,8 @@ public sealed class McpClient : IAsyncDisposable
                 ex,
                 _serverName);
         }
-        catch (Exception ex) when (ex is HttpRequestException or ClientTransportClosedException or IOException or TimeoutException)
+        catch (Exception ex) when (ex is HttpRequestException or ClientTransportClosedException or IOException
+                                       or TimeoutException)
         {
             // TimeoutException 是 SDK 在初始化超时时抛出的，同样归一为 McpException。
             throw new McpException(
@@ -340,6 +341,8 @@ public sealed class McpClient : IAsyncDisposable
     /// 每次都返回新实例：SDK 可能持有并改写传入的字典，
     /// 共享同一个可变实例会把一次调用的参数泄漏到另一次调用。
     /// </remarks>
-    private static IReadOnlyDictionary<string, object?> EmptyArguments() =>
-        new Dictionary<string, object?>(StringComparer.Ordinal);
+    private static IReadOnlyDictionary<string, object?> EmptyArguments()
+    {
+        return new Dictionary<string, object?>(StringComparer.Ordinal);
+    }
 }

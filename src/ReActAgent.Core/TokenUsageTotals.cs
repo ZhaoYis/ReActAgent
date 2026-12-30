@@ -21,10 +21,13 @@ internal sealed class TokenUsageTotals
         _completionTokens += usage.CompletionTokens;
     }
 
-    public TokenUsage Build() => new()
+    public TokenUsage Build()
     {
-        PromptTokens = _promptTokens,
-        CompletionTokens = _completionTokens,
-        TotalTokens = _promptTokens + _completionTokens,
-    };
+        return new TokenUsage
+        {
+            PromptTokens = _promptTokens,
+            CompletionTokens = _completionTokens,
+            TotalTokens = _promptTokens + _completionTokens
+        };
+    }
 }

@@ -1,9 +1,9 @@
 namespace ReActAgent.Tests.Core;
 
 using Microsoft.Extensions.DependencyInjection;
-using ReActAgent.Abstractions;
-using ReActAgent.Abstractions.Exceptions;
-using ReActAgent.Abstractions.Models;
+using Abstractions;
+using Abstractions.Exceptions;
+using Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Extensions;
@@ -16,13 +16,14 @@ public sealed class GuardrailTests
     [Fact]
     public async Task 输入命中护栏_任务被拒绝_模型不被调用()
     {
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         model.EnqueueText("不应被调用");
 
-        var agent = Fakes.TestAgentFactory.Create(
+        var agent = TestAgentFactory.Create(
             model,
-            Fakes.ToolRegistryBuilder.Build(),
-            inputGuardrails: [new KeywordInputGuardrail(Options.Create(new AgentOptions { BlockedInputKeywords = ["违禁词"] }))]);
+            ToolRegistryBuilder.Build(),
+            inputGuardrails:
+            [new KeywordInputGuardrail(Options.Create(new AgentOptions { BlockedInputKeywords = ["违禁词"] }))]);
 
         var act = () => agent.RunAsync("这个请求包含违禁词");
 
@@ -34,13 +35,14 @@ public sealed class GuardrailTests
     [Fact]
     public async Task 输入未命中护栏_任务正常执行()
     {
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         model.EnqueueText("正常答案");
 
-        var agent = Fakes.TestAgentFactory.Create(
+        var agent = TestAgentFactory.Create(
             model,
-            Fakes.ToolRegistryBuilder.Build(),
-            inputGuardrails: [new KeywordInputGuardrail(Options.Create(new AgentOptions { BlockedInputKeywords = ["违禁词"] }))]);
+            ToolRegistryBuilder.Build(),
+            inputGuardrails:
+            [new KeywordInputGuardrail(Options.Create(new AgentOptions { BlockedInputKeywords = ["违禁词"] }))]);
 
         var result = await agent.RunAsync("一个正常问题");
 
@@ -50,13 +52,14 @@ public sealed class GuardrailTests
     [Fact]
     public async Task 输出超长_护栏拒绝_不返回半截答案()
     {
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         model.EnqueueText(new string('x', 100));
 
-        var agent = Fakes.TestAgentFactory.Create(
+        var agent = TestAgentFactory.Create(
             model,
-            Fakes.ToolRegistryBuilder.Build(),
-            outputGuardrails: [new LengthLimitOutputGuardrail(Options.Create(new AgentOptions { MaxOutputChars = 10 }))]);
+            ToolRegistryBuilder.Build(),
+            outputGuardrails:
+            [new LengthLimitOutputGuardrail(Options.Create(new AgentOptions { MaxOutputChars = 10 }))]);
 
         var act = () => agent.RunAsync("问题");
 
@@ -70,10 +73,10 @@ public sealed class GuardrailTests
         // 假密钥在运行时拼接：源码里不出现形似真密钥的连续字符串。
         var fakeKey = "sk-" + new string('a', 24);
 
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         model.EnqueueText($"你的密钥是 {fakeKey} 请妥善保管。");
 
-        var agent = Fakes.TestAgentFactory.Create(model, Fakes.ToolRegistryBuilder.Build());
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build());
 
         var result = await agent.RunAsync("问题");
 
@@ -84,10 +87,10 @@ public sealed class GuardrailTests
     [Fact]
     public async Task 输出含密钥_轨迹步骤中的最终答案同样被脱敏()
     {
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         model.EnqueueText("token=abcdef123456 属于敏感信息");
 
-        var agent = Fakes.TestAgentFactory.Create(model, Fakes.ToolRegistryBuilder.Build());
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build());
 
         var result = await agent.RunAsync("问题");
 
@@ -98,10 +101,10 @@ public sealed class GuardrailTests
     [Fact]
     public async Task 输出不含敏感信息_答案原样返回()
     {
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         model.EnqueueText("今天天气不错。");
 
-        var agent = Fakes.TestAgentFactory.Create(model, Fakes.ToolRegistryBuilder.Build());
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build());
 
         var result = await agent.RunAsync("问题");
 

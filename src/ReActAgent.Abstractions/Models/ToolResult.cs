@@ -58,8 +58,10 @@ public sealed record ToolResult
     /// <param name="toolCallId">被回应的工具调用标识。</param>
     /// <param name="content">工具输出内容。</param>
     /// <returns>成功标记的工具结果。</returns>
-    public static ToolResult Success(string toolCallId, string content) =>
-        new() { ToolCallId = toolCallId, Content = content, IsError = false };
+    public static ToolResult Success(string toolCallId, string content)
+    {
+        return new ToolResult { ToolCallId = toolCallId, Content = content, IsError = false };
+    }
 
     /// <summary>
     /// 创建一条表示失败的工具结果。
@@ -67,6 +69,8 @@ public sealed record ToolResult
     /// <param name="toolCallId">被回应的工具调用标识。</param>
     /// <param name="error">面向模型的错误说明。</param>
     /// <returns>失败标记的工具结果。</returns>
-    public static ToolResult Failure(string toolCallId, string error) =>
-        new() { ToolCallId = toolCallId, Content = error, IsError = true };
+    public static ToolResult Failure(string toolCallId, string error)
+    {
+        return new ToolResult { ToolCallId = toolCallId, Content = error, IsError = true };
+    }
 }

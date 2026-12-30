@@ -11,15 +11,15 @@ public sealed class SkillFrontmatterParserTests
     public void Parse_标准格式_返回名称说明与正文()
     {
         var content = """
-            ---
-            name: browser-automation
-            description: 浏览器自动化 CLI
-            ---
+                      ---
+                      name: browser-automation
+                      description: 浏览器自动化 CLI
+                      ---
 
-            # 浏览器自动化
+                      # 浏览器自动化
 
-            第一步：打开页面。
-            """;
+                      第一步：打开页面。
+                      """;
 
         var result = SkillFrontmatterParser.Parse(content);
 
@@ -34,12 +34,12 @@ public sealed class SkillFrontmatterParserTests
     public void Parse_值带引号_去掉引号保留内容()
     {
         var content = """
-            ---
-            name: "quoted-skill"
-            description: '带引号的说明'
-            ---
-            正文
-            """;
+                      ---
+                      name: "quoted-skill"
+                      description: '带引号的说明'
+                      ---
+                      正文
+                      """;
 
         var result = SkillFrontmatterParser.Parse(content);
 
@@ -52,14 +52,14 @@ public sealed class SkillFrontmatterParserTests
     public void Parse_多行值_按YAML语义合并为一段()
     {
         var content = """
-            ---
-            name: multi-line
-            description: >
-              第一行
-              第二行
-            ---
-            正文
-            """;
+                      ---
+                      name: multi-line
+                      description: >
+                        第一行
+                        第二行
+                      ---
+                      正文
+                      """;
 
         var result = SkillFrontmatterParser.Parse(content);
 
@@ -72,13 +72,13 @@ public sealed class SkillFrontmatterParserTests
     public void Parse_含未知键_被忽略且不影响解析()
     {
         var content = """
-            ---
-            name: with-extra
-            description: 带额外字段
-            allowed-tools: Bash(rg:*)
-            ---
-            正文
-            """;
+                      ---
+                      name: with-extra
+                      description: 带额外字段
+                      allowed-tools: Bash(rg:*)
+                      ---
+                      正文
+                      """;
 
         var result = SkillFrontmatterParser.Parse(content);
 

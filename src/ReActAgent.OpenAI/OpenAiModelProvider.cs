@@ -51,7 +51,7 @@ public sealed class OpenAiModelProvider : IModelProvider
             ApiKey = profile.ApiKey,
             Model = profile.Model,
             Temperature = profile.Temperature,
-            MaxTokens = profile.MaxTokens,
+            MaxTokens = profile.MaxTokens
         };
 
         foreach (var (name, value) in profile.ExtraHeaders)

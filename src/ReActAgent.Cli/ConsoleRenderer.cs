@@ -318,15 +318,20 @@ public sealed class ConsoleRenderer : ITraceSinkContributor
     /// </summary>
     /// <param name="agentName">执行体名称。</param>
     /// <returns>行首前缀。</returns>
-    private static string FormatSource(string? agentName) =>
-        string.IsNullOrWhiteSpace(agentName) ? string.Empty : $"  [{agentName}]";
+    private static string FormatSource(string? agentName)
+    {
+        return string.IsNullOrWhiteSpace(agentName) ? string.Empty : $"  [{agentName}]";
+    }
 
     /// <summary>
     /// 把执行体名称映射为轮次计数的分桶键。
     /// </summary>
     /// <param name="agentName">执行体名称。</param>
     /// <returns>分桶键。</returns>
-    private static string AgentKey(string? agentName) => agentName ?? string.Empty;
+    private static string AgentKey(string? agentName)
+    {
+        return agentName ?? string.Empty;
+    }
 
     /// <summary>
     /// 格式化耗时与首字延迟后缀。

@@ -14,7 +14,10 @@ public sealed class LoadSkillToolTests : IDisposable
         "reactagent-loadskill",
         Guid.NewGuid().ToString("n"));
 
-    public LoadSkillToolTests() => Directory.CreateDirectory(_root);
+    public LoadSkillToolTests()
+    {
+        Directory.CreateDirectory(_root);
+    }
 
     [Fact]
     public async Task ExecuteAsync_技能存在_返回名称说明与正文()
@@ -26,7 +29,7 @@ public sealed class LoadSkillToolTests : IDisposable
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"demo-skill"}""",
+            ArgumentsJson = """{"name":"demo-skill"}"""
         });
 
         result.Content.Should().Contain("# 技能：demo-skill");
@@ -45,7 +48,7 @@ public sealed class LoadSkillToolTests : IDisposable
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"DEMO-SKILL"}""",
+            ArgumentsJson = """{"name":"DEMO-SKILL"}"""
         });
 
         result.Content.Should().Contain("# 技能：demo-skill");
@@ -61,7 +64,7 @@ public sealed class LoadSkillToolTests : IDisposable
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"not-exist"}""",
+            ArgumentsJson = """{"name":"not-exist"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -78,7 +81,7 @@ public sealed class LoadSkillToolTests : IDisposable
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"  "}""",
+            ArgumentsJson = """{"name":"  "}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -88,13 +91,13 @@ public sealed class LoadSkillToolTests : IDisposable
     public async Task ExecuteAsync_资源开关关闭_拒绝读取资源()
     {
         WriteSkill();
-        var tool = CreateTool(exposeResources: false);
+        var tool = CreateTool(false);
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"demo-skill","resource":"notes.md"}""",
+            ArgumentsJson = """{"name":"demo-skill","resource":"notes.md"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -105,13 +108,13 @@ public sealed class LoadSkillToolTests : IDisposable
     public async Task ExecuteAsync_资源开关开启_返回资源内容()
     {
         WriteSkill();
-        var tool = CreateTool(exposeResources: true);
+        var tool = CreateTool(true);
 
         var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"demo-skill","resource":"notes.md"}""",
+            ArgumentsJson = """{"name":"demo-skill","resource":"notes.md"}"""
         });
 
         result.Content.Should().Contain("notes.md");
@@ -122,13 +125,13 @@ public sealed class LoadSkillToolTests : IDisposable
     public async Task ExecuteAsync_资源路径越界_被拒绝()
     {
         WriteSkill();
-        var tool = CreateTool(exposeResources: true);
+        var tool = CreateTool(true);
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"demo-skill","resource":"../secret.md"}""",
+            ArgumentsJson = """{"name":"demo-skill","resource":"../secret.md"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -139,13 +142,13 @@ public sealed class LoadSkillToolTests : IDisposable
     public async Task ExecuteAsync_资源路径是绝对路径_被拒绝()
     {
         WriteSkill();
-        var tool = CreateTool(exposeResources: true);
+        var tool = CreateTool(true);
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"demo-skill","resource":"/etc/passwd"}""",
+            ArgumentsJson = """{"name":"demo-skill","resource":"/etc/passwd"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -156,13 +159,13 @@ public sealed class LoadSkillToolTests : IDisposable
     public async Task ExecuteAsync_资源不存在_被拒绝并列出可用资源()
     {
         WriteSkill();
-        var tool = CreateTool(exposeResources: true);
+        var tool = CreateTool(true);
 
         var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"demo-skill","resource":"missing.md"}""",
+            ArgumentsJson = """{"name":"demo-skill","resource":"missing.md"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -186,7 +189,7 @@ public sealed class LoadSkillToolTests : IDisposable
         {
             Id = "c1",
             FunctionName = "load_skill",
-            ArgumentsJson = """{"name":"empty-body"}""",
+            ArgumentsJson = """{"name":"empty-body"}"""
         });
 
         result.Content.Should().Contain("没有额外的说明正文");
@@ -198,7 +201,8 @@ public sealed class LoadSkillToolTests : IDisposable
         var skillsAct = () => new LoadSkillTool(null!, Options.Create(new SkillOptions()));
         skillsAct.Should().Throw<ArgumentNullException>();
 
-        var optionsAct = () => new LoadSkillTool(new FileSystemSkillProvider(Options.Create(new SkillOptions())), null!);
+        var optionsAct = () =>
+            new LoadSkillTool(new FileSystemSkillProvider(Options.Create(new SkillOptions())), null!);
         optionsAct.Should().Throw<ArgumentNullException>();
     }
 
@@ -217,7 +221,7 @@ public sealed class LoadSkillToolTests : IDisposable
         {
             if (Directory.Exists(_root))
             {
-                Directory.Delete(_root, recursive: true);
+                Directory.Delete(_root, true);
             }
         }
         catch (IOException)

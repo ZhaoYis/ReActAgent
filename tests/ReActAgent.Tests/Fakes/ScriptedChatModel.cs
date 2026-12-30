@@ -37,21 +37,25 @@ public sealed class ScriptedChatModel : IChatModel
     /// <summary>
     /// 排入一个纯文本响应。
     /// </summary>
-    public ScriptedChatModel EnqueueText(string content) =>
-        Enqueue(new ChatResponse { Content = content });
+    public ScriptedChatModel EnqueueText(string content)
+    {
+        return Enqueue(new ChatResponse { Content = content });
+    }
 
     /// <summary>
     /// 排入一个请求调用工具的响应。
     /// </summary>
-    public ScriptedChatModel EnqueueToolCall(string toolName, string argumentsJson, string id = "call_1") =>
-        Enqueue(new ChatResponse
+    public ScriptedChatModel EnqueueToolCall(string toolName, string argumentsJson, string id = "call_1")
+    {
+        return Enqueue(new ChatResponse
         {
             Content = string.Empty,
             ToolCalls =
             [
-                new ToolCall { Id = id, FunctionName = toolName, ArgumentsJson = argumentsJson },
-            ],
+                new ToolCall { Id = id, FunctionName = toolName, ArgumentsJson = argumentsJson }
+            ]
         });
+    }
 
     /// <summary>
     /// 排入一组增量分片。
@@ -85,7 +89,7 @@ public sealed class ScriptedChatModel : IChatModel
             ChatResponse response => Task.FromResult(response),
             ChatResponseChunk[] chunks => Task.FromResult(Aggregate(chunks)),
             Exception exception => Task.FromException<ChatResponse>(exception),
-            _ => throw new InvalidOperationException($"不支持的脚本轮次类型：{turn.GetType().Name}。"),
+            _ => throw new InvalidOperationException($"不支持的脚本轮次类型：{turn.GetType().Name}。")
         };
     }
 
@@ -94,7 +98,8 @@ public sealed class ScriptedChatModel : IChatModel
     /// </summary>
     public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
         ChatRequest request,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        [System.Runtime.CompilerServices.EnumeratorCancellation]
+        CancellationToken ct = default)
     {
         Requests.Add(request);
 
@@ -129,9 +134,9 @@ public sealed class ScriptedChatModel : IChatModel
                                 Index = index,
                                 Id = call.Id,
                                 FunctionName = call.FunctionName,
-                                ArgumentsDelta = call.ArgumentsJson,
-                            },
-                        ],
+                                ArgumentsDelta = call.ArgumentsJson
+                            }
+                        ]
                     };
                 }
 
@@ -183,7 +188,7 @@ public sealed class ScriptedChatModel : IChatModel
             {
                 Id = $"call_{kvp.Key}",
                 FunctionName = "echo",
-                ArgumentsJson = kvp.Value.ToString(),
+                ArgumentsJson = kvp.Value.ToString()
             })
             .ToList();
 

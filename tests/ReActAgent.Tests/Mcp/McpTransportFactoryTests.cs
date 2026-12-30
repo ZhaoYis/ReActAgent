@@ -20,7 +20,7 @@ public sealed class McpTransportFactoryTests
             Command = "node",
             Arguments = { "server.js" },
             WorkingDirectory = "/tmp",
-            Environment = { ["TOKEN"] = "x" },
+            Environment = { ["TOKEN"] = "x" }
         });
 
         transport.Should().BeOfType<StdioClientTransport>();
@@ -37,7 +37,7 @@ public sealed class McpTransportFactoryTests
             Arguments = { "server.js", "--flag" },
             WorkingDirectory = "/tmp",
             Environment = { ["TOKEN"] = "x" },
-            TimeoutSeconds = 12,
+            TimeoutSeconds = 12
         };
 
         var sdkOptions = SdkMcpTransportFactory.CreateStdioOptions(options);
@@ -62,7 +62,7 @@ public sealed class McpTransportFactoryTests
         {
             Name = "demo",
             Transport = transport,
-            Url = "https://example.com/mcp",
+            Url = "https://example.com/mcp"
         });
 
         created.Should().BeOfType<HttpClientTransport>();
@@ -84,7 +84,7 @@ public sealed class McpTransportFactoryTests
             Url = "https://example.com/mcp",
             Headers = { ["X-Tenant"] = "team-a" },
             SessionId = "session-42",
-            TimeoutSeconds = 9,
+            TimeoutSeconds = 9
         };
 
         var sdkOptions = SdkMcpTransportFactory.CreateHttpOptions(options, HttpTransportMode.AutoDetect);
@@ -106,8 +106,8 @@ public sealed class McpTransportFactoryTests
             {
                 ClientId = "client",
                 RedirectUri = "https://localhost/callback",
-                Scopes = { "mcp:read" },
-            },
+                Scopes = { "mcp:read" }
+            }
         };
 
         var sdkOptions = SdkMcpTransportFactory.CreateHttpOptions(options, HttpTransportMode.AutoDetect);
@@ -135,8 +135,8 @@ public sealed class McpTransportFactoryTests
                 {
                     RedirectUri = "https://localhost/callback",
                     ClientSecret = "写在配置里的值",
-                    ClientSecretEnvironmentVariable = VariableName,
-                },
+                    ClientSecretEnvironmentVariable = VariableName
+                }
             };
 
             var sdkOptions = SdkMcpTransportFactory.CreateHttpOptions(options, HttpTransportMode.AutoDetect);
@@ -178,7 +178,7 @@ public sealed class McpTransportFactoryTests
         {
             Name = "demo",
             Transport = "http",
-            Url = "不是地址",
+            Url = "不是地址"
         });
 
         act.Should().Throw<McpException>().Which.Message.Should().Contain("绝对地址");
@@ -193,7 +193,7 @@ public sealed class McpTransportFactoryTests
         {
             Name = "demo",
             Transport = "http",
-            Url = "ftp://example.com/mcp",
+            Url = "ftp://example.com/mcp"
         });
 
         // 必须是 McpException：注册表按服务器逐个降级，只认这一种异常。
@@ -210,7 +210,7 @@ public sealed class McpTransportFactoryTests
         {
             Name = "demo",
             Transport = "carrier-pigeon",
-            Url = "https://example.com/mcp",
+            Url = "https://example.com/mcp"
         });
 
         var exception = act.Should().Throw<McpException>().Which;
@@ -228,7 +228,7 @@ public sealed class McpTransportFactoryTests
             Name = "demo",
             Transport = "http",
             Url = "https://example.com/mcp",
-            OAuth = new McpOAuthOptions { ClientId = "client" },
+            OAuth = new McpOAuthOptions { ClientId = "client" }
         });
 
         act.Should().Throw<McpException>().Which.Message.Should().Contain("RedirectUri");
@@ -246,7 +246,7 @@ public sealed class McpTransportFactoryTests
             Name = "demo",
             Transport = "http",
             Url = "https://example.com/mcp",
-            TimeoutSeconds = 12,
+            TimeoutSeconds = 12
         });
 
         client.InitializationTimeout.Should().Be(TimeSpan.FromSeconds(12));
@@ -261,7 +261,7 @@ public sealed class McpTransportFactoryTests
         {
             Name = "demo",
             Transport = "http",
-            Url = "https://example.com/mcp",
+            Url = "https://example.com/mcp"
         });
 
         client.InitializationTimeout.Should().Be(TimeSpan.FromSeconds(30));

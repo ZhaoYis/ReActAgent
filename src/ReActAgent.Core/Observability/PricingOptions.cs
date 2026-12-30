@@ -13,7 +13,8 @@ public sealed class PricingOptions
     /// <summary>
     /// 获取模型单价表，键为模型标识，值为该模型的输入与输出单价。
     /// </summary>
-    public IDictionary<string, ModelPrice> Prices { get; } = new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
+    public IDictionary<string, ModelPrice> Prices { get; } =
+        new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>

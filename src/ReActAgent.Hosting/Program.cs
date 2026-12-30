@@ -32,7 +32,7 @@ internal static class Program
             ContentRootPath = AppContext.BaseDirectory,
 
             // 环境名由宿主显式解析：默认行为与演示宿主保持一致。
-            EnvironmentName = ResolveEnvironment(),
+            EnvironmentName = ResolveEnvironment()
         });
 
         builder.Configuration.AddEnvironmentVariables();
@@ -104,7 +104,7 @@ internal static class Program
     internal static string ResolveEnvironment()
     {
         var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
-            ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+                          ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
 
         if (!string.IsNullOrWhiteSpace(environment))
         {

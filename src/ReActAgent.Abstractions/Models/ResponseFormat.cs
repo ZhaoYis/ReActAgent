@@ -34,13 +34,18 @@ public sealed record ResponseFormat
     /// 创建"只要求是 JSON 对象"的格式约束。
     /// </summary>
     /// <returns>格式约束。</returns>
-    public static ResponseFormat JsonObject() => new() { Type = JsonObjectType };
+    public static ResponseFormat JsonObject()
+    {
+        return new ResponseFormat { Type = JsonObjectType };
+    }
 
     /// <summary>
     /// 创建"按给定 JSON Schema 返回"的格式约束。
     /// </summary>
     /// <param name="schema">JSON Schema 定义。</param>
     /// <returns>格式约束。</returns>
-    public static ResponseFormat WithJsonSchema(JsonElement schema) =>
-        new() { Type = JsonSchemaType, JsonSchema = schema };
+    public static ResponseFormat WithJsonSchema(JsonElement schema)
+    {
+        return new ResponseFormat { Type = JsonSchemaType, JsonSchema = schema };
+    }
 }

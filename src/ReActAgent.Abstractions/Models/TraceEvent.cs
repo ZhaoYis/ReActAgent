@@ -1,4 +1,5 @@
 using ReActAgent.Abstractions;
+
 namespace ReActAgent.Abstractions.Models;
 
 /// <summary>
@@ -65,7 +66,7 @@ public enum TraceEventType
     /// <remarks>
     /// 事件携带被压缩的消息条数与摘要正文，便于复核压缩是否丢失了关键事实。
     /// </remarks>
-    SessionSummary = 9,
+    SessionSummary = 9
 }
 
 /// <summary>

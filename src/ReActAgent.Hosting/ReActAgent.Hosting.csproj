@@ -13,19 +13,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App"/>
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
-    <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
-    <ProjectReference Include="..\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj" />
+    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj"/>
+    <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj"/>
+    <ProjectReference Include="..\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj"/>
 
     <!--
       宿主共用装配库：模型、工具来源、记忆、护栏与轨迹的装配只写一份，
       宿主只保留 HTTP 接口与进程启动逻辑。
     -->
-    <ProjectReference Include="..\ReActAgent.Hosting.Shared\ReActAgent.Hosting.Shared.csproj" />
+    <ProjectReference Include="..\ReActAgent.Hosting.Shared\ReActAgent.Hosting.Shared.csproj"/>
   </ItemGroup>
 
   <ItemGroup>
@@ -35,13 +35,13 @@
       导致引用方的运行目录里也出现本项目的配置。
       改用下方目标显式复制，只影响本项目自己的输出与发布目录。
     -->
-    <AppConfiguration Include="appsettings.json" />
+    <AppConfiguration Include="appsettings.json"/>
 
     <!--
       开发环境配置含本机私有信息，已被 .gitignore 排除不会入库；
       存在时一并复制到输出目录，方便本地直接运行。
     -->
-    <AppConfiguration Include="appsettings.Development.json" Condition="Exists('appsettings.Development.json')" />
+    <AppConfiguration Include="appsettings.Development.json" Condition="Exists('appsettings.Development.json')"/>
   </ItemGroup>
 
   <ItemGroup>
@@ -61,11 +61,11 @@
   </ItemGroup>
 
   <Target Name="CopyAppConfigurationToOutput" AfterTargets="Build">
-    <Copy SourceFiles="@(AppConfiguration)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(AppConfiguration)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"/>
   </Target>
 
   <Target Name="CopyAppConfigurationToPublish" AfterTargets="Publish">
-    <Copy SourceFiles="@(AppConfiguration)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(AppConfiguration)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true"/>
   </Target>
 
 </Project>

@@ -27,7 +27,7 @@ public static class ToolSchemaFactory
     /// </remarks>
     private static readonly JsonWriterOptions WriterOptions = new()
     {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     /// <summary>
@@ -35,7 +35,10 @@ public static class ToolSchemaFactory
     /// </summary>
     /// <typeparam name="TParameters">工具的参数类型。</typeparam>
     /// <returns>描述该参数类型的 JSON Schema。</returns>
-    public static JsonElement CreateSchema<TParameters>() => CreateSchema(typeof(TParameters));
+    public static JsonElement CreateSchema<TParameters>()
+    {
+        return CreateSchema(typeof(TParameters));
+    }
 
     /// <summary>
     /// 由参数类型生成 JSON Schema。
@@ -205,7 +208,8 @@ public static class ToolSchemaFactory
     /// <returns>JSON Schema 类型名。</returns>
     private static string MapJsonType(Type type)
     {
-        if (type == typeof(string) || type == typeof(char) || type == typeof(Guid) || type == typeof(DateTime) || type == typeof(DateTimeOffset))
+        if (type == typeof(string) || type == typeof(char) || type == typeof(Guid) || type == typeof(DateTime) ||
+            type == typeof(DateTimeOffset))
         {
             return "string";
         }

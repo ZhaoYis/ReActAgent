@@ -76,7 +76,7 @@ public sealed class EvalHarnessTests
             Id = "c",
             Input = "输入",
             ExpectContains = "关键",
-            ExpectTools = ["echo"],
+            ExpectTools = ["echo"]
         };
 
         var result = EvalScorer.Score(evalCase, "这是关键结论", ["echo"], null);
@@ -124,7 +124,7 @@ public sealed class EvalHarnessTests
         var report = new EvalReport(
         [
             EvalScorer.Score(new EvalCase { Id = "ok", Input = "i" }, "答案", [], null),
-            EvalScorer.Score(new EvalCase { Id = "bad", Input = "i" }, string.Empty, [], null),
+            EvalScorer.Score(new EvalCase { Id = "bad", Input = "i" }, string.Empty, [], null)
         ]);
 
         var text = report.Render("测试报告");

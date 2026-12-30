@@ -72,6 +72,8 @@ internal sealed class SandboxPathResolver
         return combined;
     }
 
-    private static bool IsInsideRoot(string path, string root) =>
-        PathSafety.IsInsideRoot(path, root);
+    private static bool IsInsideRoot(string path, string root)
+    {
+        return PathSafety.IsInsideRoot(path, root);
+    }
 }

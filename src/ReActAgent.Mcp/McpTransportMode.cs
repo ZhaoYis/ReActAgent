@@ -28,5 +28,5 @@ internal enum McpTransportMode
     /// <summary>
     /// 强制使用 Streamable HTTP 传输。
     /// </summary>
-    StreamableHttp = 4,
+    StreamableHttp = 4
 }

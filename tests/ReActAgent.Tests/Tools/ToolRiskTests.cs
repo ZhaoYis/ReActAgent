@@ -77,6 +77,8 @@ public sealed class ToolRiskTests
         tool.GetRisk(Call("http_request", """{"method":123}""")).Should().Be(ToolRisk.Mutating);
     }
 
-    private static ToolCall Call(string name, string arguments = "{}") =>
-        new() { Id = "c1", FunctionName = name, ArgumentsJson = arguments };
+    private static ToolCall Call(string name, string arguments = "{}")
+    {
+        return new ToolCall { Id = "c1", FunctionName = name, ArgumentsJson = arguments };
+    }
 }

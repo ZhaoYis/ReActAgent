@@ -123,5 +123,8 @@ public sealed class WriteFileTool : ToolBase<WriteFileParameters>, IToolRiskMeta
     /// </summary>
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>写文件恒为 <see cref="ToolRisk.Mutating"/>。</returns>
-    public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        return ToolRisk.Mutating;
+    }
 }

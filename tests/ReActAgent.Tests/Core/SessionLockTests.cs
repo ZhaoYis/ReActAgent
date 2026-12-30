@@ -1,8 +1,7 @@
 namespace ReActAgent.Tests.Core;
 
 using System.Diagnostics;
-
-using ReActAgent.Abstractions.Exceptions;
+using Abstractions.Exceptions;
 using ReActAgent.Core.Sessions;
 
 /// <summary>
@@ -14,13 +13,14 @@ public sealed class SessionLockTests
     public async Task GetLockPath_锁文件与会话文件同目录_命名规则稳定()
     {
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null, null, null);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null,
+            null, null);
 
         await store.SaveAsync(new AgentSession
         {
             SessionId = "locks",
             CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
 
         var sessionFile = Directory.GetFiles(sandbox.Root, "*.json").Single();
@@ -39,14 +39,14 @@ public sealed class SessionLockTests
             StoragePath = sandbox.Root,
             MaxSessionFileBytes = 1024 * 1024,
             TimeToLive = TimeSpan.Zero,
-            LockTimeout = TimeSpan.FromMilliseconds(300),
+            LockTimeout = TimeSpan.FromMilliseconds(300)
         }), null, null, null);
 
         await store.SaveAsync(new AgentSession
         {
             SessionId = "busy",
             CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
 
         var lockFile = Directory.GetFiles(sandbox.Root, "*.lock").Single();

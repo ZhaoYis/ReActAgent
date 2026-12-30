@@ -1,6 +1,6 @@
 namespace ReActAgent.Abstractions;
 
-using ReActAgent.Abstractions.Models;
+using Models;
 
 /// <summary>
 /// 抽象工具自报风险等级的可选接口。

@@ -102,7 +102,7 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
-            CreateNoWindow = true,
+            CreateNoWindow = true
         };
 
         foreach (var argument in arguments.Skip(1))
@@ -181,7 +181,7 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
         {
             throw new ToolExecutionException("后台执行需要任务登记表：宿主未注册 IJobRegistry。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -221,7 +221,7 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
                 ToolName = Name,
                 Description = command,
                 Status = JobStatus.Running,
-                StartedAt = DateTimeOffset.UtcNow,
+                StartedAt = DateTimeOffset.UtcNow
             }).ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -328,7 +328,7 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
         {
             if (!process.HasExited)
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill(true);
             }
         }
         catch (InvalidOperationException)
@@ -392,5 +392,8 @@ public sealed class ShellTool : ToolBase<ShellCommandParameters>, IToolRiskMetad
     /// </summary>
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>执行进程恒为 <see cref="ToolRisk.Dangerous"/>。</returns>
-    public ToolRisk GetRisk(ToolCall call) => ToolRisk.Dangerous;
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        return ToolRisk.Dangerous;
+    }
 }

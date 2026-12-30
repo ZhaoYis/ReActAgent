@@ -18,8 +18,10 @@ public static class McpToolRegistryFactory
     public static Task<McpToolRegistry> CreateAsync(
         McpOptions options,
         ILoggerFactory? loggerFactory = null,
-        CancellationToken ct = default) =>
-        CreateAsync(options, new SdkMcpClientFactory(), loggerFactory, ct);
+        CancellationToken ct = default)
+    {
+        return CreateAsync(options, new SdkMcpClientFactory(), loggerFactory, ct);
+    }
 
     /// <summary>
     /// 按配置与指定的客户端工厂创建并连接全部 MCP 服务器。

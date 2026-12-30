@@ -141,6 +141,8 @@ public static class OtlpTimestamp
     /// </summary>
     /// <param name="timestamp">时间点。</param>
     /// <returns>纳秒计数字符串。</returns>
-    public static string ToUnixNano(DateTimeOffset timestamp) =>
-        timestamp.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) + "000000";
+    public static string ToUnixNano(DateTimeOffset timestamp)
+    {
+        return timestamp.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) + "000000";
+    }
 }

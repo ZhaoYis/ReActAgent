@@ -70,5 +70,8 @@ public sealed class SseTraceSink : ITraceSink
     /// 写入一帧；通道已关闭时静默丢弃。
     /// </summary>
     /// <param name="frame">帧文本。</param>
-    private void TryWrite(string frame) => _channel.Writer.TryWrite(frame);
+    private void TryWrite(string frame)
+    {
+        _channel.Writer.TryWrite(frame);
+    }
 }

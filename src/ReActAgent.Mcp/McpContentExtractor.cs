@@ -78,10 +78,13 @@ internal static class McpContentExtractor
     /// <summary>
     /// 描述嵌入的资源内容。
     /// </summary>
-    private static string DescribeResource(ResourceContents resource) => resource switch
+    private static string DescribeResource(ResourceContents resource)
     {
-        TextResourceContents text => text.Text,
-        BlobResourceContents blob => $"[嵌入资源:{blob.MimeType}]",
-        _ => "[嵌入资源]",
-    };
+        return resource switch
+        {
+            TextResourceContents text => text.Text,
+            BlobResourceContents blob => $"[嵌入资源:{blob.MimeType}]",
+            _ => "[嵌入资源]"
+        };
+    }
 }

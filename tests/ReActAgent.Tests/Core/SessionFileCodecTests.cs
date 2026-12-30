@@ -1,8 +1,7 @@
 namespace ReActAgent.Tests.Core;
 
 using System.Text;
-using ReActAgent.Abstractions.Models;
-
+using Abstractions.Models;
 using ReActAgent.Core.Sessions;
 
 /// <summary>
@@ -28,8 +27,8 @@ public sealed class SessionFileCodecTests
             Options =
             [
                 new PendingInteractionOption { Value = "approve", Label = "允许" },
-                new PendingInteractionOption { Value = "reject", Label = "拒绝" },
-            ],
+                new PendingInteractionOption { Value = "reject", Label = "拒绝" }
+            ]
         };
         var session = new AgentSession
         {
@@ -39,9 +38,9 @@ public sealed class SessionFileCodecTests
             {
                 Id = "call-1",
                 FunctionName = "write_file",
-                ArgumentsJson = """{"path":"report.txt"}""",
+                ArgumentsJson = """{"path":"report.txt"}"""
             },
-            PendingInteraction = interaction,
+            PendingInteraction = interaction
         };
 
         var restored = codec.Deserialize(codec.Serialize(session));
@@ -53,9 +52,9 @@ public sealed class SessionFileCodecTests
     [Fact]
     public void TryReadSessionId_标识在文件头部_只读头部即可拿到()
     {
-        var content = BuildDocument("head-session", messageCount: 20000);
+        var content = BuildDocument("head-session", 20000);
 
-        using var stream = new HeadOnlyStream(Encoding.UTF8.GetBytes(content), limit: 4096);
+        using var stream = new HeadOnlyStream(Encoding.UTF8.GetBytes(content), 4096);
 
         var id = SessionFileCodec.TryReadSessionId(stream);
 
@@ -65,12 +64,12 @@ public sealed class SessionFileCodecTests
     [Fact]
     public void TryReadSessionId_标识超出读取缓冲_返回null交给回落路径()
     {
-        var content = BuildDocument("tail-session", messageCount: 20000);
+        var content = BuildDocument("tail-session", 20000);
 
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
 
         // 缓冲区刻意设得很小：头部读不到标识时应返回 null，而不是抛异常。
-        var id = SessionFileCodec.TryReadSessionId(stream, bufferSize: 16);
+        var id = SessionFileCodec.TryReadSessionId(stream, 16);
 
         id.Should().BeNull();
     }
@@ -94,7 +93,7 @@ public sealed class SessionFileCodecTests
     [Fact]
     public void TryReadSessionId_文本版本_与流版本结果一致()
     {
-        var content = BuildDocument("same-id", messageCount: 3);
+        var content = BuildDocument("same-id", 3);
 
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
 
@@ -116,7 +115,7 @@ public sealed class SessionFileCodecTests
                 $"{{\"role\":\"User\",\"content\":\"消息内容-{i}-填充填充填充填充填充\",\"toolCalls\":null,\"toolCallId\":null}}"));
 
         return $"{{\"version\":1,\"sessionId\":\"{sessionId}\",\"createdAt\":\"2026-01-01T00:00:00+00:00\","
-            + $"\"updatedAt\":\"2026-01-01T00:00:00+00:00\",\"messages\":[{messages}]}}";
+               + $"\"updatedAt\":\"2026-01-01T00:00:00+00:00\",\"messages\":[{messages}]}}";
     }
 
     /// <summary>
@@ -171,10 +170,19 @@ public sealed class SessionFileCodecTests
         {
         }
 
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            throw new NotSupportedException();
+        }
 
-        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void SetLength(long value)
+        {
+            throw new NotSupportedException();
+        }
 
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

@@ -1,9 +1,9 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions.Models;
+using Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Reasoning;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证规划与自检两个推理策略装饰器。
@@ -39,7 +39,7 @@ public sealed class ReasoningDecoratorTests
         {
             ChatMessage.User("做点事"),
             ChatMessage.Assistant($"{PlanAndExecuteStrategy.PlanMarker}\n1. 收集资料\n2. 写报告"),
-            ChatMessage.Assistant("正在执行第一步", [new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" }]),
+            ChatMessage.Assistant("正在执行第一步", [new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" }])
         };
 
         await strategy.NextStepAsync(new ReasoningContext { Messages = messages });
@@ -63,7 +63,7 @@ public sealed class ReasoningDecoratorTests
         {
             ChatMessage.User("做点事"),
             ChatMessage.Assistant($"{PlanAndExecuteStrategy.PlanMarker}\n1. 收集资料"),
-            ChatMessage.Assistant("正在执行第一步", [new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" }]),
+            ChatMessage.Assistant("正在执行第一步", [new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" }])
         };
 
         await strategy.NextStepAsync(new ReasoningContext { Messages = messages });
@@ -244,7 +244,7 @@ public sealed class ReasoningDecoratorTests
         return new ReasoningStrategyFactory(
             [
                 new NativeToolCallStrategy(model, accessor),
-                new TextualReasoningStrategy(model, accessor),
+                new TextualReasoningStrategy(model, accessor)
             ],
             accessor,
             model,
@@ -262,13 +262,18 @@ public sealed class ReasoningDecoratorTests
         /// 使用给定的原生工具调用能力初始化提供方。
         /// </summary>
         /// <param name="supportsNativeToolCalls">是否支持原生工具调用。</param>
-        public StubModelProvider(bool supportsNativeToolCalls) =>
+        public StubModelProvider(bool supportsNativeToolCalls)
+        {
             _supportsNativeToolCalls = supportsNativeToolCalls;
+        }
 
         /// <inheritdoc/>
         public bool SupportsNativeToolCalls => _supportsNativeToolCalls;
 
         /// <inheritdoc/>
-        public IChatModel CreateChatModel(ModelProfile profile) => throw new NotSupportedException();
+        public IChatModel CreateChatModel(ModelProfile profile)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

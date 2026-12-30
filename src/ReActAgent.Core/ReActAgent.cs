@@ -8,6 +8,7 @@ using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Resilience;
 using ReActAgent.Core.Termination;
+
 namespace ReActAgent.Core;
 
 /// <summary>
@@ -93,8 +94,10 @@ public sealed class ReActAgent : AgentBase
     /// <exception cref="MaxIterationsExceededException">达到迭代上限仍未产出最终答案时抛出。</exception>
     /// <exception cref="ModelInvocationException">模型调用失败且重试耗尽时抛出。</exception>
     /// <exception cref="AgentTimeoutException">任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算时抛出。</exception>
-    public override Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default) =>
-        ExecuteTaskAsync(sessionId: null, userInput, ExecuteLoopAsync, ct);
+    public override Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default)
+    {
+        return ExecuteTaskAsync(null, userInput, ExecuteLoopAsync, ct);
+    }
 
     /// <summary>
     /// 在既有会话中继续执行一次 ReAct 任务，模型可利用历史上下文。
@@ -106,8 +109,10 @@ public sealed class ReActAgent : AgentBase
     /// <exception cref="MaxIterationsExceededException">达到迭代上限仍未产出最终答案时抛出。</exception>
     /// <exception cref="ModelInvocationException">模型调用失败且重试耗尽时抛出。</exception>
     /// <exception cref="AgentTimeoutException">任务超出 <see cref="AgentOptions.TaskTimeout"/> 时间预算时抛出。</exception>
-    public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
-        ExecuteTaskAsync(sessionId, userInput, ExecuteLoopAsync, ct);
+    public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default)
+    {
+        return ExecuteTaskAsync(sessionId, userInput, ExecuteLoopAsync, ct);
+    }
 
     /// <summary>
     /// 按用户提交的结构化决定恢复挂起会话。
@@ -119,8 +124,10 @@ public sealed class ReActAgent : AgentBase
     public override Task<AgentResult> ResumeWithDecisionAsync(
         string sessionId,
         PendingInteractionDecision decision,
-        CancellationToken ct = default) =>
-        ExecuteTaskAsync(sessionId, decision.Value, ExecuteLoopAsync, ct, decision);
+        CancellationToken ct = default)
+    {
+        return ExecuteTaskAsync(sessionId, decision.Value, ExecuteLoopAsync, ct, decision);
+    }
 
     private async Task<AgentResult> ExecuteLoopAsync(AgentRunContext scope, CancellationToken token)
     {
@@ -138,7 +145,7 @@ public sealed class ReActAgent : AgentBase
         EmitEvent(new TraceEvent
         {
             Type = TraceEventType.TurnStart,
-            Timestamp = turnStartedAt,
+            Timestamp = turnStartedAt
         });
 
         if (scope.ResumedPendingInteraction?.Kind == PendingInteractionKind.Approval
@@ -148,7 +155,7 @@ public sealed class ReActAgent : AgentBase
                 ? await _executor.ExecuteApprovedAsync(approvedCall, sessionId!, token).ConfigureAwait(false)
                 : ToolResult.Failure(approvedCall.Id, $"用户拒绝执行工具 {approvedCall.FunctionName}。") with
                 {
-                    ErrorName = ToolErrorNames.DeniedByApproval,
+                    ErrorName = ToolErrorNames.DeniedByApproval
                 };
 
             AppendObservations(0, [approvedCall], [result], scope, steps);
@@ -177,7 +184,7 @@ public sealed class ReActAgent : AgentBase
                     Messages = messages,
                     HasToolCalls = false,
                     HasFinalAnswer = true,
-                    ConsecutiveErrors = consecutiveErrors,
+                    ConsecutiveErrors = consecutiveErrors
                 });
 
                 var finalReason = finalDecision.ShouldTerminate
@@ -248,7 +255,7 @@ public sealed class ReActAgent : AgentBase
                     EstimatedCost = CostEstimator?.Estimate(suspendedUsage, modelName),
                     State = AgentRunState.Suspended,
                     PendingQuestion = interaction.Prompt,
-                    PendingInteraction = interaction,
+                    PendingInteraction = interaction
                 };
             }
 
@@ -261,7 +268,7 @@ public sealed class ReActAgent : AgentBase
                 Iteration = iteration + 1,
                 Messages = messages,
                 HasToolCalls = true,
-                ConsecutiveErrors = consecutiveErrors,
+                ConsecutiveErrors = consecutiveErrors
             });
 
             if (decision.ShouldTerminate)
@@ -317,12 +324,14 @@ public sealed class ReActAgent : AgentBase
                 emittedDelta = true;
                 Trace.OnContentDelta(delta);
                 return Task.CompletedTask;
-            },
+            }
         };
 
-        bool ShouldRetry(Exception exception) =>
-            !emittedDelta &&
-            exception is ModelInvocationException { StatusCode: null or 429 or >= 500 };
+        bool ShouldRetry(Exception exception)
+        {
+            return !emittedDelta &&
+                   exception is ModelInvocationException { StatusCode: null or 429 or >= 500 };
+        }
 
         return await ExecuteWithRetryAsync(
             async token =>
@@ -382,8 +391,10 @@ public sealed class ReActAgent : AgentBase
     /// </summary>
     /// <param name="content">完整观测内容。</param>
     /// <returns>占位说明文本。</returns>
-    private static string DescribeTransient(string content) =>
-        $"（临时观测未写入会话历史，共 {content.Length} 字符；如需再次查看请重新调用该工具。）";
+    private static string DescribeTransient(string content)
+    {
+        return $"（临时观测未写入会话历史，共 {content.Length} 字符；如需再次查看请重新调用该工具。）";
+    }
 
     /// <summary>
     /// 找出本轮中等待用户处理的工具调用。
@@ -407,7 +418,7 @@ public sealed class ReActAgent : AgentBase
                 ToolErrorNames.UserInputRequired when result.PendingOptions.Count > 0 => PendingInteractionKind.Choice,
                 ToolErrorNames.UserInputRequired => PendingInteractionKind.Question,
                 ToolErrorNames.ApprovalRequired => PendingInteractionKind.Approval,
-                _ => (PendingInteractionKind?)null,
+                _ => (PendingInteractionKind?)null
             };
 
             if (kind is null)
@@ -422,7 +433,7 @@ public sealed class ReActAgent : AgentBase
                 ? new[]
                 {
                     new PendingInteractionOption { Value = "approve", Label = "允许执行" },
-                    new PendingInteractionOption { Value = "reject", Label = "拒绝" },
+                    new PendingInteractionOption { Value = "reject", Label = "拒绝" }
                 }
                 : result.PendingOptions;
             var prompt = kind == PendingInteractionKind.Approval
@@ -437,7 +448,7 @@ public sealed class ReActAgent : AgentBase
                 Prompt = prompt,
                 Options = options,
                 ToolName = kind == PendingInteractionKind.Approval ? call.FunctionName : null,
-                ArgumentsJson = kind == PendingInteractionKind.Approval ? call.ArgumentsJson : null,
+                ArgumentsJson = kind == PendingInteractionKind.Approval ? call.ArgumentsJson : null
             };
             return true;
         }
@@ -447,7 +458,7 @@ public sealed class ReActAgent : AgentBase
         {
             Id = string.Empty,
             Kind = PendingInteractionKind.Question,
-            Prompt = string.Empty,
+            Prompt = string.Empty
         };
         return false;
     }
@@ -474,7 +485,7 @@ public sealed class ReActAgent : AgentBase
             CompletedAt = completedAt,
             Duration = step.Elapsed ?? completedAt - startedAt,
             Elapsed = step.Elapsed ?? completedAt - startedAt,
-            TimeToFirstToken = step.TimeToFirstToken,
+            TimeToFirstToken = step.TimeToFirstToken
         };
 
         steps.Add(traceStep);
@@ -503,7 +514,7 @@ public sealed class ReActAgent : AgentBase
             Name = step.ModelName,
             DurationMs = elapsed.TotalMilliseconds,
             TimeToFirstTokenMs = step.TimeToFirstToken?.TotalMilliseconds,
-            Usage = step.Usage,
+            Usage = step.Usage
         });
     }
 
@@ -523,7 +534,7 @@ public sealed class ReActAgent : AgentBase
 
                 // 行动阶段记录本次工具调用及其参数。
                 ToolCalls = [call],
-                StartedAt = dispatchedAt,
+                StartedAt = dispatchedAt
             };
 
             steps.Add(traceStep);
@@ -536,7 +547,7 @@ public sealed class ReActAgent : AgentBase
                 Iteration = iteration,
                 Name = call.FunctionName,
                 ToolCallId = call.Id,
-                ArgumentsJson = call.ArgumentsJson,
+                ArgumentsJson = call.ArgumentsJson
             });
         }
     }
@@ -597,7 +608,7 @@ public sealed class ReActAgent : AgentBase
                 Duration = result.Duration,
                 Elapsed = result.Duration ?? TimeSpan.Zero,
                 IsTruncated = result.IsTruncated,
-                OutputLength = result.OutputLength,
+                OutputLength = result.OutputLength
             };
 
             steps.Add(traceStep);
@@ -615,7 +626,7 @@ public sealed class ReActAgent : AgentBase
                 ErrorName = result.ErrorName,
                 DurationMs = result.Duration?.TotalMilliseconds,
                 IsTruncated = result.IsTruncated,
-                OutputLength = result.OutputLength,
+                OutputLength = result.OutputLength
             });
 
             if (!result.IsError)
@@ -662,7 +673,7 @@ public sealed class ReActAgent : AgentBase
             Elapsed = completedAt - startedAt,
             Usage = totalUsage,
             TerminationReason = terminationReason,
-            EstimatedCost = estimatedCost,
+            EstimatedCost = estimatedCost
         };
 
         steps.Add(traceStep);
@@ -678,7 +689,7 @@ public sealed class ReActAgent : AgentBase
             FinalAnswer = safeContent,
             Usage = totalUsage,
             EstimatedCost = estimatedCost,
-            DurationMs = (completedAt - startedAt).TotalMilliseconds,
+            DurationMs = (completedAt - startedAt).TotalMilliseconds
         });
 
         await CommitSessionAsync(scope, ct).ConfigureAwait(false);

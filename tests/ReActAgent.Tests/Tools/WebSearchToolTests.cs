@@ -1,9 +1,9 @@
 namespace ReActAgent.Tests.Tools;
 
 using System.Text;
-using ReActAgent.Abstractions.Exceptions;
-using ReActAgent.Abstractions.Models;
-using ReActAgent.Tests.Fakes;
+using Abstractions.Exceptions;
+using Abstractions.Models;
+using Fakes;
 using ReActAgent.Tools.BuiltIn;
 using ReActAgent.Tools.Options;
 
@@ -17,9 +17,9 @@ public sealed class WebSearchToolTests
     {
         var handler = new StubHttpMessageHandler();
         handler.EnqueueJson("""
-            {"results":[{"title":"标题一","url":"https://example.com/1","content":"摘要一"},
-                        {"title":"标题二","url":"https://example.com/2","content":"摘要二"}]}
-            """);
+                            {"results":[{"title":"标题一","url":"https://example.com/1","content":"摘要一"},
+                                        {"title":"标题二","url":"https://example.com/2","content":"摘要二"}]}
+                            """);
 
         using var client = new HttpClient(handler);
         var tool = CreateTool(client, "https://search.example.com/search");
@@ -179,8 +179,8 @@ public sealed class WebSearchToolTests
     public void 解析器_超过上限_只返回指定条数()
     {
         var json = """
-            {"results":[{"title":"一","url":"https://a"},{"title":"二","url":"https://b"},{"title":"三","url":"https://c"}]}
-            """;
+                   {"results":[{"title":"一","url":"https://a"},{"title":"二","url":"https://b"},{"title":"三","url":"https://c"}]}
+                   """;
 
         SearchResponseParser.Parse(json, 2).Should().HaveCount(2);
     }
@@ -201,12 +201,15 @@ public sealed class WebSearchToolTests
     /// </summary>
     /// <param name="query">查询关键词。</param>
     /// <returns>工具调用。</returns>
-    private static ToolCall Call(string query) => new()
+    private static ToolCall Call(string query)
     {
-        Id = "c1",
-        FunctionName = "web_search",
-        ArgumentsJson = $"{{\"query\":\"{query}\"}}",
-    };
+        return new ToolCall
+        {
+            Id = "c1",
+            FunctionName = "web_search",
+            ArgumentsJson = $"{{\"query\":\"{query}\"}}"
+        };
+    }
 
     /// <summary>
     /// 构造带白名单的工具配置。
@@ -227,6 +230,8 @@ public sealed class WebSearchToolTests
     /// <param name="client">HTTP 客户端。</param>
     /// <param name="endpoint">搜索端点。</param>
     /// <returns>工具实例。</returns>
-    private static WebSearchTool CreateTool(HttpClient client, string endpoint) =>
-        new(Options.Create(CreateOptions(endpoint)), client);
+    private static WebSearchTool CreateTool(HttpClient client, string endpoint)
+    {
+        return new WebSearchTool(Options.Create(CreateOptions(endpoint)), client);
+    }
 }

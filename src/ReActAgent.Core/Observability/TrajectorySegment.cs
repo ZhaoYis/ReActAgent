@@ -30,7 +30,7 @@ public enum TrajectorySegmentKind
     /// <summary>
     /// 一个错误标记。
     /// </summary>
-    Error = 4,
+    Error = 4
 }
 
 /// <summary>

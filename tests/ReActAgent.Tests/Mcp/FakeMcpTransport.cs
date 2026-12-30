@@ -50,19 +50,27 @@ public sealed class FakeMcpTransport : IClientTransport
     /// </summary>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步连接操作的任务。</returns>
-    public Task<ITransport> ConnectAsync(CancellationToken ct = default) =>
-        Task.FromResult<ITransport>(new FakeSession(this));
+    public Task<ITransport> ConnectAsync(CancellationToken ct = default)
+    {
+        return Task.FromResult<ITransport>(new FakeSession(this));
+    }
 
     /// <summary>
     /// 关闭入站通道，模拟服务端断开连接。
     /// </summary>
-    public void Close() => _inbound.Writer.TryComplete();
+    public void Close()
+    {
+        _inbound.Writer.TryComplete();
+    }
 
     private sealed class FakeSession : ITransport
     {
         private readonly FakeMcpTransport _owner;
 
-        public FakeSession(FakeMcpTransport owner) => _owner = owner;
+        public FakeSession(FakeMcpTransport owner)
+        {
+            _owner = owner;
+        }
 
         public string? SessionId => null;
 
@@ -85,7 +93,7 @@ public sealed class FakeMcpTransport : IClientTransport
                 ? new JsonRpcError
                 {
                     Id = request.Id,
-                    Error = new JsonRpcErrorDetail { Code = -32601, Message = $"方法 {request.Method} 不被支持。" },
+                    Error = new JsonRpcErrorDetail { Code = -32601, Message = $"方法 {request.Method} 不被支持。" }
                 }
                 : new JsonRpcResponse { Id = request.Id, Result = result };
 
@@ -105,31 +113,35 @@ public sealed class FakeMcpTransport : IClientTransport
     /// </summary>
     /// <param name="protocolVersion">服务端协商出的协议版本。</param>
     /// <returns>初始化结果节点。</returns>
-    public static JsonNode InitializeResult(string protocolVersion = "2025-11-25") =>
-        new JsonObject
+    public static JsonNode InitializeResult(string protocolVersion = "2025-11-25")
+    {
+        return new JsonObject
         {
             ["protocolVersion"] = protocolVersion,
             ["capabilities"] = new JsonObject
             {
-                ["tools"] = new JsonObject { ["listChanged"] = false },
+                ["tools"] = new JsonObject { ["listChanged"] = false }
             },
             ["serverInfo"] = new JsonObject
             {
                 ["name"] = "fake-server",
-                ["version"] = "1.0.0",
-            },
+                ["version"] = "1.0.0"
+            }
         };
+    }
 
     /// <summary>
     /// 构造一个工具清单结果。
     /// </summary>
     /// <param name="tools">工具定义节点数组。</param>
     /// <returns>工具清单结果节点。</returns>
-    public static JsonNode ToolsResult(params JsonObject[] tools) =>
-        new JsonObject
+    public static JsonNode ToolsResult(params JsonObject[] tools)
+    {
+        return new JsonObject
         {
-            ["tools"] = new JsonArray(tools.Select(tool => (JsonNode)tool).ToArray()),
+            ["tools"] = new JsonArray(tools.Select(tool => (JsonNode)tool).ToArray())
         };
+    }
 
     /// <summary>
     /// 构造一个工具定义。
@@ -137,8 +149,9 @@ public sealed class FakeMcpTransport : IClientTransport
     /// <param name="name">工具名。</param>
     /// <param name="description">工具说明。</param>
     /// <returns>工具定义节点。</returns>
-    public static JsonObject Tool(string name, string description = "说明") =>
-        new JsonObject
+    public static JsonObject Tool(string name, string description = "说明")
+    {
+        return new JsonObject
         {
             ["name"] = name,
             ["description"] = description,
@@ -147,10 +160,11 @@ public sealed class FakeMcpTransport : IClientTransport
                 ["type"] = "object",
                 ["properties"] = new JsonObject
                 {
-                    ["text"] = new JsonObject { ["type"] = "string" },
-                },
-            },
+                    ["text"] = new JsonObject { ["type"] = "string" }
+                }
+            }
         };
+    }
 
     /// <summary>
     /// 构造一个文本工具结果。
@@ -158,17 +172,19 @@ public sealed class FakeMcpTransport : IClientTransport
     /// <param name="text">文本内容。</param>
     /// <param name="isError">是否标记为失败。</param>
     /// <returns>工具结果节点。</returns>
-    public static JsonNode TextResult(string text, bool isError = false) =>
-        new JsonObject
+    public static JsonNode TextResult(string text, bool isError = false)
+    {
+        return new JsonObject
         {
             ["content"] = new JsonArray
             {
                 new JsonObject
                 {
                     ["type"] = "text",
-                    ["text"] = text,
-                },
+                    ["text"] = text
+                }
             },
-            ["isError"] = isError,
+            ["isError"] = isError
         };
+    }
 }

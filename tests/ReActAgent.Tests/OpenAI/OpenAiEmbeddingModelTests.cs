@@ -14,14 +14,14 @@ public sealed class OpenAiEmbeddingModelTests
     public async Task EmbedAsync_正常响应_按index顺序返回向量()
     {
         var handler = new StubHttpMessageHandler().EnqueueJson("""
-            {
-              "model": "text-embedding-test",
-              "data": [
-                { "index": 1, "embedding": [0.3, 0.4] },
-                { "index": 0, "embedding": [0.1, 0.2] }
-              ]
-            }
-            """);
+                                                               {
+                                                                 "model": "text-embedding-test",
+                                                                 "data": [
+                                                                   { "index": 1, "embedding": [0.3, 0.4] },
+                                                                   { "index": 0, "embedding": [0.1, 0.2] }
+                                                                 ]
+                                                               }
+                                                               """);
 
         var model = CreateModel(handler);
         var vectors = await model.EmbedAsync(["甲", "乙"]);
@@ -74,8 +74,8 @@ public sealed class OpenAiEmbeddingModelTests
     public async Task EmbedAsync_向量数量与输入不一致_抛出协议异常()
     {
         var handler = new StubHttpMessageHandler().EnqueueJson("""
-            { "data": [ { "index": 0, "embedding": [0.1] } ] }
-            """);
+                                                               { "data": [ { "index": 0, "embedding": [0.1] } ] }
+                                                               """);
 
         var model = CreateModel(handler);
 
@@ -84,13 +84,15 @@ public sealed class OpenAiEmbeddingModelTests
         await act.Should().ThrowAsync<ProtocolException>();
     }
 
-    private static OpenAiEmbeddingModel CreateModel(StubHttpMessageHandler handler) =>
-        new(
+    private static OpenAiEmbeddingModel CreateModel(StubHttpMessageHandler handler)
+    {
+        return new OpenAiEmbeddingModel(
             new StubHttpClientFactory(new HttpClient(handler)),
             Options.Create(new OpenAiEmbeddingOptions
             {
                 BaseUrl = "https://example.test/v1",
                 ApiKey = "test-key",
-                Model = "text-embedding-test",
+                Model = "text-embedding-test"
             }));
+    }
 }

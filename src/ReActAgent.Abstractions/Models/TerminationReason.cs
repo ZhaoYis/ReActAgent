@@ -18,5 +18,5 @@ public enum TerminationReason
     ConsecutiveErrors = 3,
 
     /// <summary>收到外部取消信号。</summary>
-    ExternalSignal = 4,
+    ExternalSignal = 4
 }

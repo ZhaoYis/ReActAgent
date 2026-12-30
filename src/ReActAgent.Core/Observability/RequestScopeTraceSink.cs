@@ -53,7 +53,10 @@ public sealed class RequestScopeTraceSink : IRequestTraceSink
     /// <summary>
     /// 摘除当前挂载的出口；未挂载时不做任何事。
     /// </summary>
-    public void Detach() => Interlocked.Exchange(ref _attached, null);
+    public void Detach()
+    {
+        Interlocked.Exchange(ref _attached, null);
+    }
 
     /// <summary>
     /// 把一个轨迹步骤转发给全局出口与当前挂载的出口。

@@ -42,7 +42,7 @@ public sealed class TempSandbox : IDisposable
         {
             if (Directory.Exists(Root))
             {
-                Directory.Delete(Root, recursive: true);
+                Directory.Delete(Root, true);
             }
         }
         catch (IOException)

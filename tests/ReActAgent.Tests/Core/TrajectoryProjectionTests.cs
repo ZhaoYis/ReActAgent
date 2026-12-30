@@ -20,8 +20,8 @@ public sealed class TrajectoryProjectionTests
                 Timestamp = start,
                 Name = "gpt-test",
                 DurationMs = 500,
-                TimeToFirstTokenMs = 120,
-            },
+                TimeToFirstTokenMs = 120
+            }
         ]);
 
         var segment = segments.Should().ContainSingle().Subject;
@@ -47,7 +47,7 @@ public sealed class TrajectoryProjectionTests
                 Name = "read_file",
                 ToolCallId = "call_1",
                 ArgumentsJson = "{}",
-                AgentName = "main",
+                AgentName = "main"
             },
             new TraceEvent
             {
@@ -56,7 +56,7 @@ public sealed class TrajectoryProjectionTests
                 Name = "web_search",
                 ToolCallId = "call_1",
                 ArgumentsJson = "{}",
-                AgentName = "researcher",
+                AgentName = "researcher"
             },
             new TraceEvent
             {
@@ -66,7 +66,7 @@ public sealed class TrajectoryProjectionTests
                 ToolCallId = "call_1",
                 Observation = "本执行体的内容",
                 DurationMs = 20,
-                AgentName = "main",
+                AgentName = "main"
             },
             new TraceEvent
             {
@@ -76,8 +76,8 @@ public sealed class TrajectoryProjectionTests
                 ToolCallId = "call_1",
                 Observation = "另一执行体的内容",
                 DurationMs = 20,
-                AgentName = "researcher",
-            },
+                AgentName = "researcher"
+            }
         ]);
 
         segments.Should().HaveCount(2);
@@ -103,8 +103,8 @@ public sealed class TrajectoryProjectionTests
                 Timestamp = start,
                 Name = "gpt-test",
                 DurationMs = 100,
-                AgentName = "researcher",
-            },
+                AgentName = "researcher"
+            }
         ]);
 
         segments.Should().ContainSingle().Which.AgentName.Should().Be("researcher");
@@ -122,7 +122,7 @@ public sealed class TrajectoryProjectionTests
                 Timestamp = start,
                 Name = "read_file",
                 ToolCallId = "call_1",
-                ArgumentsJson = "{}",
+                ArgumentsJson = "{}"
             },
             new TraceEvent
             {
@@ -131,8 +131,8 @@ public sealed class TrajectoryProjectionTests
                 Name = "read_file",
                 ToolCallId = "call_1",
                 Observation = "内容",
-                DurationMs = 30,
-            },
+                DurationMs = 30
+            }
         ]);
 
         var segment = segments.Should().ContainSingle().Subject;
@@ -151,8 +151,8 @@ public sealed class TrajectoryProjectionTests
                 Type = TraceEventType.ToolCall,
                 Timestamp = DateTimeOffset.UtcNow,
                 Name = "read_file",
-                ToolCallId = "call_1",
-            },
+                ToolCallId = "call_1"
+            }
         ]);
 
         var segment = segments.Should().ContainSingle().Subject;
@@ -169,8 +169,8 @@ public sealed class TrajectoryProjectionTests
                 Type = TraceEventType.ModelRetry,
                 Timestamp = DateTimeOffset.UtcNow,
                 ErrorName = "model_rate_limited",
-                DurationMs = 1000,
-            },
+                DurationMs = 1000
+            }
         ]);
 
         var segment = segments.Should().ContainSingle().Subject;
@@ -186,7 +186,7 @@ public sealed class TrajectoryProjectionTests
 
         var segments = TrajectoryProjection.Project([
             new TraceEvent { Type = TraceEventType.ModelCall, Timestamp = start.AddMilliseconds(100) },
-            new TraceEvent { Type = TraceEventType.ToolCall, Timestamp = start, Name = "t" },
+            new TraceEvent { Type = TraceEventType.ToolCall, Timestamp = start, Name = "t" }
         ]);
 
         segments.Should().HaveCount(2);
@@ -212,15 +212,15 @@ public sealed class TrajectoryProjectionTests
             {
                 Type = TraceEventType.ToolCall,
                 Timestamp = start,
-                Name = "read_file",
+                Name = "read_file"
             },
             new TraceEvent
             {
                 Type = TraceEventType.ToolResult,
                 Timestamp = start.AddMilliseconds(30),
                 Name = "read_file",
-                Observation = "内容",
-            },
+                Observation = "内容"
+            }
         ]);
 
         // 没有调用标识就无法配对：调用与结果各自成段，信息不丢失。

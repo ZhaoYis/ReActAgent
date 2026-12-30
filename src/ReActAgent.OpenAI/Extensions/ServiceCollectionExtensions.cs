@@ -33,7 +33,7 @@ public static class ServiceCollectionExtensions
 
         services.AddHttpClient(OpenAiChatModel.HttpClientName, (provider, client) =>
         {
-            OpenAiOptions options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
+            var options = provider.GetRequiredService<IOptions<OpenAiOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });
@@ -71,7 +71,7 @@ public static class ServiceCollectionExtensions
 
         services.AddHttpClient(OpenAiEmbeddingModel.HttpClientName, (provider, client) =>
         {
-            OpenAiEmbeddingOptions options = provider.GetRequiredService<IOptions<OpenAiEmbeddingOptions>>().Value;
+            var options = provider.GetRequiredService<IOptions<OpenAiEmbeddingOptions>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });

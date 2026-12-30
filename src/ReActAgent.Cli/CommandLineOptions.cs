@@ -122,7 +122,7 @@ public sealed class CommandLineOptions
             Model = model,
             BaseUrl = baseUrl,
             NoStream = noStream,
-            ListTools = listTools,
+            ListTools = listTools
         };
     }
 

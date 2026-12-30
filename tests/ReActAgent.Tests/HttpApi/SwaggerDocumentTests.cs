@@ -3,7 +3,7 @@ namespace ReActAgent.Tests.HttpApi;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Hosting;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证 Swagger 文档与 UI 的挂载条件。

@@ -11,12 +11,14 @@ public sealed class ModelTests
     [Fact]
     public void ChatMessage_Assistant携带工具调用_集合对外只读()
     {
-        var message = ChatMessage.Assistant("调用工具", [new ToolCall
-        {
-            Id = "call_1",
-            FunctionName = "calculator",
-            ArgumentsJson = "{}",
-        }]);
+        var message = ChatMessage.Assistant("调用工具", [
+            new ToolCall
+            {
+                Id = "call_1",
+                FunctionName = "calculator",
+                ArgumentsJson = "{}"
+            }
+        ]);
 
         message.ToolCalls.Should().BeAssignableTo<IReadOnlyList<ToolCall>>();
         message.ToolCalls.Should().HaveCount(1);
@@ -25,7 +27,7 @@ public sealed class ModelTests
         {
             Id = "call_2",
             FunctionName = "other",
-            ArgumentsJson = "{}",
+            ArgumentsJson = "{}"
         });
 
         act.Should().Throw<NotSupportedException>();
@@ -78,7 +80,7 @@ public sealed class ModelTests
         var session = new AgentSession
         {
             SessionId = "s1",
-            Messages = [ChatMessage.User("你好")],
+            Messages = [ChatMessage.User("你好")]
         };
 
         session.Messages.Should().BeAssignableTo<IReadOnlyList<ChatMessage>>();
@@ -99,8 +101,8 @@ public sealed class ModelTests
             ExtraBody = new Dictionary<string, JsonElement>
             {
                 ["reasoning_content"] = extra.RootElement.GetProperty("reasoning_content"),
-                ["vendor_flag"] = extra.RootElement.GetProperty("vendor_flag"),
-            },
+                ["vendor_flag"] = extra.RootElement.GetProperty("vendor_flag")
+            }
         };
 
         request.ExtraBody.Should().HaveCount(2);
@@ -124,7 +126,7 @@ public sealed class ModelTests
         var result = new AgentResult
         {
             Content = "答案",
-            Steps = [new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer }],
+            Steps = [new AgentStep { Iteration = 1, Phase = AgentStepPhase.FinalAnswer }]
         };
 
         result.Steps.Should().BeAssignableTo<IReadOnlyList<AgentStep>>();
@@ -142,8 +144,8 @@ public sealed class ModelTests
             ToolCallDeltas =
             [
                 new ToolCallDelta { Index = 0, ArgumentsDelta = "{\"a\":" },
-                new ToolCallDelta { Index = 0, ArgumentsDelta = "1}" },
-            ],
+                new ToolCallDelta { Index = 0, ArgumentsDelta = "1}" }
+            ]
         };
 
         chunk.ToolCallDeltas.Should().HaveCount(2);
@@ -177,7 +179,7 @@ public sealed class ModelTests
         var traceEvent = new TraceEvent
         {
             Type = TraceEventType.TurnStart,
-            Timestamp = DateTimeOffset.UtcNow,
+            Timestamp = DateTimeOffset.UtcNow
         };
 
         step.AgentName.Should().BeNull();
@@ -192,7 +194,7 @@ public sealed class ModelTests
         {
             Type = TraceEventType.TurnStart,
             Timestamp = DateTimeOffset.UtcNow,
-            AgentName = "researcher",
+            AgentName = "researcher"
         };
 
         step.AgentName.Should().Be("researcher");
@@ -220,7 +222,7 @@ public sealed class ModelTests
             TotalTokens = 15,
             CacheReadTokens = 3,
             CacheWriteTokens = 2,
-            ReasoningTokens = 1,
+            ReasoningTokens = 1
         };
 
         usage.CacheReadTokens.Should().Be(3);

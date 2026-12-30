@@ -14,7 +14,7 @@ public sealed class AgentCostTests
         var model = new ScriptedChatModel().Enqueue(new ChatResponse { Content = "回答", Model = "gpt-4o-mini" });
         var estimator = new CostEstimator(TestAgentFactory.Pricing(new Dictionary<string, ModelPrice>
         {
-            ["gpt-4o-mini"] = new ModelPrice { InputPerMillion = 1.00m, OutputPerMillion = 2.00m },
+            ["gpt-4o-mini"] = new() { InputPerMillion = 1.00m, OutputPerMillion = 2.00m }
         }));
 
         var agent = TestAgentFactory.Create(

@@ -41,8 +41,10 @@ public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
     /// <param name="options">
     /// 工具配置；提供追问开关。为 <see langword="null"/> 时沿用默认配置。
     /// </param>
-    public AskUserTool(IOptions<ToolOptions>? options = null) =>
+    public AskUserTool(IOptions<ToolOptions>? options = null)
+    {
         _options = options?.Value ?? new ToolOptions();
+    }
 
     /// <summary>
     /// 获取工具当前是否可用。
@@ -74,7 +76,10 @@ public sealed class AskUserTool : ToolBase<AskUserParameters>, IToolRiskMetadata
     /// 声明为只读是必要的：未声明风险等级的工具一律按有副作用处理，
     /// 会被拦在人工确认环节——而提问本身正是要等人回答。
     /// </remarks>
-    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        return ToolRisk.ReadOnly;
+    }
 
     /// <summary>
     /// 抛出需要人工输入的异常，交由 Agent 进入挂起状态。

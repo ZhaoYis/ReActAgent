@@ -1,4 +1,5 @@
 using ReActAgent.Abstractions.Models;
+
 namespace ReActAgent.Core.Observability;
 
 /// <summary>
@@ -61,57 +62,73 @@ public static class TrajectoryProjection
             .ToArray();
     }
 
-    private static TrajectorySegment ModelSegment(TraceEvent traceEvent) => new()
+    private static TrajectorySegment ModelSegment(TraceEvent traceEvent)
     {
-        Kind = TrajectorySegmentKind.Model,
-        Index = 0,
-        StartedAt = traceEvent.Timestamp,
-        CompletedAt = traceEvent.DurationMs is null ? null : traceEvent.Timestamp.AddMilliseconds(traceEvent.DurationMs.Value),
-        Duration = traceEvent.DurationMs is null ? null : TimeSpan.FromMilliseconds(traceEvent.DurationMs.Value),
-        TimeToFirstToken = traceEvent.TimeToFirstTokenMs is null
-            ? null
-            : TimeSpan.FromMilliseconds(traceEvent.TimeToFirstTokenMs.Value),
-        Label = traceEvent.Name,
-        Usage = traceEvent.Usage,
-        Iteration = traceEvent.Iteration,
-        AgentName = traceEvent.AgentName,
-    };
+        return new TrajectorySegment
+        {
+            Kind = TrajectorySegmentKind.Model,
+            Index = 0,
+            StartedAt = traceEvent.Timestamp,
+            CompletedAt = traceEvent.DurationMs is null
+                ? null
+                : traceEvent.Timestamp.AddMilliseconds(traceEvent.DurationMs.Value),
+            Duration = traceEvent.DurationMs is null ? null : TimeSpan.FromMilliseconds(traceEvent.DurationMs.Value),
+            TimeToFirstToken = traceEvent.TimeToFirstTokenMs is null
+                ? null
+                : TimeSpan.FromMilliseconds(traceEvent.TimeToFirstTokenMs.Value),
+            Label = traceEvent.Name,
+            Usage = traceEvent.Usage,
+            Iteration = traceEvent.Iteration,
+            AgentName = traceEvent.AgentName
+        };
+    }
 
-    private static TrajectorySegment ToolSegment(TraceEvent traceEvent) => new()
+    private static TrajectorySegment ToolSegment(TraceEvent traceEvent)
     {
-        Kind = TrajectorySegmentKind.Tool,
-        Index = 0,
-        StartedAt = traceEvent.Timestamp,
-        Label = traceEvent.Name,
-        Detail = traceEvent.ArgumentsJson,
-        Iteration = traceEvent.Iteration,
-        AgentName = traceEvent.AgentName,
-    };
+        return new TrajectorySegment
+        {
+            Kind = TrajectorySegmentKind.Tool,
+            Index = 0,
+            StartedAt = traceEvent.Timestamp,
+            Label = traceEvent.Name,
+            Detail = traceEvent.ArgumentsJson,
+            Iteration = traceEvent.Iteration,
+            AgentName = traceEvent.AgentName
+        };
+    }
 
-    private static TrajectorySegment RetrySegment(TraceEvent traceEvent) => new()
+    private static TrajectorySegment RetrySegment(TraceEvent traceEvent)
     {
-        Kind = TrajectorySegmentKind.Retry,
-        Index = 0,
-        StartedAt = traceEvent.Timestamp,
-        CompletedAt = traceEvent.DurationMs is null ? null : traceEvent.Timestamp.AddMilliseconds(traceEvent.DurationMs.Value),
-        Duration = traceEvent.DurationMs is null ? null : TimeSpan.FromMilliseconds(traceEvent.DurationMs.Value),
-        Label = traceEvent.ErrorName,
-        Detail = traceEvent.ErrorReason,
-        IsError = true,
-        AgentName = traceEvent.AgentName,
-    };
+        return new TrajectorySegment
+        {
+            Kind = TrajectorySegmentKind.Retry,
+            Index = 0,
+            StartedAt = traceEvent.Timestamp,
+            CompletedAt = traceEvent.DurationMs is null
+                ? null
+                : traceEvent.Timestamp.AddMilliseconds(traceEvent.DurationMs.Value),
+            Duration = traceEvent.DurationMs is null ? null : TimeSpan.FromMilliseconds(traceEvent.DurationMs.Value),
+            Label = traceEvent.ErrorName,
+            Detail = traceEvent.ErrorReason,
+            IsError = true,
+            AgentName = traceEvent.AgentName
+        };
+    }
 
-    private static TrajectorySegment ErrorSegment(TraceEvent traceEvent) => new()
+    private static TrajectorySegment ErrorSegment(TraceEvent traceEvent)
     {
-        Kind = TrajectorySegmentKind.Error,
-        Index = 0,
-        StartedAt = traceEvent.Timestamp,
-        Label = traceEvent.ErrorName,
-        Detail = traceEvent.ErrorReason,
-        IsError = true,
-        Iteration = traceEvent.Iteration,
-        AgentName = traceEvent.AgentName,
-    };
+        return new TrajectorySegment
+        {
+            Kind = TrajectorySegmentKind.Error,
+            Index = 0,
+            StartedAt = traceEvent.Timestamp,
+            Label = traceEvent.ErrorName,
+            Detail = traceEvent.ErrorReason,
+            IsError = true,
+            Iteration = traceEvent.Iteration,
+            AgentName = traceEvent.AgentName
+        };
+    }
 
     /// <summary>
     /// 用工具结果补全对应的工具调用片段。
@@ -135,7 +152,7 @@ public static class TrajectoryProjection
                 Detail = traceEvent.Observation,
                 IsError = traceEvent.IsError,
                 Iteration = traceEvent.Iteration,
-                AgentName = traceEvent.AgentName,
+                AgentName = traceEvent.AgentName
             });
 
             return;
@@ -149,7 +166,7 @@ public static class TrajectoryProjection
             CompletedAt = traceEvent.Timestamp,
             Duration = traceEvent.DurationMs is null ? null : TimeSpan.FromMilliseconds(traceEvent.DurationMs.Value),
             IsError = traceEvent.IsError,
-            Detail = traceEvent.Observation ?? call.Detail,
+            Detail = traceEvent.Observation ?? call.Detail
         };
     }
 }

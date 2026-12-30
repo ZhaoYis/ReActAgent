@@ -37,21 +37,27 @@ internal sealed record SoulFileReadResult
     /// <param name="description">人设正文。</param>
     /// <param name="resolvedPath">文件的绝对路径。</param>
     /// <returns>成功结果。</returns>
-    public static SoulFileReadResult Success(string description, string resolvedPath) => new()
+    public static SoulFileReadResult Success(string description, string resolvedPath)
     {
-        IsSuccess = true,
-        Description = description,
-        ResolvedPath = resolvedPath,
-    };
+        return new SoulFileReadResult
+        {
+            IsSuccess = true,
+            Description = description,
+            ResolvedPath = resolvedPath
+        };
+    }
 
     /// <summary>
     /// 构造失败结果。
     /// </summary>
     /// <param name="error">失败原因。</param>
     /// <returns>失败结果。</returns>
-    public static SoulFileReadResult Failure(string error) => new()
+    public static SoulFileReadResult Failure(string error)
     {
-        IsSuccess = false,
-        Error = error,
-    };
+        return new SoulFileReadResult
+        {
+            IsSuccess = false,
+            Error = error
+        };
+    }
 }

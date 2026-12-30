@@ -26,7 +26,7 @@ internal static class OpenAiProtocolMapper
             Temperature = request.Temperature ?? options.Temperature,
             MaxTokens = request.MaxTokens ?? options.MaxTokens,
             TopP = request.TopP,
-            Stream = request.Stream,
+            Stream = request.Stream
         };
 
         // 工具集合为空时整个 tools 字段必须省略：部分服务端会对空数组直接报错。
@@ -67,10 +67,10 @@ internal static class OpenAiProtocolMapper
     public static ChatResponse ToResponse(ChatCompletionResponseDto dto)
     {
         var choice = dto.Choices.FirstOrDefault()
-            ?? throw new ProtocolException("OpenAI 协议响应中缺少 choices 字段，无法确定模型回复内容。");
+                     ?? throw new ProtocolException("OpenAI 协议响应中缺少 choices 字段，无法确定模型回复内容。");
 
         var message = choice.Message
-            ?? throw new ProtocolException("OpenAI 协议响应中缺少 choices[0].message 字段，无法确定模型回复内容。");
+                      ?? throw new ProtocolException("OpenAI 协议响应中缺少 choices[0].message 字段，无法确定模型回复内容。");
 
         return new ChatResponse
         {
@@ -79,7 +79,7 @@ internal static class OpenAiProtocolMapper
             FinishReason = ParseFinishReason(choice.FinishReason),
             Usage = ToTokenUsage(dto.Usage),
             Model = dto.Model,
-            ResponseId = dto.Id,
+            ResponseId = dto.Id
         };
     }
 
@@ -109,9 +109,9 @@ internal static class OpenAiProtocolMapper
                     Index = t.Index,
                     Id = t.Id,
                     FunctionName = t.Function?.Name,
-                    ArgumentsDelta = t.Function?.Arguments,
+                    ArgumentsDelta = t.Function?.Arguments
                 })
-                .ToList() ?? [],
+                .ToList() ?? []
         };
 
         // 尾包可能只带 finish_reason 与 usage，不带任何文本或工具分片。
@@ -125,22 +125,25 @@ internal static class OpenAiProtocolMapper
     /// </summary>
     /// <param name="value">协议中的 <c>finish_reason</c> 原始值。</param>
     /// <returns>对应的枚举值；无法识别时返回 <see cref="FinishReason.Unknown"/>。</returns>
-    public static FinishReason? ParseFinishReason(string? value) => value switch
+    public static FinishReason? ParseFinishReason(string? value)
     {
-        null => null,
-        "stop" => FinishReason.Stop,
-        "length" => FinishReason.Length,
-        "tool_calls" or "function_call" => FinishReason.ToolCalls,
-        "content_filter" => FinishReason.ContentFilter,
-        _ => FinishReason.Unknown,
-    };
+        return value switch
+        {
+            null => null,
+            "stop" => FinishReason.Stop,
+            "length" => FinishReason.Length,
+            "tool_calls" or "function_call" => FinishReason.ToolCalls,
+            "content_filter" => FinishReason.ContentFilter,
+            _ => FinishReason.Unknown
+        };
+    }
 
     private static MessageDto ToMessageDto(ChatMessage message)
     {
         var dto = new MessageDto
         {
             Role = ToRoleString(message.Role),
-            ToolCallId = message.ToolCallId,
+            ToolCallId = message.ToolCallId
         };
 
         // 助手消息仅携带工具调用时 content 必须为 null：
@@ -158,14 +161,17 @@ internal static class OpenAiProtocolMapper
         return dto;
     }
 
-    private static string ToRoleString(ChatRole role) => role switch
+    private static string ToRoleString(ChatRole role)
     {
-        ChatRole.System => "system",
-        ChatRole.User => "user",
-        ChatRole.Assistant => "assistant",
-        ChatRole.Tool => "tool",
-        _ => throw new ProtocolException($"未知的消息角色：{role}。"),
-    };
+        return role switch
+        {
+            ChatRole.System => "system",
+            ChatRole.User => "user",
+            ChatRole.Assistant => "assistant",
+            ChatRole.Tool => "tool",
+            _ => throw new ProtocolException($"未知的消息角色：{role}。")
+        };
+    }
 
     private static ResponseFormatDto ToResponseFormatDto(ResponseFormat format)
     {
@@ -178,45 +184,55 @@ internal static class OpenAiProtocolMapper
             dto.JsonSchema = new JsonSchemaDto
             {
                 Name = "response",
-                Schema = schema,
+                Schema = schema
             };
         }
 
         return dto;
     }
 
-    private static ToolDto ToToolDto(ToolDefinition definition) => new()
+    private static ToolDto ToToolDto(ToolDefinition definition)
     {
-        Type = definition.Type,
-        Function = new FunctionDefinitionDto
+        return new ToolDto
         {
-            Name = definition.Function.Name,
-            Description = definition.Function.Description,
-            Parameters = definition.Function.Parameters,
-        },
-    };
+            Type = definition.Type,
+            Function = new FunctionDefinitionDto
+            {
+                Name = definition.Function.Name,
+                Description = definition.Function.Description,
+                Parameters = definition.Function.Parameters
+            }
+        };
+    }
 
-    private static ToolCallDto ToToolCallDto(ToolCall call) => new()
+    private static ToolCallDto ToToolCallDto(ToolCall call)
     {
-        Id = call.Id,
-        Type = "function",
-        Function = new FunctionCallDto
+        return new ToolCallDto
         {
-            Name = call.FunctionName,
-            Arguments = call.ArgumentsJson,
-        },
-    };
+            Id = call.Id,
+            Type = "function",
+            Function = new FunctionCallDto
+            {
+                Name = call.FunctionName,
+                Arguments = call.ArgumentsJson
+            }
+        };
+    }
 
-    private static ToolCall ToToolCall(ToolCallDto dto) => new()
+    private static ToolCall ToToolCall(ToolCallDto dto)
     {
-        Id = dto.Id,
-        FunctionName = dto.Function.Name,
-        // 部分服务端在无参数时返回空字符串；归一化为空对象，避免下游 JSON 解析失败。
-        ArgumentsJson = string.IsNullOrWhiteSpace(dto.Function.Arguments) ? "{}" : dto.Function.Arguments,
-    };
+        return new ToolCall
+        {
+            Id = dto.Id,
+            FunctionName = dto.Function.Name,
+            // 部分服务端在无参数时返回空字符串；归一化为空对象，避免下游 JSON 解析失败。
+            ArgumentsJson = string.IsNullOrWhiteSpace(dto.Function.Arguments) ? "{}" : dto.Function.Arguments
+        };
+    }
 
-    private static TokenUsage? ToTokenUsage(UsageDto? usage) =>
-        usage is null
+    private static TokenUsage? ToTokenUsage(UsageDto? usage)
+    {
+        return usage is null
             ? null
             : new TokenUsage
             {
@@ -226,6 +242,7 @@ internal static class OpenAiProtocolMapper
                 // 明细字段是可选的：部分服务商不返回，缺失时按 0 处理。
                 CacheReadTokens = usage.PromptTokensDetails?.CachedTokens ?? 0,
                 CacheWriteTokens = 0,
-                ReasoningTokens = usage.CompletionTokensDetails?.ReasoningTokens ?? 0,
+                ReasoningTokens = usage.CompletionTokensDetails?.ReasoningTokens ?? 0
             };
+    }
 }

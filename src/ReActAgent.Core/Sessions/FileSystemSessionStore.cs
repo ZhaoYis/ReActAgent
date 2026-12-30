@@ -128,7 +128,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         {
             SessionId = sessionId,
             CreatedAt = now,
-            UpdatedAt = now,
+            UpdatedAt = now
         };
 
         await WriteAsync(path, created, ct).ConfigureAwait(false);
@@ -157,7 +157,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         var trimmed = compressed with
         {
             Messages = TrimMessages(compressed.Messages),
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         };
 
         await WriteAsync(path, trimmed, ct).ConfigureAwait(false);
@@ -198,7 +198,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
                     {
                         SessionId = sessionId,
                         CreatedAt = DateTimeOffset.UtcNow,
-                        UpdatedAt = DateTimeOffset.UtcNow,
+                        UpdatedAt = DateTimeOffset.UtcNow
                     };
                 }
             }
@@ -208,7 +208,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
                 {
                     SessionId = sessionId,
                     CreatedAt = DateTimeOffset.UtcNow,
-                    UpdatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
                 };
             }
 
@@ -217,7 +217,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
             updated = proposed with
             {
                 Messages = TrimMessages(proposed.Messages),
-                UpdatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
             };
 
             await WriteAsync(path, updated, ct).ConfigureAwait(false);
@@ -252,7 +252,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         var replaced = compressed with
         {
             Messages = TrimMessages(compressed.Messages),
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         };
 
         await WriteAsync(path, replaced, ct).ConfigureAwait(false);
@@ -378,7 +378,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         {
             throw new SessionStorageException($"会话 {sessionId} 的存储路径超出了存储目录范围。")
             {
-                SessionId = sessionId,
+                SessionId = sessionId
             };
         }
 
@@ -425,7 +425,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         {
             throw new SessionStorageException($"会话 {sessionId} 的文件读取失败：{ex.Message}", ex)
             {
-                SessionId = sessionId,
+                SessionId = sessionId
             };
         }
 
@@ -437,7 +437,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         {
             throw new SessionStorageException($"会话 {sessionId} 的文件已损坏：{ex.Message}", ex)
             {
-                SessionId = sessionId,
+                SessionId = sessionId
             };
         }
     }
@@ -455,7 +455,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
             throw new SessionStorageException(
                 $"会话 {session.SessionId} 的内容体积 {bytes} 字节超出上限 {_maxSessionFileBytes} 字节，未写入。")
             {
-                SessionId = session.SessionId,
+                SessionId = session.SessionId
             };
         }
 
@@ -469,7 +469,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
             SessionFilePermissions.RestrictFile(tempPath);
 
             // 原子替换：目标文件要么是旧版本，要么是新版本。
-            File.Move(tempPath, path, overwrite: true);
+            File.Move(tempPath, path, true);
             SessionFilePermissions.RestrictFile(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -478,7 +478,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
 
             throw new SessionStorageException($"会话 {session.SessionId} 的文件写入失败：{ex.Message}", ex)
             {
-                SessionId = session.SessionId,
+                SessionId = session.SessionId
             };
         }
     }
@@ -521,14 +521,18 @@ public sealed class FileSystemSessionStore : SessionStoreBase
     /// 与内存存储使用同一套裁剪规则：按完整回合丢弃，
     /// 不会切出"工具结果找不到对应调用请求"的非法序列。
     /// </remarks>
-    private IReadOnlyList<ChatMessage> TrimMessages(IReadOnlyList<ChatMessage> messages) =>
-        ContextTrimmer.TrimToCount(messages, _maxMessagesPerSession);
+    private IReadOnlyList<ChatMessage> TrimMessages(IReadOnlyList<ChatMessage> messages)
+    {
+        return ContextTrimmer.TrimToCount(messages, _maxMessagesPerSession);
+    }
 
     /// <summary>
     /// 判断会话是否已过期。
     /// </summary>
-    private bool IsExpired(AgentSession session) =>
-        _timeToLive > TimeSpan.Zero && DateTimeOffset.UtcNow - session.UpdatedAt > _timeToLive;
+    private bool IsExpired(AgentSession session)
+    {
+        return _timeToLive > TimeSpan.Zero && DateTimeOffset.UtcNow - session.UpdatedAt > _timeToLive;
+    }
 
     /// <summary>
     /// 尽力删除临时文件；失败不影响主流程。

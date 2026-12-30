@@ -159,7 +159,7 @@ public sealed class ChatController : ControllerBase
     /// <param name="request">请求体。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>执行结果。</returns>
-    private static Task<Abstractions.Models.AgentResult> RunAsync(
+    private static Task<AgentResult> RunAsync(
         IAgent agent,
         ChatRequestDto request,
         CancellationToken ct)
@@ -171,7 +171,7 @@ public sealed class ChatController : ControllerBase
                 new PendingInteractionDecision
                 {
                     InteractionId = request.InteractionId!,
-                    Value = request.Decision!,
+                    Value = request.Decision!
                 },
                 ct);
         }
@@ -181,13 +181,17 @@ public sealed class ChatController : ControllerBase
             : agent.ResumeAsync(request.SessionId!, request.Input!, ct);
     }
 
-    private static bool IsValidRequest(ChatRequestDto request) =>
-        HasDecision(request)
+    private static bool IsValidRequest(ChatRequestDto request)
+    {
+        return HasDecision(request)
             ? !string.IsNullOrWhiteSpace(request.SessionId)
               && !string.IsNullOrWhiteSpace(request.InteractionId)
               && !string.IsNullOrWhiteSpace(request.Decision)
             : !string.IsNullOrWhiteSpace(request.Input);
+    }
 
-    private static bool HasDecision(ChatRequestDto request) =>
-        request.InteractionId is not null || request.Decision is not null;
+    private static bool HasDecision(ChatRequestDto request)
+    {
+        return request.InteractionId is not null || request.Decision is not null;
+    }
 }

@@ -140,7 +140,7 @@ public sealed class ToolOptions
 
         // eval 与 exec 是 shell 内建：它们不是可独立启动的可执行文件，
         // 列入黑名单主要是让"黑名单覆盖了解释器入口"这句话成立。
-        "eval", "exec",
+        "eval", "exec"
     ];
 
     /// <summary>

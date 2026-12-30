@@ -1,10 +1,10 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions;
-using ReActAgent.Abstractions.Exceptions;
-using ReActAgent.Abstractions.Models;
+using Abstractions;
+using Abstractions.Exceptions;
+using Abstractions.Models;
 using ReActAgent.Core.Resilience;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证跨模型故障转移：什么时候切换、什么时候不切换。
@@ -47,7 +47,7 @@ public sealed class FallbackChatModelTests
         var model = new FallbackChatModel(
         [
             new FailingModel(new ModelInvocationException("限流") { StatusCode = 429 }),
-            new FailingModel(new ModelInvocationException("限流") { StatusCode = 429 }),
+            new FailingModel(new ModelInvocationException("限流") { StatusCode = 429 })
         ]);
 
         var act = () => model.CompleteAsync(new ChatRequest { Messages = [ChatMessage.User("问题")] });
@@ -134,7 +134,8 @@ public sealed class FallbackChatModelTests
 
         public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
             ChatRequest request,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+            [System.Runtime.CompilerServices.EnumeratorCancellation]
+            CancellationToken ct = default)
         {
             CallCount++;
             await Task.Yield();
@@ -162,12 +163,15 @@ public sealed class FallbackChatModelTests
             _error = error;
         }
 
-        public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken ct = default) =>
+        public Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken ct = default)
+        {
             throw _error;
+        }
 
         public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
             ChatRequest request,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+            [System.Runtime.CompilerServices.EnumeratorCancellation]
+            CancellationToken ct = default)
         {
             yield return new ChatResponseChunk { ContentDelta = "片段" };
             await Task.Yield();

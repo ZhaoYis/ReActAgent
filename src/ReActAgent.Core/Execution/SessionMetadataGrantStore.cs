@@ -98,7 +98,7 @@ public sealed class SessionMetadataGrantStore : IToolGrantStore
 
                 var metadata = new Dictionary<string, string>(session.Metadata, StringComparer.Ordinal)
                 {
-                    [MetadataKey] = JsonSerializer.Serialize(grants, SerializerOptions),
+                    [MetadataKey] = JsonSerializer.Serialize(grants, SerializerOptions)
                 };
 
                 return session with { Metadata = metadata };

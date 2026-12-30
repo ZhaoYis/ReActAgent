@@ -55,7 +55,10 @@ public sealed class RecordingTool : ITool, IToolRiskMetadata
     /// </summary>
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>回显工具不改变外部状态，恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
-    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        return ToolRisk.ReadOnly;
+    }
 
     /// <summary>
     /// 记录调用并返回预设结果。

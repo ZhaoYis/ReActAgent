@@ -157,8 +157,10 @@ public abstract class AgentBase : IAgent
     public virtual Task<AgentResult> ResumeWithDecisionAsync(
         string sessionId,
         PendingInteractionDecision decision,
-        CancellationToken ct = default) =>
-        ResumeAsync(sessionId, decision.Value, ct);
+        CancellationToken ct = default)
+    {
+        return ResumeAsync(sessionId, decision.Value, ct);
+    }
 
     /// <summary>
     /// 执行一次任务：建立时间预算、装配消息、调用范式实现。
@@ -223,7 +225,7 @@ public abstract class AgentBase : IAgent
         }
 
         var systemMessage = messages.Find(m => m.Role == ChatRole.System)
-            ?? ChatMessage.System(ComposeSystemPrompt());
+                            ?? ChatMessage.System(ComposeSystemPrompt());
 
         if (!messages.Exists(m => m.Role == ChatRole.System))
         {
@@ -298,11 +300,13 @@ public abstract class AgentBase : IAgent
         {
             PendingInteractionKind.Question => decision.Value,
             PendingInteractionKind.Choice => interaction.Options.FirstOrDefault(option =>
-                string.Equals(option.Value, decision.Value, StringComparison.Ordinal))?.Label
-                    ?? throw new InvalidOperationException("提交的选项不属于当前交互。"),
+                                                     string.Equals(option.Value, decision.Value,
+                                                         StringComparison.Ordinal))
+                                                 ?.Label
+                                             ?? throw new InvalidOperationException("提交的选项不属于当前交互。"),
             PendingInteractionKind.Approval when decision.Value is "approve" or "reject" => decision.Value,
             PendingInteractionKind.Approval => throw new InvalidOperationException("授权决策必须是 approve 或 reject。"),
-            _ => throw new InvalidOperationException("无法识别待处理交互类型。"),
+            _ => throw new InvalidOperationException("无法识别待处理交互类型。")
         };
     }
 
@@ -399,7 +403,7 @@ public abstract class AgentBase : IAgent
             Usage = usage,
             Iterations = iterations,
             SessionId = sessionId,
-            EstimatedCost = CostEstimator?.Estimate(usage, modelName),
+            EstimatedCost = CostEstimator?.Estimate(usage, modelName)
         };
     }
 
@@ -413,7 +417,10 @@ public abstract class AgentBase : IAgent
     /// 会话历史保持原文：模型后续轮次需要看到自己说过的话，脱敏只作用于对外交付的视图。
     /// 流式增量不做脱敏：内容在到达用户之前已逐字输出，无法回溯。
     /// </remarks>
-    protected virtual string RedactOutput(string content) => SecretRedactor.Redact(content);
+    protected virtual string RedactOutput(string content)
+    {
+        return SecretRedactor.Redact(content);
+    }
 
     /// <summary>
     /// 对最终答案执行输出侧策略：先脱敏，再允许宿主改写，最后校验护栏。
@@ -596,16 +603,20 @@ public abstract class AgentBase : IAgent
     /// </summary>
     /// <param name="traceEvent">轨迹事件。</param>
     /// <returns>带来源名的事件。</returns>
-    private TraceEvent Stamp(TraceEvent traceEvent) =>
-        Stamp(traceEvent, traceEvent.AgentName, static (e, name) => e with { AgentName = name });
+    private TraceEvent Stamp(TraceEvent traceEvent)
+    {
+        return Stamp(traceEvent, traceEvent.AgentName, static (e, name) => e with { AgentName = name });
+    }
 
     /// <summary>
     /// 给轨迹步骤打上执行体名称。
     /// </summary>
     /// <param name="step">轨迹步骤。</param>
     /// <returns>带来源名的步骤。</returns>
-    private AgentStep Stamp(AgentStep step) =>
-        Stamp(step, step.AgentName, static (s, name) => s with { AgentName = name });
+    private AgentStep Stamp(AgentStep step)
+    {
+        return Stamp(step, step.AgentName, static (s, name) => s with { AgentName = name });
+    }
 
     /// <summary>
     /// 安全地调用一个钩子。
@@ -643,11 +654,13 @@ public abstract class AgentBase : IAgent
     protected Task NotifyReasoningCompletedAsync(
         string? thought,
         IReadOnlyList<ToolCall> toolCalls,
-        CancellationToken ct = default) =>
-        SafeNotifyAsync(
+        CancellationToken ct = default)
+    {
+        return SafeNotifyAsync(
             token => Hooks.OnReasoningCompletedAsync(thought ?? string.Empty, toolCalls, token),
             "推理完成",
             ct);
+    }
 
     /// <summary>
     /// 通知宿主钩子任务即将终止。
@@ -655,8 +668,10 @@ public abstract class AgentBase : IAgent
     /// <param name="reason">终止原因标识。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步通知操作的任务。</returns>
-    protected Task NotifyTerminationAsync(string reason, CancellationToken ct = default) =>
-        SafeNotifyAsync(token => Hooks.OnBeforeTerminationAsync(reason, token), "终止前", ct);
+    protected Task NotifyTerminationAsync(string reason, CancellationToken ct = default)
+    {
+        return SafeNotifyAsync(token => Hooks.OnBeforeTerminationAsync(reason, token), "终止前", ct);
+    }
 
     /// <summary>
     /// 通知宿主钩子最终答案已产生。
@@ -664,8 +679,10 @@ public abstract class AgentBase : IAgent
     /// <param name="answer">最终答案文本。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示异步通知操作的任务。</returns>
-    protected Task NotifyFinalAnswerAsync(string answer, CancellationToken ct = default) =>
-        SafeNotifyAsync(token => Hooks.OnFinalAnswerAsync(answer, token), "最终答案", ct);
+    protected Task NotifyFinalAnswerAsync(string answer, CancellationToken ct = default)
+    {
+        return SafeNotifyAsync(token => Hooks.OnFinalAnswerAsync(answer, token), "最终答案", ct);
+    }
 
     /// <summary>
     /// 对模型调用套用重试策略，失败时记录错误事件并上抛。
@@ -695,7 +712,7 @@ public abstract class AgentBase : IAgent
                 Timestamp = DateTimeOffset.UtcNow,
                 ErrorName = ModelErrorNames.Classify(ex),
                 ErrorReason = ex.Message,
-                IsError = true,
+                IsError = true
             });
 
             throw;
@@ -811,7 +828,10 @@ public abstract class AgentBase : IAgent
         /// 获取本次新增消息中应写入会话历史的部分。
         /// </summary>
         /// <returns>应持久化的消息集合，顺序与本次执行一致。</returns>
-        internal IReadOnlyList<ChatMessage> PersistedMessages() => _persisted;
+        internal IReadOnlyList<ChatMessage> PersistedMessages()
+        {
+            return _persisted;
+        }
     }
 
     /// <summary>
@@ -860,7 +880,7 @@ public abstract class AgentBase : IAgent
             Messages = [.. withSystem, .. appended],
             State = state,
             PendingToolCall = pendingToolCall,
-            PendingInteraction = pendingInteraction,
+            PendingInteraction = pendingInteraction
         };
     }
 

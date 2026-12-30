@@ -45,7 +45,7 @@ public static class SwaggerExtensions
             {
                 Title = DocumentTitle,
                 Version = DocumentVersion,
-                Description = DocumentDescription,
+                Description = DocumentDescription
             });
 
             IncludeXmlComments(options);

@@ -24,5 +24,5 @@ public enum ReActMode
     /// <summary>
     /// 自动选择：依据模型提供方声明的能力在两种模式间择优。
     /// </summary>
-    Auto = 2,
+    Auto = 2
 }

@@ -14,6 +14,8 @@ public sealed class DenyByDefaultConfirmationProvider : IConfirmationProvider
     /// <param name="call">待确认的工具调用。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>始终返回 <see langword="false"/>。</returns>
-    public Task<bool> ConfirmAsync(ToolCall call, CancellationToken ct = default) =>
-        Task.FromResult(false);
+    public Task<bool> ConfirmAsync(ToolCall call, CancellationToken ct = default)
+    {
+        return Task.FromResult(false);
+    }
 }

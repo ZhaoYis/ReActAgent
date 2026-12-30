@@ -115,5 +115,8 @@ public sealed class ReadFileTool : ToolBase<ReadFileParameters>, IToolRiskMetada
     /// </summary>
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>只读工具恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
-    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        return ToolRisk.ReadOnly;
+    }
 }

@@ -70,7 +70,7 @@ public sealed class InMemorySessionStore : SessionStoreBase
             {
                 SessionId = sessionId,
                 CreatedAt = now,
-                UpdatedAt = now,
+                UpdatedAt = now
             };
 
             _state.Sessions[sessionId] = created;
@@ -176,7 +176,7 @@ public sealed class InMemorySessionStore : SessionStoreBase
                 {
                     SessionId = sessionId,
                     CreatedAt = now,
-                    UpdatedAt = now,
+                    UpdatedAt = now
                 };
             }
 
@@ -184,7 +184,7 @@ public sealed class InMemorySessionStore : SessionStoreBase
             var updated = proposed with
             {
                 Messages = TrimMessages(proposed.Messages),
-                UpdatedAt = now,
+                UpdatedAt = now
             };
 
             _state.Sessions[sessionId] = updated;
@@ -220,7 +220,7 @@ public sealed class InMemorySessionStore : SessionStoreBase
             var replaced = compressed with
             {
                 Messages = TrimMessages(compressed.Messages),
-                UpdatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
             };
 
             _state.Sessions[sessionId] = replaced;
@@ -237,7 +237,7 @@ public sealed class InMemorySessionStore : SessionStoreBase
         var trimmed = session with
         {
             Messages = TrimMessages(session.Messages),
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         };
 
         _state.Sessions[session.SessionId] = trimmed;
@@ -249,14 +249,20 @@ public sealed class InMemorySessionStore : SessionStoreBase
     /// </summary>
     /// <param name="sessionId">会话标识。</param>
     /// <returns>该会话的锁对象。</returns>
-    private object GetGate(string sessionId) =>
-        _state.LockStripes[(uint)sessionId.GetHashCode(StringComparison.Ordinal) % _state.LockStripes.Length];
+    private object GetGate(string sessionId)
+    {
+        return _state.LockStripes[(uint)sessionId.GetHashCode(StringComparison.Ordinal) % _state.LockStripes.Length];
+    }
 
-    private bool IsExpired(AgentSession session) =>
-        _timeToLive > TimeSpan.Zero && DateTimeOffset.UtcNow - session.UpdatedAt > _timeToLive;
+    private bool IsExpired(AgentSession session)
+    {
+        return _timeToLive > TimeSpan.Zero && DateTimeOffset.UtcNow - session.UpdatedAt > _timeToLive;
+    }
 
-    private IReadOnlyList<ChatMessage> TrimMessages(IReadOnlyList<ChatMessage> messages) =>
-        ContextTrimmer.TrimToCount(messages, _maxMessagesPerSession);
+    private IReadOnlyList<ChatMessage> TrimMessages(IReadOnlyList<ChatMessage> messages)
+    {
+        return ContextTrimmer.TrimToCount(messages, _maxMessagesPerSession);
+    }
 
     /// <summary>
     /// 在会话数超限时淘汰最久未更新的会话。

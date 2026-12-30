@@ -14,7 +14,7 @@ public abstract class ToolBase<TParameters> : ITool
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
-        PropertyNameCaseInsensitive = true,
+        PropertyNameCaseInsensitive = true
     };
 
     /// <summary>
@@ -98,14 +98,14 @@ public abstract class ToolBase<TParameters> : ITool
         try
         {
             return JsonSerializer.Deserialize<TParameters>(argumentsJson, SerializerOptions)
-                ?? Activator.CreateInstance<TParameters>();
+                   ?? Activator.CreateInstance<TParameters>();
         }
         catch (JsonException ex)
         {
             throw new ToolExecutionException(
                 $"工具 {Name} 的参数无法解析：{ex.Message}。请检查参数是否符合参数定义。", ex)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
     }

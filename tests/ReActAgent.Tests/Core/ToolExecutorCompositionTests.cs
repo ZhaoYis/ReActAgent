@@ -2,12 +2,12 @@ namespace ReActAgent.Tests.Core;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using ReActAgent.Abstractions;
-using ReActAgent.Abstractions.Models;
+using Abstractions;
+using Abstractions.Models;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Extensions;
 using ReActAgent.Core.Sessions;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证工具执行器从容器解析时的协作者装配。
@@ -22,7 +22,7 @@ public sealed class ToolExecutorCompositionTests
     public async Task Resolve_宿主钩子否决工具调用_调用被拒绝()
     {
         var tool = new MutatingStubTool();
-        var provider = BuildProvider(ToolRegistryBuilder.Build(tool), hooks: new DenyingHooks());
+        var provider = BuildProvider(ToolRegistryBuilder.Build(tool), new DenyingHooks());
 
         // 执行器是请求作用域对象：在作用域内解析，根容器不持有作用域实例。
         using var scope = provider.CreateScope();
@@ -30,7 +30,7 @@ public sealed class ToolExecutorCompositionTests
 
         var results = await executor.ExecuteAsync(
         [
-            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" }
         ]);
 
         results[0].IsError.Should().BeTrue();
@@ -53,7 +53,7 @@ public sealed class ToolExecutorCompositionTests
 
         var results = await executor.ExecuteAsync(
         [
-            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" }
         ]);
 
         results[0].IsError.Should().BeTrue();
@@ -76,7 +76,7 @@ public sealed class ToolExecutorCompositionTests
 
         var results = await executor.ExecuteAsync(
         [
-            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+            new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" }
         ]);
 
         results[0].IsError.Should().BeFalse();
@@ -103,7 +103,7 @@ public sealed class ToolExecutorCompositionTests
 
         var results = await executor.ExecuteAsync(
             [
-                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" }
             ],
             "s1");
 
@@ -159,30 +159,43 @@ public sealed class ToolExecutorCompositionTests
     private sealed class DenyingHooks : IAgentHooks
     {
         /// <inheritdoc/>
-        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default) =>
-            Task.FromResult(false);
+        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default)
+        {
+            return Task.FromResult(false);
+        }
 
         /// <inheritdoc/>
-        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
         /// <inheritdoc/>
         public Task OnReasoningCompletedAsync(
             string thought,
             IReadOnlyList<ToolCall> toolCalls,
-            CancellationToken ct = default) => Task.CompletedTask;
+            CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
         /// <inheritdoc/>
-        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
         /// <inheritdoc/>
-        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
         /// <inheritdoc/>
-        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
-            Task.FromResult<string?>(answer);
+        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
+            return Task.FromResult<string?>(answer);
+        }
     }
 
     /// <summary>
@@ -211,7 +224,10 @@ public sealed class ToolExecutorCompositionTests
             System.Text.Json.JsonDocument.Parse("""{"type":"object"}""").RootElement.Clone();
 
         /// <inheritdoc/>
-        public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+        public ToolRisk GetRisk(ToolCall call)
+        {
+            return ToolRisk.Mutating;
+        }
 
         /// <inheritdoc/>
         public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)

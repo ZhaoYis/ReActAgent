@@ -68,7 +68,7 @@ internal static class ConsoleTimelineRenderer
     [
         ("model", "模型", s => s.Kind == TrajectorySegmentKind.Model),
         ("tool", "工具", s => s.Kind == TrajectorySegmentKind.Tool),
-        ("other", "其它", s => s.Kind is TrajectorySegmentKind.Retry or TrajectorySegmentKind.Error),
+        ("other", "其它", s => s.Kind is TrajectorySegmentKind.Retry or TrajectorySegmentKind.Error)
     ];
 
     /// <summary>
@@ -176,7 +176,7 @@ internal static class ConsoleTimelineRenderer
             TrajectorySegmentKind.Tool => segment.IsError ? "▒" : "█",
             TrajectorySegmentKind.Retry => "◆",
             TrajectorySegmentKind.Error => "✗",
-            _ => "█",
+            _ => "█"
         };
     }
 
@@ -256,7 +256,7 @@ internal static class ConsoleTimelineRenderer
                 TrajectorySegmentKind.Model => "模型",
                 TrajectorySegmentKind.Tool => "工具",
                 TrajectorySegmentKind.Retry => "重试",
-                _ => "错误",
+                _ => "错误"
             };
 
             var duration = segment.Duration is null ? "—" : ConsoleRenderer.FormatDuration(segment.Duration.Value);

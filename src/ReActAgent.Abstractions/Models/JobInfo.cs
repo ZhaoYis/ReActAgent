@@ -18,7 +18,7 @@ public enum JobStatus
     /// <summary>
     /// 任务执行失败。
     /// </summary>
-    Failed = 2,
+    Failed = 2
 }
 
 /// <summary>

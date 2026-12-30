@@ -17,7 +17,7 @@ public sealed class FileToolTests
         {
             Id = "c1",
             FunctionName = "read_file",
-            ArgumentsJson = """{"path":"notes/a.txt"}""",
+            ArgumentsJson = """{"path":"notes/a.txt"}"""
         });
 
         result.Content.Should().Be("你好");
@@ -34,7 +34,7 @@ public sealed class FileToolTests
         {
             Id = "c1",
             FunctionName = "read_file",
-            ArgumentsJson = """{"path":"../escape.txt"}""",
+            ArgumentsJson = """{"path":"../escape.txt"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -52,7 +52,7 @@ public sealed class FileToolTests
         {
             Id = "c1",
             FunctionName = "read_file",
-            ArgumentsJson = $$"""{"path":"{{Path.Combine(sandbox.Root, "x.txt")}}"}""",
+            ArgumentsJson = $$"""{"path":"{{Path.Combine(sandbox.Root, "x.txt")}}"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -69,7 +69,7 @@ public sealed class FileToolTests
         {
             Id = "c1",
             FunctionName = "read_file",
-            ArgumentsJson = """{"path":"missing.txt"}""",
+            ArgumentsJson = """{"path":"missing.txt"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -86,7 +86,7 @@ public sealed class FileToolTests
         {
             Id = "c1",
             FunctionName = "write_file",
-            ArgumentsJson = """{"path":"out/a.txt","content":"内容"}""",
+            ArgumentsJson = """{"path":"out/a.txt","content":"内容"}"""
         });
 
         File.ReadAllText(Path.Combine(sandbox.Root, "out", "a.txt")).Should().Be("内容");
@@ -103,7 +103,7 @@ public sealed class FileToolTests
         {
             Id = "c1",
             FunctionName = "write_file",
-            ArgumentsJson = """{"path":"../escape.txt","content":"x"}""",
+            ArgumentsJson = """{"path":"../escape.txt","content":"x"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -123,7 +123,7 @@ public sealed class FileToolTests
         {
             Id = "c1",
             FunctionName = "list_directory",
-            ArgumentsJson = """{"path":"."}""",
+            ArgumentsJson = """{"path":"."}"""
         });
 
         result.Content.Should().Contain("a.txt");

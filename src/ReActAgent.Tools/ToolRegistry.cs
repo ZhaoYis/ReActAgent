@@ -160,8 +160,8 @@ public sealed class ToolRegistry : ISubToolRegistry
                 {
                     Name = tool.Name,
                     Description = tool.Description,
-                    Parameters = tool.ParametersSchema.Clone(),
-                },
+                    Parameters = tool.ParametersSchema.Clone()
+                }
             });
         }
 

@@ -8,12 +8,9 @@ public sealed class ToolSchemaFactoryTests
 {
     private sealed record SampleParameters
     {
-        [Required]
-        [Description("要处理的文本")]
-        public string Text { get; init; } = string.Empty;
+        [Required][Description("要处理的文本")] public string Text { get; init; } = string.Empty;
 
-        [Description("可选次数")]
-        public int? Count { get; init; }
+        [Description("可选次数")] public int? Count { get; init; }
     }
 
     [Fact]

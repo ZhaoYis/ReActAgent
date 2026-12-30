@@ -1,6 +1,6 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions.Models;
+using Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Sessions;
 
@@ -58,7 +58,7 @@ public sealed class TokenBudgetTests
             ChatMessage.User("第一轮问题，这是一段比较长的中文内容用于估算 token 占用。"),
             ChatMessage.Assistant("第一轮回答，这是一段比较长的中文内容用于估算 token 占用。"),
             ChatMessage.User("第二轮问题，这是一段比较长的中文内容用于估算 token 占用。"),
-            ChatMessage.Assistant("第二轮回答，这是一段比较长的中文内容用于估算 token 占用。"),
+            ChatMessage.Assistant("第二轮回答，这是一段比较长的中文内容用于估算 token 占用。")
         };
 
         var trimmed = ContextTrimmer.TrimByTokens(messages, 40, TokenEstimator.Default);
@@ -89,7 +89,7 @@ public sealed class TokenBudgetTests
     [Fact]
     public async Task 配置token预算_长历史被裁剪_模型收到的上下文不超预算()
     {
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         for (var i = 0; i < 6; i++)
         {
             model.EnqueueText($"第 {i} 轮回答");
@@ -98,7 +98,7 @@ public sealed class TokenBudgetTests
         var options = new AgentOptions { MaxContextTokens = 60 };
         var sessions = new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null);
 
-        var agent = Fakes.TestAgentFactory.Create(model, Fakes.ToolRegistryBuilder.Build(), options, sessions: sessions);
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(), options, sessions: sessions);
 
         for (var i = 0; i < 6; i++)
         {
@@ -118,15 +118,15 @@ public sealed class TokenBudgetTests
     [Fact]
     public async Task 未配置token预算_上下文不被裁剪()
     {
-        var model = new Fakes.ScriptedChatModel();
+        var model = new ScriptedChatModel();
         for (var i = 0; i < 4; i++)
         {
             model.EnqueueText($"第 {i} 轮回答");
         }
 
-        var agent = Fakes.TestAgentFactory.Create(
+        var agent = TestAgentFactory.Create(
             model,
-            Fakes.ToolRegistryBuilder.Build(),
+            ToolRegistryBuilder.Build(),
             new AgentOptions(),
             sessions: new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null));
 

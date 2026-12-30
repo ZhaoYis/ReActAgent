@@ -47,7 +47,7 @@ public sealed class StructuredOutputTests
             {
                 Stream = false,
                 ResponseFormatType = "json_schema",
-                ResponseFormatSchema = "{ 这不是合法 JSON",
+                ResponseFormatSchema = "{ 这不是合法 JSON"
             });
 
         var result = await agent.RunAsync("问题");

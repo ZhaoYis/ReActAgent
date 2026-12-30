@@ -3,7 +3,7 @@ namespace ReActAgent.Tests.HttpApi;
 using System.Net;
 using System.Net.Http.Json;
 using ReActAgent.HttpApi.Contracts;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证存活检查控制器。

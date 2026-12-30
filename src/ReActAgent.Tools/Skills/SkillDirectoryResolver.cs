@@ -12,8 +12,10 @@ internal static class SkillDirectoryResolver
     /// <param name="resolvedRoot">解析出的实际目录；未解析成功时为 <see langword="null"/>。</param>
     /// <param name="attempts">尝试过的绝对路径，用于告警时说明原因。</param>
     /// <returns>解析出存在的目录返回 <see langword="true"/>。</returns>
-    public static bool TryResolve(string configuredPath, out string? resolvedRoot, out IReadOnlyList<string> attempts) =>
-        TryResolve(configuredPath, Directory.GetCurrentDirectory(), out resolvedRoot, out attempts);
+    public static bool TryResolve(string configuredPath, out string? resolvedRoot, out IReadOnlyList<string> attempts)
+    {
+        return TryResolve(configuredPath, Directory.GetCurrentDirectory(), out resolvedRoot, out attempts);
+    }
 
     /// <summary>
     /// 从指定目录开始解析技能目录。

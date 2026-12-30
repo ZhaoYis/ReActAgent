@@ -89,8 +89,8 @@ public sealed class RequestScopedTraceEventsTests
             [
                 ChatMessage.User("第一个问题。"),
                 ChatMessage.Assistant("第一个回答。"),
-                ChatMessage.User("第二个问题。"),
-            ],
+                ChatMessage.User("第二个问题。")
+            ]
         });
 
         attached.Events.Should().Contain(traceEvent => traceEvent.Type == TraceEventType.SessionSummary);
@@ -111,7 +111,7 @@ public sealed class RequestScopedTraceEventsTests
         await first.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create().SaveAsync(new AgentSession
         {
             SessionId = "session-1",
-            Messages = [ChatMessage.User("记住我。")],
+            Messages = [ChatMessage.User("记住我。")]
         });
 
         var session = await second.ServiceProvider.GetRequiredService<ISessionStoreFactory>().Create()

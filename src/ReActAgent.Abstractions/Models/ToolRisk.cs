@@ -18,5 +18,5 @@ public enum ToolRisk
     /// <summary>
     /// 高风险操作：影响难以撤销或可逃出沙箱（例如执行进程、发起写请求）。
     /// </summary>
-    Dangerous = 2,
+    Dangerous = 2
 }

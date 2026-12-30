@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ReActAgent.Abstractions;
+using Abstractions;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Observability;
@@ -15,8 +15,8 @@ using ReActAgent.Core.Soul;
 using ReActAgent.Hosting.Shared;
 using ReActAgent.Mcp;
 using ReActAgent.OpenAI;
-using ReActAgent.Tests.Fakes;
-using ReActAgent.Tests.Mcp;
+using Fakes;
+using Mcp;
 using ReActAgent.Tools.Options;
 
 /// <summary>
@@ -46,7 +46,7 @@ public sealed class HostExtensionsTests
     public void 装配工具注册表_同时包含技能工具()
     {
         // 回归：AddSkills 原先没有被调用，技能工具与技能清单都不会出现。
-        var registry = BuildToolRegistry(mcpRegistry: null, "Skills:Enabled", "true");
+        var registry = BuildToolRegistry(null, "Skills:Enabled", "true");
 
         registry.Should().Contain(definition => definition.Function.Name == "load_skill");
     }
@@ -54,10 +54,11 @@ public sealed class HostExtensionsTests
     [Fact]
     public void 装配工具注册表_未启用MCP时仍然包含内置工具()
     {
-        var registry = BuildToolRegistry(mcpRegistry: null);
+        var registry = BuildToolRegistry(null);
 
         registry.Should().Contain(definition => definition.Function.Name == "calculator");
-        registry.Should().NotContain(definition => definition.Function.Name.StartsWith("mcp__", StringComparison.Ordinal));
+        registry.Should()
+            .NotContain(definition => definition.Function.Name.StartsWith("mcp__", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -160,7 +161,7 @@ public sealed class HostExtensionsTests
     [Fact]
     public void 装配确认器_宿主提供时以宿主实现为准()
     {
-        var provider = BuildProvider(mcpRegistry: null, confirmation: new AllowingConfirmation());
+        var provider = BuildProvider(null, confirmation: new AllowingConfirmation());
 
         provider.GetRequiredService<IConfirmationProvider>()
             .Should().BeOfType<AllowingConfirmation>();
@@ -169,7 +170,7 @@ public sealed class HostExtensionsTests
     [Fact]
     public void 装配确认器_宿主未提供时沿用默认的拒绝实现()
     {
-        var provider = BuildProvider(mcpRegistry: null);
+        var provider = BuildProvider(null);
 
         provider.GetRequiredService<IConfirmationProvider>()
             .Should().BeOfType<DenyByDefaultConfirmationProvider>();
@@ -180,13 +181,14 @@ public sealed class HostExtensionsTests
     {
         // 用 AddSingleton 覆盖时容器里会留下两个描述符，
         // 靠"最后一个生效"维持正确性；一旦顺序变动就会静默回退。
-        var provider = BuildProvider(mcpRegistry: null);
+        var provider = BuildProvider(null);
 
         provider.GetServices<IChatModel>().Should().ContainSingle();
         using (var scope = provider.CreateScope())
         {
             scope.ServiceProvider.GetServices<IToolRegistry>().Should().ContainSingle();
         }
+
         provider.GetServices<IPromptBuilder>().Should().ContainSingle();
         provider.GetServices<ITraceSink>().Should().ContainSingle();
     }
@@ -228,7 +230,7 @@ public sealed class HostExtensionsTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["OpenAI:Model"] = "from-file",
-                ["OpenAI:BaseUrl"] = "https://from-file/v1",
+                ["OpenAI:BaseUrl"] = "https://from-file/v1"
             })
             .Build();
 
@@ -323,8 +325,10 @@ public sealed class HostExtensionsTests
     /// <param name="key">要覆盖的配置项。</param>
     /// <param name="value">配置项的值。</param>
     /// <returns>已构建的服务容器。</returns>
-    private static ServiceProvider BuildProvider(string key, string value) =>
-        BuildProvider(mcpRegistry: null, key, value);
+    private static ServiceProvider BuildProvider(string key, string value)
+    {
+        return BuildProvider(null, key, value);
+    }
 
     /// <summary>
     /// 装配服务并构建容器。
@@ -373,7 +377,7 @@ public sealed class HostExtensionsTests
 
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
-            ValidateScopes = true,
+            ValidateScopes = true
         });
 
         using var scope = provider.CreateScope();
@@ -390,7 +394,7 @@ public sealed class HostExtensionsTests
     /// <param name="key">要覆盖的配置项。</param>
     /// <param name="value">配置项的值。</param>
     /// <returns>合并后的工具定义清单。</returns>
-    private static IReadOnlyList<Abstractions.Models.ToolDefinition> BuildToolRegistry(
+    private static IReadOnlyList<ToolDefinition> BuildToolRegistry(
         McpToolRegistry? mcpRegistry,
         string? key = null,
         string? value = null)
@@ -436,8 +440,10 @@ public sealed class HostExtensionsTests
     /// 创建一个带有单个工具的 MCP 注册表。
     /// </summary>
     /// <returns>已完成工具发现的注册表。</returns>
-    private static async Task<McpToolRegistry> CreateMcpRegistryAsync() =>
-        await CreateMcpRegistryAsync(CreateFakeTransport());
+    private static async Task<McpToolRegistry> CreateMcpRegistryAsync()
+    {
+        return await CreateMcpRegistryAsync(CreateFakeTransport());
+    }
 
     /// <summary>
     /// 创建一个带有单个工具的 MCP 注册表。
@@ -459,17 +465,19 @@ public sealed class HostExtensionsTests
     /// 创建一个按标准流程应答的传输替身。
     /// </summary>
     /// <returns>传输替身实例。</returns>
-    private static FakeMcpTransport CreateFakeTransport() =>
-        new()
+    private static FakeMcpTransport CreateFakeTransport()
+    {
+        return new FakeMcpTransport
         {
             Responder = (method, _) => method switch
             {
                 "server/discover" => null,
                 "initialize" => FakeMcpTransport.InitializeResult(),
                 "tools/list" => FakeMcpTransport.ToolsResult(FakeMcpTransport.Tool("echo", "回显")),
-                _ => null,
-            },
+                _ => null
+            }
         };
+    }
 
     /// <summary>
     /// 一律放行的确认器，用于验证宿主的确认器确实被采用。
@@ -477,7 +485,9 @@ public sealed class HostExtensionsTests
     private sealed class AllowingConfirmation : IConfirmationProvider
     {
         /// <inheritdoc/>
-        public Task<bool> ConfirmAsync(ToolCall call, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> ConfirmAsync(ToolCall call, CancellationToken ct = default)
+        {
+            return Task.FromResult(true);
+        }
     }
 }

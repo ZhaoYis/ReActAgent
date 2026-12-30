@@ -22,7 +22,7 @@ internal sealed class SessionFileCodec
         // 键名保持与协议字段一致的常见写法，便于人工排查。
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new JsonStringEnumConverter() }
     };
 
     /// <summary>
@@ -44,7 +44,7 @@ internal sealed class SessionFileCodec
             Messages = session.Messages.Select(MessageDocument.From).ToList(),
             State = session.State,
             PendingToolCall = session.PendingToolCall is null ? null : ToolCallDocument.From(session.PendingToolCall),
-            PendingInteraction = session.PendingInteraction,
+            PendingInteraction = session.PendingInteraction
         };
 
         return JsonSerializer.Serialize(document, SerializerOptions);
@@ -104,7 +104,7 @@ internal sealed class SessionFileCodec
             Messages = messages,
             State = document.State,
             PendingToolCall = document.PendingToolCall?.ToToolCall(),
-            PendingInteraction = document.PendingInteraction,
+            PendingInteraction = document.PendingInteraction
         };
     }
 
@@ -177,7 +177,7 @@ internal sealed class SessionFileCodec
 
             try
             {
-                var reader = new Utf8JsonReader(buffer.AsSpan(0, bytesInBuffer), isFinalBlock: !readMore, state);
+                var reader = new Utf8JsonReader(buffer.AsSpan(0, bytesInBuffer), !readMore, state);
 
                 while (reader.Read())
                 {
@@ -247,19 +247,22 @@ internal sealed class SessionFileCodec
 
         public string? ToolCallId { get; init; }
 
-        public static MessageDocument From(ChatMessage message) => new()
+        public static MessageDocument From(ChatMessage message)
         {
-            Role = message.Role.ToString(),
-            Content = message.Content,
-            ToolCalls = message.ToolCalls.Count == 0
-                ? null
-                : message.ToolCalls.Select(ToolCallDocument.From).ToList(),
-            ToolCallId = message.ToolCallId,
-        };
+            return new MessageDocument
+            {
+                Role = message.Role.ToString(),
+                Content = message.Content,
+                ToolCalls = message.ToolCalls.Count == 0
+                    ? null
+                    : message.ToolCalls.Select(ToolCallDocument.From).ToList(),
+                ToolCallId = message.ToolCallId
+            };
+        }
 
         public ChatMessage ToChatMessage()
         {
-            var role = Enum.TryParse<ChatRole>(Role, ignoreCase: true, out var parsed)
+            var role = Enum.TryParse<ChatRole>(Role, true, out var parsed)
                 ? parsed
                 : throw new Abstractions.Exceptions.SessionStorageException(
                     $"会话文件中的消息角色 '{Role}' 无法识别。");
@@ -269,7 +272,7 @@ internal sealed class SessionFileCodec
                 {
                     Id = call.Id,
                     FunctionName = call.FunctionName,
-                    ArgumentsJson = call.ArgumentsJson,
+                    ArgumentsJson = call.ArgumentsJson
                 })
                 .ToList();
 
@@ -278,7 +281,7 @@ internal sealed class SessionFileCodec
                 Role = role,
                 Content = Content,
                 ToolCalls = toolCalls,
-                ToolCallId = ToolCallId,
+                ToolCallId = ToolCallId
             };
         }
     }
@@ -294,22 +297,28 @@ internal sealed class SessionFileCodec
 
         public string ArgumentsJson { get; init; } = "{}";
 
-        public static ToolCallDocument From(ToolCall call) => new()
+        public static ToolCallDocument From(ToolCall call)
         {
-            Id = call.Id,
-            FunctionName = call.FunctionName,
-            ArgumentsJson = call.ArgumentsJson,
-        };
+            return new ToolCallDocument
+            {
+                Id = call.Id,
+                FunctionName = call.FunctionName,
+                ArgumentsJson = call.ArgumentsJson
+            };
+        }
 
         /// <summary>
         /// 还原成领域模型。
         /// </summary>
         /// <returns>还原后的工具调用。</returns>
-        public ToolCall ToToolCall() => new()
+        public ToolCall ToToolCall()
         {
-            Id = Id,
-            FunctionName = FunctionName,
-            ArgumentsJson = ArgumentsJson,
-        };
+            return new ToolCall
+            {
+                Id = Id,
+                FunctionName = FunctionName,
+                ArgumentsJson = ArgumentsJson
+            };
+        }
     }
 }

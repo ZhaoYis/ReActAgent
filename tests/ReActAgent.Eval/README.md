@@ -25,29 +25,29 @@ JSONL，每行一个用例：
 {"id":"echo","input":"回显测试","expectTools":["echo"],"expectContains":"回显测试"}
 ```
 
-| 字段 | 含义 |
-|---|---|
-| `id` | 用例标识，同一数据集内唯一（必填） |
-| `input` | 送入 Agent 的用户输入（必填） |
-| `expectContains` | 期望最终答案包含的文本 |
-| `expectExact` | 期望最终答案的精确文本 |
-| `expectTools` | 期望按顺序执行的工具名序列 |
+| 字段                      | 含义                   |
+|-------------------------|----------------------|
+| `id`                    | 用例标识，同一数据集内唯一（必填）    |
+| `input`                 | 送入 Agent 的用户输入（必填）   |
+| `expectContains`        | 期望最终答案包含的文本          |
+| `expectExact`           | 期望最终答案的精确文本          |
+| `expectTools`           | 期望按顺序执行的工具名序列        |
 | `requireNonEmptyAnswer` | 是否要求最终答案非空，默认 `true` |
-| `note` | 备注，仅供人工阅读 |
+| `note`                  | 备注，仅供人工阅读            |
 
 三类期望同时生效，任一不满足即判定失败。
 
 ## 结构
 
-| 文件 | 职责 |
-|---|---|
-| `EvalCase.cs` | 用例模型 |
-| `EvalDataset.cs` | JSONL 读写 |
-| `EvalScorer.cs` | 打分口径 |
-| `EvalRunner.cs` | 跑批（只调 `IAgent`，不重复实现推理逻辑） |
-| `EvalReport.cs` | 汇总与报告渲染 |
-| `StubEvalModel.cs` | 离线自检用的桩模型 |
-| `EvalEchoTool.cs` | 离线自检用的回显工具 |
+| 文件                 | 职责                        |
+|--------------------|---------------------------|
+| `EvalCase.cs`      | 用例模型                      |
+| `EvalDataset.cs`   | JSONL 读写                  |
+| `EvalScorer.cs`    | 打分口径                      |
+| `EvalRunner.cs`    | 跑批（只调 `IAgent`，不重复实现推理逻辑） |
+| `EvalReport.cs`    | 汇总与报告渲染                   |
+| `StubEvalModel.cs` | 离线自检用的桩模型                 |
+| `EvalEchoTool.cs`  | 离线自检用的回显工具                |
 
 ## 扩展打分器
 

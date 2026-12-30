@@ -10,7 +10,7 @@ public sealed class SessionStoreCompressionTests
     [Fact]
     public async Task SaveAsync_消息数超阈值_早期对话被摘要替换()
     {
-        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), summarizeAfter: 4, keepRecent: 2);
+        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), 4, 2);
 
         var session = CreateSession(
             ChatMessage.System("系统"),
@@ -33,7 +33,7 @@ public sealed class SessionStoreCompressionTests
     [Fact]
     public async Task SaveAsync_消息数未超阈值_保持原样()
     {
-        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), summarizeAfter: 10, keepRecent: 2);
+        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), 10, 2);
 
         await store.SaveAsync(CreateSession(ChatMessage.System("系统"), ChatMessage.User("只有一条")));
 
@@ -44,7 +44,7 @@ public sealed class SessionStoreCompressionTests
     [Fact]
     public async Task SaveAsync_阈值为零_即使提供摘要器也不压缩()
     {
-        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), summarizeAfter: 0, keepRecent: 2);
+        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), 0, 2);
 
         await store.SaveAsync(CreateSession(
             ChatMessage.System("系统"),
@@ -60,7 +60,7 @@ public sealed class SessionStoreCompressionTests
     [Fact]
     public async Task SaveAsync_摘要失败_降级为丢弃最早对话且不抛异常()
     {
-        var store = CreateMemoryStore(new FailingSummarizer(), summarizeAfter: 3, keepRecent: 2);
+        var store = CreateMemoryStore(new FailingSummarizer(), 3, 2);
 
         var act = async () => await store.SaveAsync(CreateSession(
             ChatMessage.System("系统"),
@@ -79,7 +79,7 @@ public sealed class SessionStoreCompressionTests
     [Fact]
     public async Task SaveAsync_压缩后保留部分以用户消息开头_不产生孤儿工具结果()
     {
-        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), summarizeAfter: 6, keepRecent: 2);
+        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), 6, 2);
 
         await store.SaveAsync(CreateSession(
             ChatMessage.System("系统"),
@@ -110,7 +110,7 @@ public sealed class SessionStoreCompressionTests
     [Fact]
     public async Task UpdateAsync_消息数超阈值_写回压缩后的会话()
     {
-        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), summarizeAfter: 3, keepRecent: 2);
+        var store = CreateMemoryStore(new StubSummarizer("摘要内容"), 3, 2);
 
         var updated = await store.UpdateAsync("s", _ => CreateSession(
             ChatMessage.System("系统"),
@@ -133,13 +133,13 @@ public sealed class SessionStoreCompressionTests
         {
             StoragePath = sandbox.Root,
             SummarizeAfterMessages = 3,
-            KeepRecentMessages = 2,
+            KeepRecentMessages = 2
         });
         var store = new FileSystemSessionStore(
             options,
             new StubSummarizer("摘要内容"),
-            trace: null,
-            logger: null);
+            null,
+            null);
 
         await store.SaveAsync(CreateSession(
             ChatMessage.System("系统"),
@@ -162,29 +162,34 @@ public sealed class SessionStoreCompressionTests
     private static InMemorySessionStore CreateMemoryStore(
         IMessageSummarizer summarizer,
         int summarizeAfter,
-        int keepRecent) =>
-        new(
+        int keepRecent)
+    {
+        return new InMemorySessionStore(
             Options.Create(new SessionOptions
             {
                 SummarizeAfterMessages = summarizeAfter,
-                KeepRecentMessages = keepRecent,
+                KeepRecentMessages = keepRecent
             }),
             summarizer,
-            trace: null,
-            logger: null);
+            null,
+            null);
+    }
 
     /// <summary>
     /// 构造标识为 s 的会话快照。
     /// </summary>
     /// <param name="messages">会话消息。</param>
     /// <returns>会话快照。</returns>
-    private static AgentSession CreateSession(params ChatMessage[] messages) => new()
+    private static AgentSession CreateSession(params ChatMessage[] messages)
     {
-        SessionId = "s",
-        CreatedAt = DateTimeOffset.UtcNow,
-        UpdatedAt = DateTimeOffset.UtcNow,
-        Messages = messages,
-    };
+        return new AgentSession
+        {
+            SessionId = "s",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            Messages = messages
+        };
+    }
 
     private sealed class StubSummarizer : IMessageSummarizer
     {
@@ -195,13 +200,17 @@ public sealed class SessionStoreCompressionTests
             _summary = summary;
         }
 
-        public Task<string> SummarizeAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct = default) =>
-            Task.FromResult(_summary);
+        public Task<string> SummarizeAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct = default)
+        {
+            return Task.FromResult(_summary);
+        }
     }
 
     private sealed class FailingSummarizer : IMessageSummarizer
     {
-        public Task<string> SummarizeAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct = default) =>
+        public Task<string> SummarizeAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("摘要服务不可用");
+        }
     }
 }

@@ -12,7 +12,7 @@ public sealed class CostEstimatorTests
     {
         var estimator = new CostEstimator(TestAgentFactory.Pricing(new Dictionary<string, ModelPrice>
         {
-            ["test-model"] = new ModelPrice { InputPerMillion = 1.00m, OutputPerMillion = 2.00m },
+            ["test-model"] = new() { InputPerMillion = 1.00m, OutputPerMillion = 2.00m }
         }));
 
         var usage = new TokenUsage { PromptTokens = 1_000_000, CompletionTokens = 500_000, TotalTokens = 1_500_000 };
@@ -27,7 +27,7 @@ public sealed class CostEstimatorTests
     {
         var estimator = new CostEstimator(TestAgentFactory.Pricing(new Dictionary<string, ModelPrice>
         {
-            ["gpt-4o"] = new ModelPrice { InputPerMillion = 2.50m, OutputPerMillion = 10.00m },
+            ["gpt-4o"] = new() { InputPerMillion = 2.50m, OutputPerMillion = 10.00m }
         }));
 
         var usage = new TokenUsage { PromptTokens = 1_000_000, CompletionTokens = 0, TotalTokens = 1_000_000 };
@@ -40,7 +40,7 @@ public sealed class CostEstimatorTests
     {
         var estimator = new CostEstimator(TestAgentFactory.Pricing(new Dictionary<string, ModelPrice>
         {
-            ["known"] = new ModelPrice { InputPerMillion = 1.00m, OutputPerMillion = 1.00m },
+            ["known"] = new() { InputPerMillion = 1.00m, OutputPerMillion = 1.00m }
         }));
 
         var usage = new TokenUsage { PromptTokens = 1000, CompletionTokens = 1000, TotalTokens = 2000 };

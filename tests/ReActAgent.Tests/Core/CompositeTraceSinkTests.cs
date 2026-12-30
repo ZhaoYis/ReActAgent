@@ -117,11 +117,20 @@ public sealed class CompositeTraceSinkTests
     {
         public bool IsEnabled => true;
 
-        public void OnStep(AgentStep step) => throw new InvalidOperationException("写入失败");
+        public void OnStep(AgentStep step)
+        {
+            throw new InvalidOperationException("写入失败");
+        }
 
-        public void OnContentDelta(string delta) => throw new InvalidOperationException("写入失败");
+        public void OnContentDelta(string delta)
+        {
+            throw new InvalidOperationException("写入失败");
+        }
 
-        public void OnEvent(TraceEvent traceEvent) => throw new InvalidOperationException("写入失败");
+        public void OnEvent(TraceEvent traceEvent)
+        {
+            throw new InvalidOperationException("写入失败");
+        }
     }
 
     /// <summary>
@@ -133,7 +142,10 @@ public sealed class CompositeTraceSinkTests
 
         public List<AgentStep> Steps { get; } = [];
 
-        public void OnStep(AgentStep step) => Steps.Add(step);
+        public void OnStep(AgentStep step)
+        {
+            Steps.Add(step);
+        }
 
         public void OnContentDelta(string delta)
         {

@@ -29,14 +29,14 @@ public sealed class ConsoleTimelineRendererTests
                 Timestamp = start,
                 Name = "gpt-test",
                 DurationMs = 400,
-                TimeToFirstTokenMs = 100,
+                TimeToFirstTokenMs = 100
             },
             new TraceEvent
             {
                 Type = TraceEventType.ToolCall,
                 Timestamp = start.AddMilliseconds(400),
                 Name = "read_file",
-                ToolCallId = "call_1",
+                ToolCallId = "call_1"
             },
             new TraceEvent
             {
@@ -45,11 +45,11 @@ public sealed class ConsoleTimelineRendererTests
                 Name = "read_file",
                 ToolCallId = "call_1",
                 Observation = "内容",
-                DurationMs = 50,
-            },
+                DurationMs = 50
+            }
         ]);
 
-        var lines = ConsoleTimelineRenderer.Render(segments, width: 60);
+        var lines = ConsoleTimelineRenderer.Render(segments, 60);
         var text = string.Join('\n', lines);
 
         text.Should().Contain("时间轴");
@@ -71,7 +71,7 @@ public sealed class ConsoleTimelineRendererTests
                 Type = TraceEventType.ToolCall,
                 Timestamp = start,
                 Name = "read_file",
-                ToolCallId = "call_1",
+                ToolCallId = "call_1"
             },
             new TraceEvent
             {
@@ -82,11 +82,11 @@ public sealed class ConsoleTimelineRendererTests
                 Observation = "错误: 文件不存在",
                 IsError = true,
                 ErrorName = "tool_not_found",
-                DurationMs = 20,
-            },
+                DurationMs = 20
+            }
         ]);
 
-        var text = string.Join('\n', ConsoleTimelineRenderer.Render(segments, width: 60));
+        var text = string.Join('\n', ConsoleTimelineRenderer.Render(segments, 60));
 
         text.Should().Contain("▒");
     }
@@ -100,11 +100,11 @@ public sealed class ConsoleTimelineRendererTests
                 Type = TraceEventType.ToolCall,
                 Timestamp = DateTimeOffset.UtcNow,
                 Name = "read_file",
-                ToolCallId = "call_1",
-            },
+                ToolCallId = "call_1"
+            }
         ]);
 
-        var text = string.Join('\n', ConsoleTimelineRenderer.Render(segments, width: 60));
+        var text = string.Join('\n', ConsoleTimelineRenderer.Render(segments, 60));
 
         text.Should().Contain("—");
     }
@@ -120,18 +120,18 @@ public sealed class ConsoleTimelineRendererTests
                 Type = TraceEventType.ToolCall,
                 Timestamp = start,
                 Name = "tool_a",
-                ToolCallId = "call_1",
+                ToolCallId = "call_1"
             },
             new TraceEvent
             {
                 Type = TraceEventType.ToolCall,
                 Timestamp = start.AddMilliseconds(10),
                 Name = "tool_b",
-                ToolCallId = "call_2",
-            },
+                ToolCallId = "call_2"
+            }
         ]);
 
-        var lines = ConsoleTimelineRenderer.Render(segments, width: 60);
+        var lines = ConsoleTimelineRenderer.Render(segments, 60);
         var toolLines = lines.Count(l => l.Contains("工具 "));
 
         toolLines.Should().BeGreaterThanOrEqualTo(2);

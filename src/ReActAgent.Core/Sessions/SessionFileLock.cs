@@ -67,7 +67,7 @@ internal sealed class SessionFileLock : IDisposable
                     FileMode.OpenOrCreate,
                     FileAccess.ReadWrite,
                     FileShare.None,
-                    bufferSize: 1);
+                    1);
 
                 SessionFilePermissions.RestrictFile(path);
 
@@ -83,7 +83,7 @@ internal sealed class SessionFileLock : IDisposable
                 throw new SessionStorageException(
                     $"会话 {sessionId} 的文件锁获取失败（等待 {timeout.TotalSeconds:0.##} 秒后仍被占用）：{ex.Message}", ex)
                 {
-                    SessionId = sessionId,
+                    SessionId = sessionId
                 };
             }
         }

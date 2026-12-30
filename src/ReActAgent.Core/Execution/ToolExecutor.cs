@@ -57,8 +57,10 @@ public sealed class ToolExecutor : IToolExecutor
     public async Task<IReadOnlyList<ToolResult>> ExecuteAsync(
         IReadOnlyList<ToolCall> calls,
         string? sessionId = null,
-        CancellationToken ct = default) =>
-        await ExecuteCallsAsync(calls, sessionId, approvedCallId: null, ct).ConfigureAwait(false);
+        CancellationToken ct = default)
+    {
+        return await ExecuteCallsAsync(calls, sessionId, null, ct).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// 执行一次已获用户明确批准的工具调用。
@@ -167,7 +169,7 @@ public sealed class ToolExecutor : IToolExecutor
                 Content = content,
                 Duration = stopwatch.Elapsed,
                 IsTruncated = isTruncated,
-                OutputLength = originalLength,
+                OutputLength = originalLength
             };
 
             await NotifyAfterToolCallAsync(call, final, ct).ConfigureAwait(false);
@@ -209,7 +211,7 @@ public sealed class ToolExecutor : IToolExecutor
                 IsError = false,
                 ErrorName = ToolErrorNames.UserInputRequired,
                 PendingOptions = ex.Options,
-                Duration = stopwatch.Elapsed,
+                Duration = stopwatch.Elapsed
             };
         }
         catch (Exception ex)
@@ -253,12 +255,14 @@ public sealed class ToolExecutor : IToolExecutor
     /// <summary>
     /// 构造一条失败的工具结果，并附上执行耗时与错误身份。
     /// </summary>
-    private static ToolResult Failure(string toolCallId, string errorName, string content, TimeSpan duration) =>
-        ToolResult.Failure(toolCallId, content) with
+    private static ToolResult Failure(string toolCallId, string errorName, string content, TimeSpan duration)
+    {
+        return ToolResult.Failure(toolCallId, content) with
         {
             ErrorName = errorName,
-            Duration = duration,
+            Duration = duration
         };
+    }
 
     /// <summary>
     /// 截断过长的工具输出。

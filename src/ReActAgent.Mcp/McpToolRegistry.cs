@@ -177,8 +177,8 @@ public sealed class McpToolRegistry : ISubToolRegistry, IAsyncDisposable
                 {
                     Name = tool.Name,
                     Description = tool.Description,
-                    Parameters = tool.ParametersSchema.Clone(),
-                },
+                    Parameters = tool.ParametersSchema.Clone()
+                }
             });
         }
 

@@ -27,7 +27,7 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
 
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
     private readonly HttpClient _httpClient;
@@ -76,7 +76,7 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
         var payload = new EmbeddingRequestDto
         {
             Model = _options.Model,
-            Input = [.. texts],
+            Input = [.. texts]
         };
 
         using var response = await SendAsync(payload, ct).ConfigureAwait(false);
@@ -89,7 +89,7 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
                 $"调用嵌入模型服务失败（HTTP {(int)response.StatusCode} {response.StatusCode}）。模型：{_options.Model}。{body}")
             {
                 StatusCode = (int)response.StatusCode,
-                Model = _options.Model,
+                Model = _options.Model
             };
         }
 
@@ -137,7 +137,7 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
             {
-                Content = JsonContent.Create(payload, options: SerializerOptions),
+                Content = JsonContent.Create(payload, options: SerializerOptions)
             };
 
             if (!string.IsNullOrWhiteSpace(_options.ApiKey))
@@ -165,7 +165,7 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
             throw new ModelInvocationException(
                 $"调用嵌入模型服务 {_options.BaseUrl} 失败：{ex.Message}", ex)
             {
-                Model = _options.Model,
+                Model = _options.Model
             };
         }
         catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
@@ -173,7 +173,7 @@ public sealed class OpenAiEmbeddingModel : IEmbeddingModel
             throw new ModelInvocationException(
                 $"调用嵌入模型服务超时（{_options.TimeoutSeconds} 秒）。模型：{_options.Model}。", ex)
             {
-                Model = _options.Model,
+                Model = _options.Model
             };
         }
     }

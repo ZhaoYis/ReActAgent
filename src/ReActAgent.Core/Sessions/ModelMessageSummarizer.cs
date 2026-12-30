@@ -65,10 +65,10 @@ public sealed class ModelMessageSummarizer : IMessageSummarizer
                     + "必须保留：用户的身份与目标、已经确定的关键事实与结论、"
                     + "仍然未解决的问题、以及已经做出的不可逆操作。"
                     + "不要保留寒暄与重复内容，直接输出摘要正文。"),
-                ChatMessage.User(BuildTranscript(messages)),
+                ChatMessage.User(BuildTranscript(messages))
             ],
             Stream = false,
-            Temperature = 0.2,
+            Temperature = 0.2
         };
 
         var response = await _model.CompleteAsync(request, ct).ConfigureAwait(false);

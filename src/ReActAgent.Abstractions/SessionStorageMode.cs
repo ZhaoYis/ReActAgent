@@ -13,5 +13,5 @@ public enum SessionStorageMode
     /// <summary>
     /// 文件存储：会话落盘，进程重启后可续接。
     /// </summary>
-    FileSystem = 1,
+    FileSystem = 1
 }

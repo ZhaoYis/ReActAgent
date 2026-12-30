@@ -24,7 +24,7 @@ public sealed class ResponseFormatMappingTests
         var request = new ChatRequest
         {
             Messages = [ChatMessage.User("你好")],
-            ResponseFormat = ResponseFormat.JsonObject(),
+            ResponseFormat = ResponseFormat.JsonObject()
         };
 
         var dto = OpenAiProtocolMapper.ToRequest(request, "gpt-test", new OpenAiOptions());
@@ -37,12 +37,13 @@ public sealed class ResponseFormatMappingTests
     [Fact]
     public void ToRequest_指定json_schema_原样透传schema定义()
     {
-        var schema = JsonDocument.Parse("""{"type":"object","properties":{"city":{"type":"string"}}}""").RootElement.Clone();
+        var schema = JsonDocument.Parse("""{"type":"object","properties":{"city":{"type":"string"}}}""").RootElement
+            .Clone();
 
         var request = new ChatRequest
         {
             Messages = [ChatMessage.User("你好")],
-            ResponseFormat = ResponseFormat.WithJsonSchema(schema),
+            ResponseFormat = ResponseFormat.WithJsonSchema(schema)
         };
 
         var dto = OpenAiProtocolMapper.ToRequest(request, "gpt-test", new OpenAiOptions());

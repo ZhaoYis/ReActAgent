@@ -17,8 +17,10 @@ internal static class SoulPathResolver
     /// <param name="resolvedPath">解析出的实际文件路径；未解析成功时为 <see langword="null"/>。</param>
     /// <param name="attempts">尝试过的绝对路径，用于告警时说明原因。</param>
     /// <returns>解析出存在的文件返回 <see langword="true"/>。</returns>
-    public static bool TryResolve(string configuredPath, out string? resolvedPath, out IReadOnlyList<string> attempts) =>
-        TryResolve(configuredPath, Directory.GetCurrentDirectory(), out resolvedPath, out attempts);
+    public static bool TryResolve(string configuredPath, out string? resolvedPath, out IReadOnlyList<string> attempts)
+    {
+        return TryResolve(configuredPath, Directory.GetCurrentDirectory(), out resolvedPath, out attempts);
+    }
 
     /// <summary>
     /// 从指定目录开始解析人设文件路径。

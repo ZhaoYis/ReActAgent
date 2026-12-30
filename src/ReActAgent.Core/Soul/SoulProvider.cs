@@ -29,7 +29,10 @@ public sealed class SoulProvider : ISoulProvider
     /// 获取当前生效的人设。
     /// </summary>
     /// <returns>装配好的人设；未启用时返回 <see langword="null"/>。</returns>
-    public AgentSoul? Current() => _soul;
+    public AgentSoul? Current()
+    {
+        return _soul;
+    }
 
     /// <summary>
     /// 按优先级解析出最终生效的人设。

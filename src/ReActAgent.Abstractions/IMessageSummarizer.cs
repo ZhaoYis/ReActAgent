@@ -1,6 +1,6 @@
 namespace ReActAgent.Abstractions;
 
-using ReActAgent.Abstractions.Models;
+using Models;
 
 /// <summary>
 /// 抽象把一段历史对话压缩为摘要文本的能力。

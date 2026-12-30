@@ -26,7 +26,7 @@ public sealed class SkillDirectoryResolverTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -58,7 +58,7 @@ public sealed class SkillDirectoryResolverTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 
@@ -73,7 +73,8 @@ public sealed class SkillDirectoryResolverTests
 
         try
         {
-            var ok = SkillDirectoryResolver.TryResolve("./samples/skills", workingDirectory, out var resolved, out var attempts);
+            var ok = SkillDirectoryResolver.TryResolve("./samples/skills", workingDirectory, out var resolved,
+                out var attempts);
 
             ok.Should().BeTrue();
             resolved.Should().NotBeNull();
@@ -84,7 +85,7 @@ public sealed class SkillDirectoryResolverTests
         }
         finally
         {
-            Directory.Delete(repository, recursive: true);
+            Directory.Delete(repository, true);
         }
     }
 
@@ -104,7 +105,7 @@ public sealed class SkillDirectoryResolverTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(root, true);
         }
     }
 

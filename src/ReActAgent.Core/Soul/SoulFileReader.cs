@@ -30,7 +30,8 @@ internal static class SoulFileReader
 
             return SoulFileReadResult.Success(File.ReadAllText(resolvedPath), resolvedPath);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                       or NotSupportedException)
         {
             // 读取失败属于配置问题：记录原因后回落到默认人设，不让宿主启动失败。
             return SoulFileReadResult.Failure(ex.Message);

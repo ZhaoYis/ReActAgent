@@ -13,14 +13,23 @@ public sealed class StubHttpClientFactory : IHttpClientFactory
     /// 使用给定的客户端创建逻辑初始化工厂。
     /// </summary>
     /// <param name="factory">按客户端名创建客户端的委托。</param>
-    public StubHttpClientFactory(Func<string, HttpClient> factory) => _factory = factory;
+    public StubHttpClientFactory(Func<string, HttpClient> factory)
+    {
+        _factory = factory;
+    }
 
     /// <summary>
     /// 使用固定的客户端初始化工厂：任何名字都返回同一个客户端。
     /// </summary>
     /// <param name="client">要返回的客户端。</param>
-    public StubHttpClientFactory(HttpClient client) => _factory = _ => client;
+    public StubHttpClientFactory(HttpClient client)
+    {
+        _factory = _ => client;
+    }
 
     /// <inheritdoc/>
-    public HttpClient CreateClient(string name) => _factory(name);
+    public HttpClient CreateClient(string name)
+    {
+        return _factory(name);
+    }
 }

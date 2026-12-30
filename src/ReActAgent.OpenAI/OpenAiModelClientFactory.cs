@@ -30,7 +30,7 @@ public static class OpenAiModelClientFactory
             new OpenAiChatModel(
                 httpClientFactory.CreateClient(OpenAiChatModel.HttpClientName),
                 options,
-                loggerFactory.CreateLogger<OpenAiChatModel>()),
+                loggerFactory.CreateLogger<OpenAiChatModel>())
         };
 
         foreach (var fallback in options.Fallbacks)
@@ -64,7 +64,7 @@ public static class OpenAiModelClientFactory
             TimeoutSeconds = primary.TimeoutSeconds,
             Temperature = primary.Temperature,
             MaxTokens = primary.MaxTokens,
-            IncludeUsageInStream = primary.IncludeUsageInStream,
+            IncludeUsageInStream = primary.IncludeUsageInStream
         };
 
         foreach (var header in primary.ExtraHeaders)

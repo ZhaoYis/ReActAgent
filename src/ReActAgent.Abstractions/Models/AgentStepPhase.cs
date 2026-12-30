@@ -33,5 +33,5 @@ public enum AgentStepPhase
     /// <summary>
     /// 错误阶段：某一步发生了可恢复的错误并被降级处理。
     /// </summary>
-    Error = 5,
+    Error = 5
 }

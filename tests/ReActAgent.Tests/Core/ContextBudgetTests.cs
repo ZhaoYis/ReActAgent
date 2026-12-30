@@ -27,8 +27,8 @@ public sealed class ContextBudgetTests
                 ChatMessage.User(new string('a', 300)),
                 ChatMessage.Assistant(new string('b', 300)),
                 ChatMessage.User(new string('c', 300)),
-                ChatMessage.Assistant(new string('d', 300)),
-            ],
+                ChatMessage.Assistant(new string('d', 300))
+            ]
         });
 
         await agent.ResumeAsync("s1", "当前问题");
@@ -60,8 +60,8 @@ public sealed class ContextBudgetTests
             [
                 ChatMessage.System("系统提示词"),
                 ChatMessage.User(new string('a', 300)),
-                ChatMessage.Assistant(new string('b', 300)),
-            ],
+                ChatMessage.Assistant(new string('b', 300))
+            ]
         });
 
         await agent.ResumeAsync("s1", "当前问题");

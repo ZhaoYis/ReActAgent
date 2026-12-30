@@ -5,7 +5,7 @@
     测试类与测试方法属于样板代码，强制 XML 文档只会产生噪音并拖慢编写速度。
     这是 AGENTS.md 第 4.1 节所述规则在测试项目中的唯一例外。
   -->
-  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))"/>
 
   <PropertyGroup>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

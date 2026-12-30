@@ -37,6 +37,8 @@ public interface IAgent
     Task<AgentResult> ResumeWithDecisionAsync(
         string sessionId,
         PendingInteractionDecision decision,
-        CancellationToken ct = default) =>
-        Task.FromException<AgentResult>(new NotSupportedException("当前 Agent 不支持结构化交互恢复。"));
+        CancellationToken ct = default)
+    {
+        return Task.FromException<AgentResult>(new NotSupportedException("当前 Agent 不支持结构化交互恢复。"));
+    }
 }

@@ -1,9 +1,9 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions;
-using ReActAgent.Abstractions.Models;
+using Abstractions;
+using Abstractions.Models;
 using ReActAgent.Core.Execution;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 using ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -78,11 +78,11 @@ public sealed class LongRunningJobTests
 
         var tool = new ShellTool(Options.Create(options), registry);
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"echo hello","background":true}""",
+            ArgumentsJson = """{"command":"echo hello","background":true}"""
         });
 
         result.Content.Should().Contain("任务号");
@@ -107,12 +107,12 @@ public sealed class LongRunningJobTests
 
         var tool = new ShellTool(Options.Create(options), registry);
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
             ArgumentsJson =
-                """{"command":"sh -c \"i=0; while [ $i -lt 8000 ]; do echo 0123456789012345678901234567890123456789; i=$((i+1)); done\"","background":true}""",
+                """{"command":"sh -c \"i=0; while [ $i -lt 8000 ]; do echo 0123456789012345678901234567890123456789; i=$((i+1)); done\"","background":true}"""
         });
 
         result.Content.Should().Contain("任务号");
@@ -133,11 +133,11 @@ public sealed class LongRunningJobTests
 
         var tool = new ShellTool(Options.Create(options));
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"echo hello","background":true}""",
+            ArgumentsJson = """{"command":"echo hello","background":true}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>().WithMessage("*任务登记表*");
@@ -154,11 +154,11 @@ public sealed class LongRunningJobTests
 
         var tool = new ShellTool(Options.Create(options), registry);
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "run_shell",
-            ArgumentsJson = """{"command":"echo hello","background":true}""",
+            ArgumentsJson = """{"command":"echo hello","background":true}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>()
@@ -180,11 +180,11 @@ public sealed class LongRunningJobTests
 
         try
         {
-            var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+            var act = async () => await tool.ExecuteAsync(new ToolCall
             {
                 Id = "c1",
                 FunctionName = "run_shell",
-                ArgumentsJson = $$"""{"command":"sh -c \"sleep 1; touch {{marker}}\"","background":true}""",
+                ArgumentsJson = $$"""{"command":"sh -c \"sleep 1; touch {{marker}}\"","background":true}"""
             });
 
             await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>()
@@ -209,12 +209,15 @@ public sealed class LongRunningJobTests
     /// </summary>
     /// <param name="jobId">任务标识。</param>
     /// <returns>工具调用。</returns>
-    private static Abstractions.Models.ToolCall Call(string jobId) => new()
+    private static ToolCall Call(string jobId)
     {
-        Id = "c1",
-        FunctionName = "get_job_status",
-        ArgumentsJson = $"{{\"jobId\":\"{jobId}\"}}",
-    };
+        return new ToolCall
+        {
+            Id = "c1",
+            FunctionName = "get_job_status",
+            ArgumentsJson = $"{{\"jobId\":\"{jobId}\"}}"
+        };
+    }
 
     /// <summary>
     /// 从提示文本中取出任务号。
@@ -258,17 +261,23 @@ public sealed class LongRunningJobTests
     /// </summary>
     private sealed class FailingJobRegistry : IJobRegistry
     {
-        public Task<JobInfo> RegisterAsync(JobInfo job, CancellationToken ct = default) =>
+        public Task<JobInfo> RegisterAsync(JobInfo job, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("登记表不可用");
+        }
 
         public Task<JobInfo?> UpdateAsync(
             string jobId,
             JobStatus status,
             string output = "",
-            CancellationToken ct = default) =>
-            Task.FromResult<JobInfo?>(null);
+            CancellationToken ct = default)
+        {
+            return Task.FromResult<JobInfo?>(null);
+        }
 
-        public Task<JobInfo?> GetAsync(string jobId, CancellationToken ct = default) =>
-            Task.FromResult<JobInfo?>(null);
+        public Task<JobInfo?> GetAsync(string jobId, CancellationToken ct = default)
+        {
+            return Task.FromResult<JobInfo?>(null);
+        }
     }
 }

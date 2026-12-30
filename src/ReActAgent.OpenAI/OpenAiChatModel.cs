@@ -31,7 +31,7 @@ public sealed class OpenAiChatModel : IChatModel
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString
     };
 
     private readonly HttpClient _httpClient;
@@ -68,7 +68,7 @@ public sealed class OpenAiChatModel : IChatModel
         ILogger<OpenAiChatModel>? logger = null)
         : this(
             (httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory)))
-                .CreateClient(HttpClientName),
+            .CreateClient(HttpClientName),
             (options ?? throw new ArgumentNullException(nameof(options))).Value,
             logger)
     {
@@ -165,7 +165,8 @@ public sealed class OpenAiChatModel : IChatModel
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, ChatCompletionRequestDto payload, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, ChatCompletionRequestDto payload,
+        CancellationToken ct)
     {
         var endpoint = $"{_options.BaseUrl.TrimEnd('/')}/chat/completions";
 
@@ -173,7 +174,7 @@ public sealed class OpenAiChatModel : IChatModel
         {
             using var request = new HttpRequestMessage(method, endpoint)
             {
-                Content = JsonContent.Create(payload, options: SerializerOptions),
+                Content = JsonContent.Create(payload, options: SerializerOptions)
             };
 
             ApplyHeaders(request);
@@ -187,7 +188,7 @@ public sealed class OpenAiChatModel : IChatModel
             throw new ModelInvocationException(
                 $"调用模型服务 {_options.BaseUrl} 失败：{ex.Message}", ex)
             {
-                Model = _options.Model,
+                Model = _options.Model
             };
         }
         catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
@@ -195,7 +196,7 @@ public sealed class OpenAiChatModel : IChatModel
             throw new ModelInvocationException(
                 $"调用模型服务超时（{_options.TimeoutSeconds} 秒）。模型：{_options.Model}。", ex)
             {
-                Model = _options.Model,
+                Model = _options.Model
             };
         }
     }
@@ -257,7 +258,7 @@ public sealed class OpenAiChatModel : IChatModel
                 "触发服务端限流，可稍后重试",
             _ when (int)statusCode >= 500 =>
                 "服务端内部错误，可重试",
-            _ => "请求被服务端拒绝",
+            _ => "请求被服务端拒绝"
         };
 
         var detail = string.IsNullOrWhiteSpace(body) ? string.Empty : $" 响应体：{body}";
@@ -266,7 +267,7 @@ public sealed class OpenAiChatModel : IChatModel
             $"调用模型服务失败（HTTP {(int)statusCode} {statusCode}）：{reason}。模型：{_options.Model}。{detail}")
         {
             StatusCode = (int)statusCode,
-            Model = _options.Model,
+            Model = _options.Model
         };
     }
 }

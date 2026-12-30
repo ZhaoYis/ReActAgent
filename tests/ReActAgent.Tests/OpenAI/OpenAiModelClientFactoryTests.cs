@@ -68,7 +68,7 @@ public sealed class OpenAiModelClientFactoryTests
             TimeoutSeconds = 42,
             Temperature = 0.3,
             MaxTokens = 512,
-            IncludeUsageInStream = false,
+            IncludeUsageInStream = false
         };
 
         primary.ExtraHeaders["X-Trace"] = "on";
@@ -95,11 +95,13 @@ public sealed class OpenAiModelClientFactoryTests
     /// </summary>
     /// <param name="options">协议配置。</param>
     /// <returns>模型客户端列表。</returns>
-    private static IReadOnlyList<IChatModel> CreateModels(OpenAiOptions options) =>
-        OpenAiModelClientFactory.CreateModels(
+    private static IReadOnlyList<IChatModel> CreateModels(OpenAiOptions options)
+    {
+        return OpenAiModelClientFactory.CreateModels(
             new StubHttpClientFactory(),
             options,
             NullLoggerFactory.Instance);
+    }
 
     /// <summary>
     /// 只创建客户端、不发起真实请求的 HTTP 客户端工厂。
@@ -107,6 +109,9 @@ public sealed class OpenAiModelClientFactoryTests
     private sealed class StubHttpClientFactory : IHttpClientFactory
     {
         /// <inheritdoc/>
-        public HttpClient CreateClient(string name) => new(new StubHttpMessageHandler());
+        public HttpClient CreateClient(string name)
+        {
+            return new HttpClient(new StubHttpMessageHandler());
+        }
     }
 }

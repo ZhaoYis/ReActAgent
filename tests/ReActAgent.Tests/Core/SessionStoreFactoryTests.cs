@@ -10,8 +10,7 @@ public sealed class SessionStoreFactoryTests
     [Fact]
     public void Create_内存方式_取到内存存储()
     {
-        var options = Options.Create(new SessionOptions
-        { Storage = SessionStorageMode.Memory, StoragePath = "./.sessions-test" });
+        var options = Options.Create(new SessionOptions { Storage = SessionStorageMode.Memory, StoragePath = "./.sessions-test" });
         var factory = CreateFactory(options);
 
         factory.Create().Should().BeOfType<InMemorySessionStore>();
@@ -66,7 +65,7 @@ public sealed class SessionStoreFactoryTests
         return new SessionStoreFactory(
         [
             new InMemorySessionStore(options, null, null, null),
-            new FileSystemSessionStore(options, null, null, null),
+            new FileSystemSessionStore(options, null, null, null)
         ], options);
     }
 }

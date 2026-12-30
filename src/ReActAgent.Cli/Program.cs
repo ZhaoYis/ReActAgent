@@ -109,7 +109,8 @@ internal static class Program
         try
         {
             return cli.Input is null
-                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, grants, tracingOptions, cli.SessionId, cts.Token).ConfigureAwait(false)
+                ? await RunInteractiveAsync(agent, toolRegistry, renderer, sessionStore, grants, tracingOptions,
+                    cli.SessionId, cts.Token).ConfigureAwait(false)
                 : await RunSingleTurnAsync(agent, cli, renderer, tracingOptions, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -161,13 +162,13 @@ internal static class Program
 #endif
 
         var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
-            ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
-            ?? DefaultEnvironment;
+                          ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+                          ?? DefaultEnvironment;
 
         return new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
-            .AddJsonFile($"appsettings.{environment}.json", optional: true, reloadOnChange: false)
+            .AddJsonFile("appsettings.json", true, false)
+            .AddJsonFile($"appsettings.{environment}.json", true, false)
             .AddEnvironmentVariables()
             .Build();
     }
@@ -215,7 +216,7 @@ internal static class Program
                 {
                     options.BaseUrl = cli.BaseUrl;
                 }
-            },
+            }
         };
     }
 
@@ -395,7 +396,8 @@ internal static class Program
                 continue;
             }
 
-            if (line.StartsWith("/grant", StringComparison.Ordinal) || line.StartsWith("/revoke", StringComparison.Ordinal))
+            if (line.StartsWith("/grant", StringComparison.Ordinal) ||
+                line.StartsWith("/revoke", StringComparison.Ordinal))
             {
                 await HandleGrantCommandAsync(line, sessionId, grants, ct).ConfigureAwait(false);
                 continue;

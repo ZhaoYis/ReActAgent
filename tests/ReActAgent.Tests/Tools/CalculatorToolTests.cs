@@ -20,7 +20,7 @@ public sealed class CalculatorToolTests
         {
             Id = "c1",
             FunctionName = "calculator",
-            ArgumentsJson = $$"""{"expression":"{{expression}}"}""",
+            ArgumentsJson = $$"""{"expression":"{{expression}}"}"""
         });
 
         result.IsError.Should().BeFalse();
@@ -36,7 +36,7 @@ public sealed class CalculatorToolTests
         {
             Id = "c1",
             FunctionName = "calculator",
-            ArgumentsJson = """{"expression":"1 +"}""",
+            ArgumentsJson = """{"expression":"1 +"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -51,7 +51,7 @@ public sealed class CalculatorToolTests
         {
             Id = "c1",
             FunctionName = "calculator",
-            ArgumentsJson = """{"expression":"System.exit(1)"}""",
+            ArgumentsJson = """{"expression":"System.exit(1)"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -66,7 +66,7 @@ public sealed class CalculatorToolTests
         {
             Id = "c1",
             FunctionName = "calculator",
-            ArgumentsJson = "not-json",
+            ArgumentsJson = "not-json"
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -78,7 +78,8 @@ public sealed class CalculatorToolTests
         var schema = new CalculatorTool().ParametersSchema;
 
         schema.GetProperty("type").GetString().Should().Be("object");
-        schema.GetProperty("properties").GetProperty("expression").GetProperty("type").GetString().Should().Be("string");
+        schema.GetProperty("properties").GetProperty("expression").GetProperty("type").GetString().Should()
+            .Be("string");
         schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).Should().Contain("expression");
     }
 }

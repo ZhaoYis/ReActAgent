@@ -1,7 +1,7 @@
 namespace ReActAgent.Tests.Core;
 
 using System.Text.Json;
-using ReActAgent.Abstractions.Models;
+using Abstractions.Models;
 using ReActAgent.Core.Execution;
 
 /// <summary>
@@ -142,8 +142,10 @@ public sealed class ToolConfirmationTests
         results[0].ErrorName.Should().Be(ToolErrorNames.DeniedByApproval);
     }
 
-    private static ToolCall Call(string name) =>
-        new() { Id = "c1", FunctionName = name, ArgumentsJson = "{}" };
+    private static ToolCall Call(string name)
+    {
+        return new ToolCall { Id = "c1", FunctionName = name, ArgumentsJson = "{}" };
+    }
 
     private sealed class StubConfirmationProvider : IConfirmationProvider
     {
@@ -165,8 +167,10 @@ public sealed class ToolConfirmationTests
 
     private sealed class ThrowingConfirmationProvider : IConfirmationProvider
     {
-        public Task<bool> ConfirmAsync(ToolCall call, CancellationToken ct = default) =>
+        public Task<bool> ConfirmAsync(ToolCall call, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("确认器故障");
+        }
     }
 
     private sealed class ReadOnlyTool : StubTool, IToolRiskMetadata
@@ -176,7 +180,10 @@ public sealed class ToolConfirmationTests
         {
         }
 
-        public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+        public ToolRisk GetRisk(ToolCall call)
+        {
+            return ToolRisk.ReadOnly;
+        }
     }
 
     private sealed class MutatingTool : StubTool, IToolRiskMetadata
@@ -186,7 +193,10 @@ public sealed class ToolConfirmationTests
         {
         }
 
-        public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+        public ToolRisk GetRisk(ToolCall call)
+        {
+            return ToolRisk.Mutating;
+        }
     }
 
     private sealed class UnknownRiskTool : StubTool

@@ -41,7 +41,10 @@ public sealed class EvalEchoTool : ITool, IToolRiskMetadata
     /// </summary>
     /// <param name="call">待评估的工具调用。</param>
     /// <returns>回显不改变任何状态，恒为 <see cref="ToolRisk.ReadOnly"/>。</returns>
-    public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+    public ToolRisk GetRisk(ToolCall call)
+    {
+        return ToolRisk.ReadOnly;
+    }
 
     /// <summary>
     /// 回显调用参数。

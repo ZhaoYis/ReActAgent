@@ -80,7 +80,7 @@ public sealed class SessionTests
         {
             MaxSessions = 10,
             MaxMessagesPerSession = 3,
-            TimeToLive = TimeSpan.Zero,
+            TimeToLive = TimeSpan.Zero
         }), null, null, null);
 
         var messages = Enumerable.Range(0, 10).Select(i => ChatMessage.User($"m{i}")).ToList();
@@ -109,7 +109,7 @@ public sealed class SessionTests
         {
             MaxSessions = 3,
             MaxMessagesPerSession = 10,
-            TimeToLive = TimeSpan.Zero,
+            TimeToLive = TimeSpan.Zero
         }), null, null, null);
 
         await store.UpdateAsync("s1", s => s with { Messages = [ChatMessage.User("a")] });
@@ -136,7 +136,7 @@ public sealed class SessionTests
         {
             MaxSessions = 2,
             MaxMessagesPerSession = 10,
-            TimeToLive = TimeSpan.Zero,
+            TimeToLive = TimeSpan.Zero
         }), null, null, null);
 
         await store.UpdateAsync("s1", s => s with { Messages = [ChatMessage.User("a")] });

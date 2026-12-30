@@ -111,11 +111,11 @@ public sealed class ReflectionStrategy : IReasoningStrategy
                     "你是一名严格的审稿人。检查下面这份答案是否真正完成了任务。"
                     + $"输出两段：先写'{ReviewMarker}'并说明问题（没有问题就写'无'），"
                     + $"再写'{ImprovedAnswerMarker}'并给出改进后的完整答案。"),
-                ChatMessage.User($"任务：\n{task}\n\n待检查的答案：\n{answer}"),
+                ChatMessage.User($"任务：\n{task}\n\n待检查的答案：\n{answer}")
             ],
             Temperature = _options.Temperature,
             MaxTokens = _options.MaxTokens,
-            Stream = false,
+            Stream = false
         };
 
         string content;

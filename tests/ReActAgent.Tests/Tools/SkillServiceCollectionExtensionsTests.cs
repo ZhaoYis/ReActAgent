@@ -16,7 +16,10 @@ public sealed class SkillServiceCollectionExtensionsTests : IDisposable
         "reactagent-skills-di",
         Guid.NewGuid().ToString("n"));
 
-    public SkillServiceCollectionExtensionsTests() => Directory.CreateDirectory(_root);
+    public SkillServiceCollectionExtensionsTests()
+    {
+        Directory.CreateDirectory(_root);
+    }
 
     [Fact]
     public void AddSkills_能解析出技能来源与技能工具注册表()
@@ -131,7 +134,7 @@ public sealed class SkillServiceCollectionExtensionsTests : IDisposable
         {
             if (Directory.Exists(_root))
             {
-                Directory.Delete(_root, recursive: true);
+                Directory.Delete(_root, true);
             }
         }
         catch (IOException)

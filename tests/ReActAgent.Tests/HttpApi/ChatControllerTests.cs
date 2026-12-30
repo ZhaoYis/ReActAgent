@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ReActAgent.HttpApi.Contracts;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 using ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -37,7 +37,7 @@ public sealed class ChatControllerTests
                 {
                     sessionId,
                     interactionId = interaction.GetProperty("id").GetString(),
-                    decision = "A",
+                    decision = "A"
                 }),
                 Encoding.UTF8,
                 "application/json"));

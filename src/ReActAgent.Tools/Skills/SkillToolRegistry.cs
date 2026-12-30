@@ -40,8 +40,8 @@ public sealed class SkillToolRegistry : ISubToolRegistry
                 {
                     Name = tool.Name,
                     Description = tool.Description,
-                    Parameters = tool.ParametersSchema.Clone(),
-                },
+                    Parameters = tool.ParametersSchema.Clone()
+                }
             })
             .ToArray();
     }
@@ -65,7 +65,10 @@ public sealed class SkillToolRegistry : ISubToolRegistry
     /// 创建一个空的技能工具注册表。
     /// </summary>
     /// <returns>空注册表。</returns>
-    public static SkillToolRegistry Empty() => new([]);
+    public static SkillToolRegistry Empty()
+    {
+        return new SkillToolRegistry([]);
+    }
 
     /// <summary>
     /// 获取已注册的工具数量。

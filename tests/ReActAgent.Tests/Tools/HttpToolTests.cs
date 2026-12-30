@@ -14,7 +14,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com"}""",
+            ArgumentsJson = """{"url":"https://example.com"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -33,7 +33,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"file:///etc/passwd"}""",
+            ArgumentsJson = """{"url":"file:///etc/passwd"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -51,7 +51,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com","method":"DELETE"}""",
+            ArgumentsJson = """{"url":"https://example.com","method":"DELETE"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -70,7 +70,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"不是URL"}""",
+            ArgumentsJson = """{"url":"不是URL"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -89,7 +89,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/api","method":"POST"}""",
+            ArgumentsJson = """{"url":"https://example.com/api","method":"POST"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -111,7 +111,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}""",
+            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}"""
         });
 
         result.Content.Should().Contain("已创建");
@@ -134,7 +134,8 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","headersJson":"{\"X-Token\":\"abc\"}"}""",
+            ArgumentsJson =
+                """{"url":"https://example.com/api","method":"POST","headersJson":"{\"X-Token\":\"abc\"}"}"""
         });
 
         handler.Requests[0].Headers.GetValues("X-Token").Should().ContainSingle().Which.Should().Be("abc");
@@ -154,7 +155,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/api","method":"POST"}""",
+            ArgumentsJson = """{"url":"https://example.com/api","method":"POST"}"""
         });
 
         handler.Requests[0].Content.Should().BeNull();
@@ -173,7 +174,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/api","body":"不该发送"}""",
+            ArgumentsJson = """{"url":"https://example.com/api","body":"不该发送"}"""
         });
 
         handler.Requests[0].Method.Should().Be(HttpMethod.Get);
@@ -194,7 +195,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com"}""",
+            ArgumentsJson = """{"url":"https://example.com"}"""
         });
 
         result.Content.Should().Contain("响应已截断");
@@ -214,7 +215,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com","headersJson":"不是JSON"}""",
+            ArgumentsJson = """{"url":"https://example.com","headersJson":"不是JSON"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -234,7 +235,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com","headersJson":"[1,2,3]"}""",
+            ArgumentsJson = """{"url":"https://example.com","headersJson":"[1,2,3]"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -254,7 +255,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/missing"}""",
+            ArgumentsJson = """{"url":"https://example.com/missing"}"""
         });
 
         result.Content.Should().Contain("404");
@@ -274,7 +275,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com"}""",
+            ArgumentsJson = """{"url":"https://example.com"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -320,7 +321,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/redirect"}""",
+            ArgumentsJson = """{"url":"https://example.com/redirect"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -349,7 +350,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/redirect"}""",
+            ArgumentsJson = """{"url":"https://example.com/redirect"}"""
         });
 
         result.Content.Should().Contain("最终内容");
@@ -376,7 +377,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/redirect"}""",
+            ArgumentsJson = """{"url":"https://example.com/redirect"}"""
         });
 
         await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();
@@ -404,7 +405,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}""",
+            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}"""
         });
 
         handler.Requests[1].Method.Should().Be(HttpMethod.Get);
@@ -433,7 +434,7 @@ public sealed class HttpToolTests
         {
             Id = "c1",
             FunctionName = "http_request",
-            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}""",
+            ArgumentsJson = """{"url":"https://example.com/api","method":"POST","body":"{\"name\":\"test\"}"}"""
         });
 
         handler.Requests[1].Method.Should().Be(HttpMethod.Post);

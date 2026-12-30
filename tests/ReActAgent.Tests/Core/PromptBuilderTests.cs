@@ -59,8 +59,10 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_两种模式_共用准则各只出现一次()
     {
-        var native = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })).BuildSystemPrompt([]);
-        var textual = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual })).BuildSystemPrompt([]);
+        var native = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }))
+            .BuildSystemPrompt([]);
+        var textual = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual }))
+            .BuildSystemPrompt([]);
 
         // 共用准则只写一份：两处措辞漂移会让模型在不同模式下得到不同的行为约束。
         CountOccurrences(native, "工具返回错误时，根据错误信息调整参数后重试").Should().Be(1);
@@ -72,8 +74,10 @@ public sealed class PromptBuilderTests
     [Fact]
     public void BuildSystemPrompt_两种模式_都含工作准则小节()
     {
-        var native = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })).BuildSystemPrompt([]);
-        var textual = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual })).BuildSystemPrompt([]);
+        var native = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }))
+            .BuildSystemPrompt([]);
+        var textual = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.Textual }))
+            .BuildSystemPrompt([]);
 
         native.Should().Contain("【工作准则】");
         textual.Should().Contain("【工作准则】");
@@ -84,7 +88,7 @@ public sealed class PromptBuilderTests
     {
         var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }));
 
-        var prompt = builder.BuildSystemPrompt([ToolWithParameter("query", "string", required: false)]);
+        var prompt = builder.BuildSystemPrompt([ToolWithParameter("query", "string", false)]);
 
         prompt.Should().Contain("（可选）");
     }
@@ -94,7 +98,7 @@ public sealed class PromptBuilderTests
     {
         var builder = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }));
 
-        var prompt = builder.BuildSystemPrompt([ToolWithParameter("query", "string", required: true)]);
+        var prompt = builder.BuildSystemPrompt([ToolWithParameter("query", "string", true)]);
 
         prompt.Should().Contain("\"query\": \"string\"");
         prompt.Should().NotContain("（可选）");
@@ -103,16 +107,19 @@ public sealed class PromptBuilderTests
     /// <summary>
     /// 构造一个最小工具定义。
     /// </summary>
-    private static ToolDefinition Tool(string name, string description) => new()
+    private static ToolDefinition Tool(string name, string description)
     {
-        Type = "function",
-        Function = new ToolFunctionDefinition
+        return new ToolDefinition
         {
-            Name = name,
-            Description = description,
-            Parameters = JsonDocument.Parse("""{"type":"object","properties":{}}""").RootElement.Clone(),
-        },
-    };
+            Type = "function",
+            Function = new ToolFunctionDefinition
+            {
+                Name = name,
+                Description = description,
+                Parameters = JsonDocument.Parse("""{"type":"object","properties":{}}""").RootElement.Clone()
+            }
+        };
+    }
 
     /// <summary>
     /// 构造一个带单个参数的工具定义。
@@ -128,8 +135,8 @@ public sealed class PromptBuilderTests
             ["type"] = "object",
             ["properties"] = new Dictionary<string, object?>
             {
-                [name] = new Dictionary<string, object?> { ["type"] = type },
-            },
+                [name] = new Dictionary<string, object?> { ["type"] = type }
+            }
         };
 
         if (required)
@@ -144,8 +151,8 @@ public sealed class PromptBuilderTests
             {
                 Name = "search",
                 Description = "检索",
-                Parameters = JsonDocument.Parse(JsonSerializer.Serialize(schema)).RootElement.Clone(),
-            },
+                Parameters = JsonDocument.Parse(JsonSerializer.Serialize(schema)).RootElement.Clone()
+            }
         };
     }
 

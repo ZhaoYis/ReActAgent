@@ -13,7 +13,7 @@ public sealed class ContextTrimmerTests
         var messages = new List<ChatMessage>
         {
             ChatMessage.System("系统"),
-            ChatMessage.User("你好"),
+            ChatMessage.User("你好")
         };
 
         ContextTrimmer.Trim(messages, 1000).Should().BeSameAs(messages);
@@ -26,7 +26,7 @@ public sealed class ContextTrimmerTests
         {
             ChatMessage.System("系统"),
             ChatMessage.User(new string('x', 500)),
-            ChatMessage.Assistant(new string('y', 500)),
+            ChatMessage.Assistant(new string('y', 500))
         };
 
         ContextTrimmer.Trim(messages, 0).Should().HaveCount(3);
@@ -41,7 +41,7 @@ public sealed class ContextTrimmerTests
             ChatMessage.User(new string('a', 100)),
             ChatMessage.Assistant(new string('b', 100)),
             ChatMessage.User(new string('c', 100)),
-            ChatMessage.Assistant(new string('d', 100)),
+            ChatMessage.Assistant(new string('d', 100))
         };
 
         var trimmed = ContextTrimmer.Trim(messages, 250);
@@ -64,7 +64,7 @@ public sealed class ContextTrimmerTests
             ChatMessage.Assistant("完成"),
             ChatMessage.User("第二轮"),
             ChatMessage.Assistant("再调用", [new ToolCall { Id = "c2", FunctionName = "calc", ArgumentsJson = "{}" }]),
-            ChatMessage.Tool("c2", "结果2"),
+            ChatMessage.Tool("c2", "结果2")
         };
 
         var trimmed = ContextTrimmer.Trim(messages, 120);
@@ -95,7 +95,7 @@ public sealed class ContextTrimmerTests
             ChatMessage.Assistant("完成"),
             ChatMessage.User("第二轮"),
             ChatMessage.Assistant("再调用", [new ToolCall { Id = "c2", FunctionName = "calc", ArgumentsJson = "{}" }]),
-            ChatMessage.Tool("c2", "结果2"),
+            ChatMessage.Tool("c2", "结果2")
         };
 
         var trimmed = ContextTrimmer.Trim(messages, 120);
@@ -137,7 +137,7 @@ public sealed class ContextTrimmerTests
             ChatMessage.Assistant("调用", [new ToolCall { Id = "c1", FunctionName = "calc", ArgumentsJson = "{}" }]),
             ChatMessage.Tool("c1", "结果"),
             ChatMessage.User("第二轮"),
-            ChatMessage.Assistant("回答二"),
+            ChatMessage.Assistant("回答二")
         };
 
         var trimmed = ContextTrimmer.TrimToCount(messages, 3);
@@ -156,7 +156,7 @@ public sealed class ContextTrimmerTests
         {
             ChatMessage.System(new string('s', 50)),
             ChatMessage.User(new string('u', 500)),
-            ChatMessage.Assistant(new string('a', 500)),
+            ChatMessage.Assistant(new string('a', 500))
         };
 
         var trimmed = ContextTrimmer.Trim(messages, 100);
@@ -171,7 +171,7 @@ public sealed class ContextTrimmerTests
         var messages = new List<ChatMessage>
         {
             ChatMessage.System("系统"),
-            ChatMessage.User(new string('u', 500)),
+            ChatMessage.User(new string('u', 500))
         };
 
         var trimmed = ContextTrimmer.Trim(messages, 10);
@@ -182,7 +182,8 @@ public sealed class ContextTrimmerTests
     [Fact]
     public void EstimateSize_计入工具调用参数()
     {
-        var message = ChatMessage.Assistant("调用", [new ToolCall { Id = "c1", FunctionName = "calc", ArgumentsJson = "{\"a\":1}" }]);
+        var message = ChatMessage.Assistant("调用",
+            [new ToolCall { Id = "c1", FunctionName = "calc", ArgumentsJson = "{\"a\":1}" }]);
 
         ContextTrimmer.EstimateSize([message]).Should().BeGreaterThan(message.Content.Length);
     }

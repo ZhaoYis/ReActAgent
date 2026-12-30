@@ -1,8 +1,8 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions;
+using Abstractions;
 using ReActAgent.Core.Workflows;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证三种工作流编排模式：顺序、并行、条件。
@@ -18,7 +18,7 @@ public sealed class WorkflowTests
         var workflow = new SequentialWorkflow(
         [
             new WorkflowStep { Name = "first", Agent = first },
-            new WorkflowStep { Name = "second", Agent = second },
+            new WorkflowStep { Name = "second", Agent = second }
         ]);
 
         var result = await workflow.RunAsync("原始输入");
@@ -42,8 +42,8 @@ public sealed class WorkflowTests
             {
                 Name = "second",
                 Agent = second,
-                InputMapper = (input, upstream) => $"基于[{upstream}]处理[{input}]",
-            },
+                InputMapper = (input, upstream) => $"基于[{upstream}]处理[{input}]"
+            }
         ]);
 
         await workflow.RunAsync("用户问题");
@@ -57,7 +57,7 @@ public sealed class WorkflowTests
         var workflow = new ConcurrentWorkflow(
         [
             new WorkflowStep { Name = "a", Agent = CreateAgent("甲的结论") },
-            new WorkflowStep { Name = "b", Agent = CreateAgent("乙的结论") },
+            new WorkflowStep { Name = "b", Agent = CreateAgent("乙的结论") }
         ]);
 
         var result = await workflow.RunAsync("同一个问题");
@@ -76,14 +76,14 @@ public sealed class WorkflowTests
             {
                 Name = "billing",
                 Agent = CreateAgent("账单问题的结论"),
-                Condition = input => input.Contains("账单"),
+                Condition = input => input.Contains("账单")
             },
             new WorkflowStep
             {
                 Name = "technical",
                 Agent = CreateAgent("技术问题的结论"),
-                Condition = input => input.Contains("报错"),
-            },
+                Condition = input => input.Contains("报错")
+            }
         ]);
 
         var result = await workflow.RunAsync("我的账单在哪里");
@@ -96,15 +96,15 @@ public sealed class WorkflowTests
     public async Task 条件编排_没有命中_执行兜底节点()
     {
         var workflow = new ConditionalWorkflow(
-        [
-            new WorkflowStep
-            {
-                Name = "billing",
-                Agent = CreateAgent("账单问题的结论"),
-                Condition = input => input.Contains("账单"),
-            },
-        ],
-        fallback: new WorkflowStep { Name = "general", Agent = CreateAgent("通用结论") });
+            [
+                new WorkflowStep
+                {
+                    Name = "billing",
+                    Agent = CreateAgent("账单问题的结论"),
+                    Condition = input => input.Contains("账单")
+                }
+            ],
+            fallback: new WorkflowStep { Name = "general", Agent = CreateAgent("通用结论") });
 
         var result = await workflow.RunAsync("随便聊聊");
 
@@ -121,8 +121,8 @@ public sealed class WorkflowTests
             {
                 Name = "billing",
                 Agent = CreateAgent("账单问题的结论"),
-                Condition = input => input.Contains("账单"),
-            },
+                Condition = input => input.Contains("账单")
+            }
         ]);
 
         var result = await workflow.RunAsync("随便聊聊");
@@ -144,7 +144,10 @@ public sealed class WorkflowTests
     /// </summary>
     /// <param name="answer">固定回答。</param>
     /// <returns>代理实例。</returns>
-    private static RecordingAgent CreateAgent(string answer) => new(answer);
+    private static RecordingAgent CreateAgent(string answer)
+    {
+        return new RecordingAgent(answer);
+    }
 
     /// <summary>
     /// 记录输入并返回固定答案的代理替身。
@@ -160,17 +163,19 @@ public sealed class WorkflowTests
 
         public List<string> Inputs { get; } = [];
 
-        public Task<Abstractions.Models.AgentResult> RunAsync(string userInput, CancellationToken ct = default)
+        public Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default)
         {
             Inputs.Add(userInput);
 
-            return Task.FromResult(new Abstractions.Models.AgentResult { Content = _answer });
+            return Task.FromResult(new AgentResult { Content = _answer });
         }
 
-        public Task<Abstractions.Models.AgentResult> ResumeAsync(
+        public Task<AgentResult> ResumeAsync(
             string sessionId,
             string userInput,
-            CancellationToken ct = default) =>
-            RunAsync(userInput, ct);
+            CancellationToken ct = default)
+        {
+            return RunAsync(userInput, ct);
+        }
     }
 }

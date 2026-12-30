@@ -62,7 +62,9 @@ public sealed class SoulInjectionTests
         await agent.RunAsync("问题");
 
         var system = model.Requests[0].Messages.First(m => m.Role == ChatRole.System);
-        var expected = new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall })).BuildSystemPrompt(tools.Definitions);
+        var expected =
+            new ReActPromptBuilder(Options.Create(new AgentOptions { Mode = ReActMode.NativeToolCall }))
+                .BuildSystemPrompt(tools.Definitions);
 
         system.Content.Should().Be(expected);
     }
@@ -114,8 +116,14 @@ public sealed class SoulInjectionTests
     {
         private readonly AgentSoul? _soul;
 
-        public StubSoulProvider(AgentSoul? soul) => _soul = soul;
+        public StubSoulProvider(AgentSoul? soul)
+        {
+            _soul = soul;
+        }
 
-        public AgentSoul? Current() => _soul;
+        public AgentSoul? Current()
+        {
+            return _soul;
+        }
     }
 }

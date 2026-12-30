@@ -17,8 +17,8 @@ public sealed class McpContentExtractorTests
             Content =
             [
                 new TextContentBlock { Text = "第一段" },
-                new TextContentBlock { Text = "第二段" },
-            ],
+                new TextContentBlock { Text = "第二段" }
+            ]
         };
 
         var text = McpContentExtractor.Extract(result);
@@ -35,8 +35,8 @@ public sealed class McpContentExtractorTests
             Content =
             [
                 new ImageContentBlock { Data = new byte[] { 1, 2, 3 }, MimeType = "image/png" },
-                new AudioContentBlock { Data = new byte[] { 4, 5, 6 }, MimeType = "audio/wav" },
-            ],
+                new AudioContentBlock { Data = new byte[] { 4, 5, 6 }, MimeType = "audio/wav" }
+            ]
         };
 
         var text = McpContentExtractor.Extract(result);
@@ -55,9 +55,10 @@ public sealed class McpContentExtractorTests
             [
                 new EmbeddedResourceBlock
                 {
-                    Resource = new TextResourceContents { Uri = "file:///a.txt", Text = "资源正文", MimeType = "text/plain" },
-                },
-            ],
+                    Resource = new TextResourceContents
+                        { Uri = "file:///a.txt", Text = "资源正文", MimeType = "text/plain" }
+                }
+            ]
         };
 
         McpContentExtractor.Extract(result).Should().Contain("资源正文");
@@ -72,9 +73,10 @@ public sealed class McpContentExtractorTests
             [
                 new EmbeddedResourceBlock
                 {
-                    Resource = new BlobResourceContents { Uri = "file:///b.bin", Blob = new byte[] { 7, 8, 9 }, MimeType = "application/octet-stream" },
-                },
-            ],
+                    Resource = new BlobResourceContents
+                        { Uri = "file:///b.bin", Blob = new byte[] { 7, 8, 9 }, MimeType = "application/octet-stream" }
+                }
+            ]
         };
 
         var text = McpContentExtractor.Extract(result);
@@ -90,8 +92,8 @@ public sealed class McpContentExtractorTests
         {
             Content =
             [
-                new ResourceLinkBlock { Uri = "https://example.com/a.txt", Name = "a" },
-            ],
+                new ResourceLinkBlock { Uri = "https://example.com/a.txt", Name = "a" }
+            ]
         };
 
         McpContentExtractor.Extract(result).Should().Contain("[资源链接:https://example.com/a.txt]");
@@ -104,7 +106,7 @@ public sealed class McpContentExtractorTests
         var result = new CallToolResult
         {
             Content = [],
-            StructuredContent = document.RootElement.Clone(),
+            StructuredContent = document.RootElement.Clone()
         };
 
         McpContentExtractor.Extract(result).Should().Contain("\"count\":3");

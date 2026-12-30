@@ -191,7 +191,7 @@ public abstract class SessionStoreBase : ISessionStore
                 Timestamp = DateTimeOffset.UtcNow,
                 Name = sessionId,
                 Summary = SecretRedactor.Redact(summary),
-                IsError = false,
+                IsError = false
             });
 
             _logger.LogDebug(

@@ -106,7 +106,7 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
             throw new ToolExecutionException(
                 $"未找到技能 '{name}'。可用技能：{DescribeAvailable()}。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -168,7 +168,7 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
             throw new ToolExecutionException(
                 "技能附带资源的读取当前处于关闭状态，只能加载技能正文。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -182,7 +182,7 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
             throw new ToolExecutionException(
                 $"只允许使用相对于技能目录的资源路径，收到绝对路径 '{resource}'。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -196,7 +196,7 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
             throw new ToolExecutionException(
                 $"资源路径 '{resource}' 超出技能 '{skill.Name}' 的目录范围，已被拒绝。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -205,7 +205,7 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
             throw new ToolExecutionException(
                 $"资源路径 '{resource}' 是符号链接，已被拒绝。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -214,7 +214,7 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
             throw new ToolExecutionException(
                 $"资源 '{resource}' 不存在。可用资源：{string.Join("、", skill.Resources)}。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 
@@ -225,7 +225,7 @@ public sealed class LoadSkillTool : ToolBase<LoadSkillParameters>, ITransientObs
             throw new ToolExecutionException(
                 $"资源 '{resource}' 超过 {MaxResourceBytes} 字节，拒绝读取。", null)
             {
-                ToolName = Name,
+                ToolName = Name
             };
         }
 

@@ -1,11 +1,11 @@
 namespace ReActAgent.Tests.Behavior;
 
-using ReActAgent.Abstractions.Models;
+using Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Reasoning;
 using ReActAgent.Core.Sessions;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 行为级回归网：用脚本化模型跑完整循环，断言"Agent 实际做了什么"，
@@ -48,8 +48,8 @@ public sealed class BehaviorRegressionTests
             ToolCalls =
             [
                 new ToolCall { Id = "call_1", FunctionName = "first", ArgumentsJson = """{"a":1}""" },
-                new ToolCall { Id = "call_2", FunctionName = "second", ArgumentsJson = """{"b":2}""" },
-            ],
+                new ToolCall { Id = "call_2", FunctionName = "second", ArgumentsJson = """{"b":2}""" }
+            ]
         });
         model.EnqueueText("两个工具都完成了。");
 

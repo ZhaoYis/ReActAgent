@@ -36,16 +36,20 @@ public sealed record ChatMessage
     /// </summary>
     /// <param name="content">系统指令文本。</param>
     /// <returns>角色为 <see cref="ChatRole.System"/> 的消息。</returns>
-    public static ChatMessage System(string content) =>
-        new() { Role = ChatRole.System, Content = content };
+    public static ChatMessage System(string content)
+    {
+        return new ChatMessage { Role = ChatRole.System, Content = content };
+    }
 
     /// <summary>
     /// 创建一条用户消息。
     /// </summary>
     /// <param name="content">用户输入文本。</param>
     /// <returns>角色为 <see cref="ChatRole.User"/> 的消息。</returns>
-    public static ChatMessage User(string content) =>
-        new() { Role = ChatRole.User, Content = content };
+    public static ChatMessage User(string content)
+    {
+        return new ChatMessage { Role = ChatRole.User, Content = content };
+    }
 
     /// <summary>
     /// 创建一条助手消息。
@@ -53,8 +57,10 @@ public sealed record ChatMessage
     /// <param name="content">助手回复文本；仅携带工具调用时允许为空字符串。</param>
     /// <param name="toolCalls">助手请求的工具调用集合，可为 <see langword="null"/>。</param>
     /// <returns>角色为 <see cref="ChatRole.Assistant"/> 的消息。</returns>
-    public static ChatMessage Assistant(string content, IReadOnlyList<ToolCall>? toolCalls = null) =>
-        new() { Role = ChatRole.Assistant, Content = content, ToolCalls = toolCalls ?? [] };
+    public static ChatMessage Assistant(string content, IReadOnlyList<ToolCall>? toolCalls = null)
+    {
+        return new ChatMessage { Role = ChatRole.Assistant, Content = content, ToolCalls = toolCalls ?? [] };
+    }
 
     /// <summary>
     /// 创建一条工具结果消息。
@@ -62,6 +68,8 @@ public sealed record ChatMessage
     /// <param name="toolCallId">被回应的工具调用标识，必须与请求侧一致。</param>
     /// <param name="content">工具执行结果文本；执行失败时应填入错误说明。</param>
     /// <returns>角色为 <see cref="ChatRole.Tool"/> 的消息。</returns>
-    public static ChatMessage Tool(string toolCallId, string content) =>
-        new() { Role = ChatRole.Tool, Content = content, ToolCallId = toolCallId };
+    public static ChatMessage Tool(string toolCallId, string content)
+    {
+        return new ChatMessage { Role = ChatRole.Tool, Content = content, ToolCallId = toolCallId };
+    }
 }

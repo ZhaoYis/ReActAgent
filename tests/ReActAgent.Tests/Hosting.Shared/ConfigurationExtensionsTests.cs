@@ -76,9 +76,11 @@ public sealed class ConfigurationExtensionsTests
     /// </summary>
     /// <param name="pairs">键值对，键为 <c>段:键</c> 形式。</param>
     /// <returns>配置根对象。</returns>
-    private static IConfigurationRoot BuildConfiguration(params (string Key, string Value)[] pairs) =>
-        new ConfigurationBuilder()
+    private static IConfigurationRoot BuildConfiguration(params (string Key, string Value)[] pairs)
+    {
+        return new ConfigurationBuilder()
             .AddInMemoryCollection(pairs.Select(pair =>
                 new KeyValuePair<string, string?>(pair.Key, pair.Value)))
             .Build();
+    }
 }

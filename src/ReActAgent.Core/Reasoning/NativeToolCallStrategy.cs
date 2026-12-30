@@ -61,7 +61,7 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
             Temperature = _options.Temperature,
             MaxTokens = _options.MaxTokens,
             Stream = _options.Stream,
-            ResponseFormat = BuildResponseFormat(),
+            ResponseFormat = BuildResponseFormat()
         };
 
         // 计时使用单调时钟：系统时间调整不会让耗时出现负值或跳变。
@@ -76,7 +76,7 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
             {
                 Elapsed = stopwatch.Elapsed,
                 ModelName = response.Model,
-                ResponseId = response.ResponseId,
+                ResponseId = response.ResponseId
             };
         }
 
@@ -120,7 +120,7 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
         return Build(content.ToString(), toolCalls, usage) with
         {
             Elapsed = stopwatch.Elapsed,
-            TimeToFirstToken = timeToFirstToken,
+            TimeToFirstToken = timeToFirstToken
         };
     }
 
@@ -169,12 +169,14 @@ public sealed class NativeToolCallStrategy : IReasoningStrategy
         }
     }
 
-    private static ReasoningStep Build(string content, IReadOnlyList<ToolCall> toolCalls, TokenUsage? usage) =>
-        toolCalls.Count > 0
+    private static ReasoningStep Build(string content, IReadOnlyList<ToolCall> toolCalls, TokenUsage? usage)
+    {
+        return toolCalls.Count > 0
             ? ReasoningStep.Action(toolCalls, usage: usage)
             : string.IsNullOrWhiteSpace(content)
                 // 既没有工具调用也没有任何文本：模型没有产出可执行的东西。
                 // 按协议解析失败处理，交由 Agent 回填格式纠正提示。
                 ? ReasoningStep.Unknown(usage: usage)
                 : ReasoningStep.Final(content, usage: usage);
+    }
 }

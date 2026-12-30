@@ -17,5 +17,8 @@ public sealed class HealthController : ControllerBase
     /// <returns>状态标记为 <c>ok</c> 的响应。</returns>
     [HttpGet]
     [ProducesResponseType(typeof(HealthResponse), StatusCodes.Status200OK)]
-    public ActionResult<HealthResponse> Get() => Ok(new HealthResponse());
+    public ActionResult<HealthResponse> Get()
+    {
+        return Ok(new HealthResponse());
+    }
 }

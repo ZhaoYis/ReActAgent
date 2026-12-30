@@ -25,6 +25,8 @@ public sealed record GuardrailVerdict
     /// </summary>
     /// <param name="reason">拒绝原因。</param>
     /// <returns>拒绝判定结果。</returns>
-    public static GuardrailVerdict Deny(string reason) =>
-        new() { IsAllowed = false, Reason = reason };
+    public static GuardrailVerdict Deny(string reason)
+    {
+        return new GuardrailVerdict { IsAllowed = false, Reason = reason };
+    }
 }

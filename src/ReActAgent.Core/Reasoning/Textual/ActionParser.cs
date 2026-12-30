@@ -16,7 +16,7 @@ internal static class ActionParser
     /// </remarks>
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     /// <summary>

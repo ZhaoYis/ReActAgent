@@ -59,7 +59,7 @@ public static class ModelErrorNames
             ModelInvocationException { StatusCode: 404 } => NotFound,
             ModelInvocationException { StatusCode: >= 500 } => ServerError,
             ModelInvocationException { StatusCode: null } => Network,
-            _ => Unknown,
+            _ => Unknown
         };
     }
 }

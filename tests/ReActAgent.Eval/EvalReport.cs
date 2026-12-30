@@ -39,7 +39,7 @@ public sealed record EvalReport(IReadOnlyList<EvalResult> Results)
         var lines = new List<string>
         {
             $"=== {title} ===",
-            $"总计 {Total} 条，通过 {Passed} 条，失败 {Failed} 条，通过率 {PassRate:P1}",
+            $"总计 {Total} 条，通过 {Passed} 条，失败 {Failed} 条，通过率 {PassRate:P1}"
         };
 
         foreach (var result in Results)

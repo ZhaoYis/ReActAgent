@@ -71,7 +71,7 @@ public sealed class ConsoleRendererTests
             Phase = AgentStepPhase.Reasoning,
             Thought = "先查天气",
             Duration = TimeSpan.FromMilliseconds(120),
-            TimeToFirstToken = TimeSpan.FromMilliseconds(30),
+            TimeToFirstToken = TimeSpan.FromMilliseconds(30)
         });
 
         var line = renderer.Lines.Should().ContainSingle(l => l.Contains("思考")).Subject;
@@ -93,7 +93,7 @@ public sealed class ConsoleRendererTests
             Observation = "文件不存在",
             IsError = true,
             ErrorName = "tool_not_found",
-            Duration = TimeSpan.FromMilliseconds(5),
+            Duration = TimeSpan.FromMilliseconds(5)
         });
 
         var line = renderer.Lines.Should().ContainSingle(l => l.Contains("错误")).Subject;
@@ -124,7 +124,7 @@ public sealed class ConsoleRendererTests
             Phase = AgentStepPhase.FinalAnswer,
             FinalAnswer = "答案",
             Usage = new TokenUsage { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 },
-            TerminationReason = "final_answer",
+            TerminationReason = "final_answer"
         });
 
         var summary = renderer.Lines.Should().Contain(l => l.Contains("汇总")).Subject;
@@ -144,7 +144,7 @@ public sealed class ConsoleRendererTests
             Phase = AgentStepPhase.Action,
             ToolName = "web_search",
             ArgumentsJson = "{}",
-            AgentName = "researcher",
+            AgentName = "researcher"
         });
 
         renderer.Lines.Should().ContainSingle(l => l.Contains("[researcher]") && l.Contains("行动"));
@@ -188,7 +188,7 @@ public sealed class ConsoleRendererTests
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
             FinalAnswer = "命名执行体的答案",
-            AgentName = "researcher",
+            AgentName = "researcher"
         });
 
         renderer.HasStreamedContent.Should().BeTrue();
@@ -206,7 +206,7 @@ public sealed class ConsoleRendererTests
         {
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
-            FinalAnswer = "答案",
+            FinalAnswer = "答案"
         });
 
         renderer.Lines.Should().ContainSingle(l => l.Contains("结论")).Which.Should().Contain("已给出最终答案");
@@ -224,7 +224,7 @@ public sealed class ConsoleRendererTests
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
             FinalAnswer = "答案",
-            AgentName = "main",
+            AgentName = "main"
         });
 
         renderer.Lines.Should().ContainSingle(l => l.Contains("结论")).Which.Should().Contain("已给出最终答案");
@@ -242,13 +242,13 @@ public sealed class ConsoleRendererTests
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
             FinalAnswer = "命名执行体的答案",
-            AgentName = "researcher",
+            AgentName = "researcher"
         });
         renderer.OnStep(new AgentStep
         {
             Iteration = 0,
             Phase = AgentStepPhase.FinalAnswer,
-            FinalAnswer = "未命名执行体的答案",
+            FinalAnswer = "未命名执行体的答案"
         });
 
         // 命名执行体的答案完整打印，未命名执行体的答案只补提示。
@@ -269,7 +269,7 @@ public sealed class ConsoleRendererTests
             Iteration = 0,
             Phase = AgentStepPhase.Action,
             ToolName = "web_search",
-            ArgumentsJson = "{}",
+            ArgumentsJson = "{}"
         });
 
         renderer.HasStreamedContent.Should().BeFalse();
@@ -286,7 +286,7 @@ public sealed class ConsoleRendererTests
             Type = TraceEventType.ModelRetry,
             Timestamp = DateTimeOffset.UtcNow,
             ErrorName = "model_rate_limited",
-            Attempt = 1,
+            Attempt = 1
         });
 
         renderer.Events.Should().HaveCount(1);

@@ -74,13 +74,16 @@ internal static partial class TextualScanner
         segments.Add(new TextualSegment(keyword.Value, value, continuation));
     }
 
-    private static TextualKeyword ParseKeyword(string raw) => raw.Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant() switch
+    private static TextualKeyword ParseKeyword(string raw)
     {
-        "thought" => TextualKeyword.Thought,
-        "action" => TextualKeyword.Action,
-        "actioninput" => TextualKeyword.ActionInput,
-        "observation" => TextualKeyword.Observation,
-        "finalanswer" => TextualKeyword.FinalAnswer,
-        _ => TextualKeyword.None,
-    };
+        return raw.Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant() switch
+        {
+            "thought" => TextualKeyword.Thought,
+            "action" => TextualKeyword.Action,
+            "actioninput" => TextualKeyword.ActionInput,
+            "observation" => TextualKeyword.Observation,
+            "finalanswer" => TextualKeyword.FinalAnswer,
+            _ => TextualKeyword.None
+        };
+    }
 }

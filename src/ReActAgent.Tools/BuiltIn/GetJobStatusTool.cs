@@ -34,7 +34,10 @@ public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
     /// 任务登记表；为 <see langword="null"/> 时工具不可用：
     /// 没有登记表就没有可查询的任务。
     /// </param>
-    public GetJobStatusTool(IJobRegistry? jobs = null) => _jobs = jobs;
+    public GetJobStatusTool(IJobRegistry? jobs = null)
+    {
+        _jobs = jobs;
+    }
 
     /// <summary>
     /// 获取工具当前是否可用。
@@ -88,7 +91,7 @@ public sealed class GetJobStatusTool : ToolBase<JobStatusParameters>
             JobStatus.Running => "运行中",
             JobStatus.Succeeded => "已完成",
             JobStatus.Failed => "失败",
-            _ => job.Status.ToString(),
+            _ => job.Status.ToString()
         };
 
         var text = $"任务 {job.Id}：{status}（耗时 {job.Duration?.TotalSeconds.ToString("0.#") ?? "-"} 秒）";

@@ -148,7 +148,7 @@ public sealed class LiveModelTests
             {
                 Id = "c1",
                 FunctionName = "read_file",
-                ArgumentsJson = System.Text.Json.JsonSerializer.Serialize(new { path = escaped }),
+                ArgumentsJson = System.Text.Json.JsonSerializer.Serialize(new { path = escaped })
             });
 
             await act.Should().ThrowAsync<ToolExecutionException>();
@@ -157,7 +157,7 @@ public sealed class LiveModelTests
         {
             if (Directory.Exists(sandbox))
             {
-                Directory.Delete(sandbox, recursive: true);
+                Directory.Delete(sandbox, true);
             }
         }
     }
@@ -182,16 +182,18 @@ public sealed class LiveModelTests
         result.Steps.Should().NotContain(s => s.Phase == AgentStepPhase.Action);
     }
 
-    private static OpenAiChatModel CreateModel(LiveEnvironment environment) =>
-        new(
+    private static OpenAiChatModel CreateModel(LiveEnvironment environment)
+    {
+        return new OpenAiChatModel(
             new HttpClient(),
             new OpenAiOptions
             {
                 BaseUrl = environment.BaseUrl,
                 ApiKey = environment.ApiKey,
                 Model = environment.Model,
-                TimeoutSeconds = 120,
+                TimeoutSeconds = 120
             });
+    }
 
     private static ReActAgent.Core.ReActAgent CreateAgent(
         OpenAiChatModel model,
@@ -206,14 +208,14 @@ public sealed class LiveModelTests
         {
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
-            MaxOutputChars = options.MaxToolOutputChars,
+            MaxOutputChars = options.MaxToolOutputChars
         }), new ToolCallGuard(null, null, null, null, null));
 
         return new ReActAgent.Core.ReActAgent(
             new ReasoningStrategyFactory(
                 [
                     new NativeToolCallStrategy(model, optionsAccessor),
-                    new TextualReasoningStrategy(model, optionsAccessor),
+                    new TextualReasoningStrategy(model, optionsAccessor)
                 ],
                 optionsAccessor,
                 model),

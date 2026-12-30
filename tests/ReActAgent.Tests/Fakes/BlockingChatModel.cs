@@ -37,7 +37,8 @@ public sealed class BlockingChatModel : IChatModel
     /// <returns>不会正常完成的增量序列。</returns>
     public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
         ChatRequest request,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        [System.Runtime.CompilerServices.EnumeratorCancellation]
+        CancellationToken ct = default)
     {
         CallCount++;
         await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);

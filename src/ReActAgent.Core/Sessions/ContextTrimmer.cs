@@ -18,8 +18,10 @@ public static class ContextTrimmer
     /// <param name="messages">完整消息历史，按时间顺序排列。</param>
     /// <param name="maxChars">允许的最大字符数；小于等于零表示不裁剪。</param>
     /// <returns>裁剪后的消息列表；未发生裁剪时返回原列表。</returns>
-    public static IReadOnlyList<ChatMessage> Trim(IReadOnlyList<ChatMessage> messages, int maxChars) =>
-        TrimBySize(messages, maxChars, EstimateSize);
+    public static IReadOnlyList<ChatMessage> Trim(IReadOnlyList<ChatMessage> messages, int maxChars)
+    {
+        return TrimBySize(messages, maxChars, EstimateSize);
+    }
 
     /// <summary>
     /// 按 token 预算裁剪消息历史。

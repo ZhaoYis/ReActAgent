@@ -105,13 +105,15 @@ public sealed class CostEstimator : ICostEstimator
     /// 构造内置的默认单价表。
     /// </summary>
     /// <returns>单价表。</returns>
-    private static Dictionary<string, ModelPrice> CreateDefaultPrices() =>
-        new(StringComparer.OrdinalIgnoreCase)
+    private static Dictionary<string, ModelPrice> CreateDefaultPrices()
+    {
+        return new Dictionary<string, ModelPrice>(StringComparer.OrdinalIgnoreCase)
         {
             ["gpt-4o"] = new ModelPrice { InputPerMillion = 2.50m, OutputPerMillion = 10.00m },
             ["gpt-4o-mini"] = new ModelPrice { InputPerMillion = 0.15m, OutputPerMillion = 0.60m },
             ["gpt-4.1"] = new ModelPrice { InputPerMillion = 2.00m, OutputPerMillion = 8.00m },
             ["gpt-4.1-mini"] = new ModelPrice { InputPerMillion = 0.40m, OutputPerMillion = 1.60m },
-            ["o3-mini"] = new ModelPrice { InputPerMillion = 1.10m, OutputPerMillion = 4.40m },
+            ["o3-mini"] = new ModelPrice { InputPerMillion = 1.10m, OutputPerMillion = 4.40m }
         };
+    }
 }

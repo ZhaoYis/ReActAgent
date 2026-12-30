@@ -17,13 +17,16 @@ public static class TerminationReasonExtensions
     /// <c>TerminationTests.ToWireName_枚举新增成员_全部都有对应标识</c> 用例拦下。
     /// 末尾的兜底分支只覆盖越界的枚举值。
     /// </remarks>
-    public static string ToWireName(this TerminationReason reason) => reason switch
+    public static string ToWireName(this TerminationReason reason)
     {
-        TerminationReason.None => "none",
-        TerminationReason.FinalAnswer => "final_answer",
-        TerminationReason.MaxIterations => "max_iterations",
-        TerminationReason.ConsecutiveErrors => "consecutive_errors",
-        TerminationReason.ExternalSignal => "external_signal",
-        _ => "none",
-    };
+        return reason switch
+        {
+            TerminationReason.None => "none",
+            TerminationReason.FinalAnswer => "final_answer",
+            TerminationReason.MaxIterations => "max_iterations",
+            TerminationReason.ConsecutiveErrors => "consecutive_errors",
+            TerminationReason.ExternalSignal => "external_signal",
+            _ => "none"
+        };
+    }
 }

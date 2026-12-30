@@ -17,5 +17,5 @@ public enum AgentRunState
     /// 挂起时 <see cref="AgentResult.PendingQuestion"/> 给出需要回答的问题，
     /// 宿主把回答通过 <c>ResumeAsync</c> 传回即可续跑。
     /// </remarks>
-    Suspended = 1,
+    Suspended = 1
 }

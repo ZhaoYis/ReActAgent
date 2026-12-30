@@ -12,16 +12,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App"/>
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
-    <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj" />
+    <ProjectReference Include="..\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj"/>
+    <ProjectReference Include="..\ReActAgent.Core\ReActAgent.Core.csproj"/>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="Swashbuckle.AspNetCore"/>
   </ItemGroup>
 
 </Project>

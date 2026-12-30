@@ -2,7 +2,6 @@ namespace ReActAgent.Tests.Core;
 
 using System.Diagnostics;
 using System.Text;
-
 using ReActAgent.Core.Sessions;
 
 /// <summary>
@@ -23,25 +22,26 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         var probePath = LocateProbeAssembly();
 
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null, null, null);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null,
+            null, null);
 
         await store.SaveAsync(new AgentSession
         {
             SessionId = "cross-process",
             CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
 
         var lockPath = Directory.GetFiles(sandbox.Root, "*.lock").Single();
 
-        using var probe = StartProbe(probePath, lockPath, holdMilliseconds: 1500);
+        using var probe = StartProbe(probePath, lockPath, 1500);
 
         await WaitForProbeLockAsync(probe);
 
         var startedAt = DateTimeOffset.UtcNow;
         var updated = await store.UpdateAsync("cross-process", session => session with
         {
-            Messages = [.. session.Messages, ChatMessage.User("父进程写入")],
+            Messages = [.. session.Messages, ChatMessage.User("父进程写入")]
         });
 
         var elapsed = DateTimeOffset.UtcNow - startedAt;
@@ -59,7 +59,8 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         var probePath = LocateProbeAssembly();
 
         using var sandbox = new TempSandbox();
-        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null, null, null);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null,
+            null, null);
 
         // 先建一次会话让锁文件落地，随后删掉会话文件：
         // 制造"会话不存在、但锁已被别的进程持有"的局面。
@@ -67,14 +68,14 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         {
             SessionId = "create-race",
             CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
 
         var sessionFile = Directory.GetFiles(sandbox.Root, "*.json").Single();
         var lockPath = Directory.GetFiles(sandbox.Root, "*.lock").Single();
         File.Delete(sessionFile);
 
-        using var probe = StartProbe(probePath, lockPath, holdMilliseconds: 1500);
+        using var probe = StartProbe(probePath, lockPath, 1500);
 
         await WaitForProbeLockAsync(probe);
 
@@ -100,7 +101,8 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         using var sandbox = new TempSandbox();
 
         // 先由当前进程写出会话，随后用另一个进程读取同一个文件。
-        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null, null, null);
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null,
+            null, null);
         await store.SaveAsync(new AgentSession
         {
             SessionId = "resume",
@@ -108,7 +110,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
             UpdatedAt = DateTimeOffset.UtcNow,
             // 用 ASCII 内容：落盘 JSON 会把非 ASCII 字符转义成 \uXXXX，
             // 直接按原始文本断言会误判。
-            Messages = [ChatMessage.User("hello-from-another-process")],
+            Messages = [ChatMessage.User("hello-from-another-process")]
         });
 
         var sessionFile = Directory.GetFiles(sandbox.Root, "*.json").Single();
@@ -164,7 +166,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            UseShellExecute = false,
+            UseShellExecute = false
         };
 
         info.ArgumentList.Add(probePath);
@@ -172,7 +174,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         info.ArgumentList.Add(holdMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         var process = Process.Start(info)
-            ?? throw new InvalidOperationException("无法启动会话锁探针进程。");
+                      ?? throw new InvalidOperationException("无法启动会话锁探针进程。");
 
         return process;
     }
@@ -191,7 +193,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            UseShellExecute = false,
+            UseShellExecute = false
         };
 
         info.ArgumentList.Add(probePath);
@@ -199,7 +201,7 @@ public sealed class FileSystemSessionStoreCrossProcessTests
         info.ArgumentList.Add(sessionFile);
 
         using var process = Process.Start(info)
-            ?? throw new InvalidOperationException("无法启动会话读取探针进程。");
+                            ?? throw new InvalidOperationException("无法启动会话读取探针进程。");
 
         var output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
         await process.WaitForExitAsync().ConfigureAwait(false);

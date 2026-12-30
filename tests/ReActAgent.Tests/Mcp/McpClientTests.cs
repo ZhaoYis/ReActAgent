@@ -94,7 +94,7 @@ public sealed class McpClientTests
     [Fact]
     public async Task CallToolAsync_服务端标记失败_抛出McpException并携带原因()
     {
-        var transport = CreateTransport(callIsError: true);
+        var transport = CreateTransport(true);
         await using var client = new McpClient(transport, "demo");
 
         await client.InitializeAsync();
@@ -116,8 +116,8 @@ public sealed class McpClientTests
                 "server/discover" => null,
                 "initialize" => FakeMcpTransport.InitializeResult(),
                 "tools/call" => null,
-                _ => FakeMcpTransport.TextResult("ok"),
-            },
+                _ => FakeMcpTransport.TextResult("ok")
+            }
         };
 
         await using var client = new McpClient(transport, "demo");
@@ -192,8 +192,8 @@ public sealed class McpClientTests
                 "tools/call" => FakeMcpTransport.TextResult(
                     callIsError ? "工具失败" : DescribeCall(parameters),
                     callIsError),
-                _ => null,
-            },
+                _ => null
+            }
         };
     }
 

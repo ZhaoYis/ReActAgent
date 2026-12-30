@@ -17,5 +17,5 @@ public enum AgentSessionState
     /// 挂起期间会话里存在"有调用请求但无对应结果"的工具调用，
     /// 不得直接发起新的任务：必须先补上人工输入。
     /// </remarks>
-    Suspended = 1,
+    Suspended = 1
 }

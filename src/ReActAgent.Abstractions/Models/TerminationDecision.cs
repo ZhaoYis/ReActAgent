@@ -31,6 +31,8 @@ public sealed record TerminationDecision
     /// <param name="reason">终止原因。</param>
     /// <param name="detail">可选的补充说明。</param>
     /// <returns>终止判定结果。</returns>
-    public static TerminationDecision Stop(TerminationReason reason, string? detail = null) =>
-        new() { ShouldTerminate = true, Reason = reason, Detail = detail };
+    public static TerminationDecision Stop(TerminationReason reason, string? detail = null)
+    {
+        return new TerminationDecision { ShouldTerminate = true, Reason = reason, Detail = detail };
+    }
 }

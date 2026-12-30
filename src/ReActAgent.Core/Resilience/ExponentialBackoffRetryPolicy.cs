@@ -42,7 +42,8 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
         _maxRetries = Math.Max(0, value.MaxModelRetries);
         _baseDelay = value.RetryBaseDelay < TimeSpan.Zero ? TimeSpan.Zero : value.RetryBaseDelay;
         _maxDelay = _baseDelay * 32;
-        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ExponentialBackoffRetryPolicy>.Instance;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ExponentialBackoffRetryPolicy>
+            .Instance;
         _trace = trace ?? NullTraceSink.Instance;
         _requestTrace = requestTrace;
     }
@@ -100,7 +101,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
                 ErrorName = ModelErrorNames.Classify(exception),
                 ErrorReason = exception.Message,
                 Attempt = attempt,
-                DurationMs = delay.TotalMilliseconds,
+                DurationMs = delay.TotalMilliseconds
             });
         }
         catch (Exception ex)
@@ -119,9 +120,11 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     /// 限流（429）与服务端错误（5xx）是瞬时故障，重试有意义；
     /// 鉴权失败（401/403）与地址错误（404）是配置问题，重试只会浪费时间。
     /// </remarks>
-    private static bool IsRetryable(Exception exception) =>
-        exception is ModelInvocationException { StatusCode: null or 429 } ||
-        exception is ModelInvocationException { StatusCode: >= 500 };
+    private static bool IsRetryable(Exception exception)
+    {
+        return exception is ModelInvocationException { StatusCode: null or 429 } ||
+               exception is ModelInvocationException { StatusCode: >= 500 };
+    }
 
     private TimeSpan ComputeDelay(int attempt)
     {
@@ -139,7 +142,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
         }
 
         // 叠加 0~25% 抖动，打散并发重试的尖峰。
-        var jitterFactor = 1.0 + (Random.Shared.NextDouble() * 0.25);
+        var jitterFactor = 1.0 + Random.Shared.NextDouble() * 0.25;
         return TimeSpan.FromTicks((long)(delay.Ticks * jitterFactor));
     }
 }

@@ -16,12 +16,18 @@ public sealed class EmptySkillProvider : ISkillProvider
     /// <summary>
     /// 获取空的技能清单。
     /// </summary>
-    public IReadOnlyList<AgentSkill> List() => [];
+    public IReadOnlyList<AgentSkill> List()
+    {
+        return [];
+    }
 
     /// <summary>
     /// 查找技能；本实现永远找不到。
     /// </summary>
     /// <param name="name">技能名称。</param>
     /// <returns>恒为 <see langword="null"/>。</returns>
-    public AgentSkill? Find(string name) => null;
+    public AgentSkill? Find(string name)
+    {
+        return null;
+    }
 }

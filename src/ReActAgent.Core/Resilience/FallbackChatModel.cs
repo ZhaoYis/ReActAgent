@@ -167,6 +167,8 @@ public sealed class FallbackChatModel : IChatModel
     /// 只认限流与服务端错误：这两类故障换一个服务商通常能绕开。
     /// 鉴权、参数与协议错误属于配置或实现问题，切换只会掩盖根因。
     /// </remarks>
-    private static bool IsSwitchable(Exception exception) =>
-        exception is ModelInvocationException { StatusCode: null or 429 or >= 500 };
+    private static bool IsSwitchable(Exception exception)
+    {
+        return exception is ModelInvocationException { StatusCode: null or 429 or >= 500 };
+    }
 }

@@ -16,7 +16,8 @@ public sealed class ReActAgentTests
     {
         var model = new ScriptedChatModel().EnqueueText("你好，有什么可以帮你？");
         var tool = new RecordingTool();
-        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool), new AgentOptions { Stream = false });
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool),
+            new AgentOptions { Stream = false });
 
         var result = await agent.RunAsync("你好");
 
@@ -32,7 +33,8 @@ public sealed class ReActAgentTests
             .EnqueueToolCall("echo", """{"text":"x"}""", "call_1")
             .EnqueueText("结果是 x");
         var tool = new RecordingTool { Result = "echo:x" };
-        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool), new AgentOptions { Stream = false });
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool),
+            new AgentOptions { Stream = false });
 
         var result = await agent.RunAsync("复述 x");
 
@@ -52,7 +54,8 @@ public sealed class ReActAgentTests
             .EnqueueToolCall("echo", "{}")
             .EnqueueText("工具失败了，我换一个说法");
         var tool = new RecordingTool { Failure = new InvalidOperationException("磁盘满了") };
-        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool), new AgentOptions { Stream = false });
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(tool),
+            new AgentOptions { Stream = false });
 
         var result = await agent.RunAsync("触发失败");
 
@@ -69,7 +72,8 @@ public sealed class ReActAgentTests
         var model = new ScriptedChatModel()
             .EnqueueToolCall("missing_tool", "{}")
             .EnqueueText("好的");
-        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(new RecordingTool()), new AgentOptions { Stream = false });
+        var agent = TestAgentFactory.Create(model, ToolRegistryBuilder.Build(new RecordingTool()),
+            new AgentOptions { Stream = false });
 
         var result = await agent.RunAsync("调用不存在的工具");
 
@@ -92,7 +96,7 @@ public sealed class ReActAgentTests
 
         var act = async () => await agent.RunAsync("一直调用工具");
 
-        var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.MaxIterationsExceededException>();
+        var exception = await act.Should().ThrowAsync<MaxIterationsExceededException>();
         exception.Which.MaxIterations.Should().Be(2);
         exception.Which.Steps.Should().NotBeEmpty();
         tool.Calls.Should().HaveCount(2);
@@ -111,8 +115,8 @@ public sealed class ReActAgentTests
                     [
                         new ToolCallDelta { Index = 0, Id = "call_1", FunctionName = "echo" },
                         new ToolCallDelta { Index = 0, ArgumentsDelta = "{\"text\":" },
-                        new ToolCallDelta { Index = 0, ArgumentsDelta = "\"hi\"}" },
-                    ],
+                        new ToolCallDelta { Index = 0, ArgumentsDelta = "\"hi\"}" }
+                    ]
                 },
                 new ChatResponseChunk { FinishReason = FinishReason.ToolCalls }),
             new ScriptedChatModel().EnqueueChunks(

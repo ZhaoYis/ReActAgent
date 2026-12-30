@@ -1,6 +1,6 @@
 namespace ReActAgent.Tests.HttpApi;
 
-using ReActAgent.Abstractions.Models;
+using Abstractions.Models;
 using ReActAgent.HttpApi.Sse;
 
 /// <summary>
@@ -32,7 +32,7 @@ public sealed class SseEventFormatterTests
         {
             Type = TraceEventType.ToolCall,
             Name = "echo",
-            Timestamp = DateTimeOffset.UtcNow,
+            Timestamp = DateTimeOffset.UtcNow
         }).Data;
 
         payload.Should().Contain("echo");
@@ -48,7 +48,7 @@ public sealed class SseEventFormatterTests
             Type = TraceEventType.ToolCall,
             Name = "echo",
             Timestamp = DateTimeOffset.UtcNow,
-            AgentName = "researcher",
+            AgentName = "researcher"
         }).Data;
 
         payload.Should().Contain("researcher");
@@ -71,7 +71,7 @@ public sealed class SseEventFormatterTests
         {
             Content = "需要确认",
             State = AgentRunState.Suspended,
-            PendingQuestion = "用哪种格式？",
+            PendingQuestion = "用哪种格式？"
         });
 
         response.State.Should().Be("suspended");

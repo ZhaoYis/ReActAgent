@@ -82,7 +82,7 @@ public sealed class ReActPromptBuilder : IPromptBuilder
         {
             "需要外部信息或需要执行操作时，不要凭空猜测——先取得依据再回答。",
             "信息足够时直接给出最终答案，不要再发起工具调用。",
-            "工具返回错误时，根据错误信息调整参数后重试；连续失败则向用户说明原因。",
+            "工具返回错误时，根据错误信息调整参数后重试；连续失败则向用户说明原因。"
         };
 
         rules.AddRange(_mode == ReActMode.Textual
@@ -90,7 +90,7 @@ public sealed class ReActPromptBuilder : IPromptBuilder
             [
                 "输出 Thought、Action、Action Input 三行后立即停止，等待系统回填 Observation。",
                 "每次只调用一个工具；需要多个结果时按上述流程重复。",
-                "Action Input 必须是合法 JSON 对象，字段名与工具参数定义一致。",
+                "Action Input 必须是合法 JSON 对象，字段名与工具参数定义一致。"
             ]
             : ["互相独立的工具可以在同一轮并行调用。"]);
 

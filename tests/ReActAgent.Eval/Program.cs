@@ -39,7 +39,7 @@ internal static class Program
         {
             "selfcheck" => await SelfCheckAsync().ConfigureAwait(false),
             "run" => await RunAsync(args.Skip(1).ToArray()).ConfigureAwait(false),
-            _ => PrintUsage(),
+            _ => PrintUsage()
         };
     }
 
@@ -93,7 +93,7 @@ internal static class Program
                 case "--mode" when i + 1 < args.Length:
                     var value = args[++i];
 
-                    if (!Enum.TryParse<ReActMode>(value, ignoreCase: true, out mode))
+                    if (!Enum.TryParse<ReActMode>(value, true, out mode))
                     {
                         Console.Error.WriteLine($"未知的推理模式：{value}。");
                         return 1;
@@ -174,7 +174,7 @@ internal static class Program
             {
                 Timeout = options.ToolTimeout,
                 AllowParallel = options.ParallelToolCalls,
-                MaxOutputChars = options.MaxToolOutputChars,
+                MaxOutputChars = options.MaxToolOutputChars
             }),
             new ToolCallGuard(null, null, null, null, null));
 
@@ -182,7 +182,7 @@ internal static class Program
             new ReasoningStrategyFactory(
                 [
                     new NativeToolCallStrategy(model, optionsAccessor),
-                    new TextualReasoningStrategy(model, optionsAccessor),
+                    new TextualReasoningStrategy(model, optionsAccessor)
                 ],
                 optionsAccessor,
                 model),

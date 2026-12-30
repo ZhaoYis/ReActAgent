@@ -36,7 +36,8 @@ public sealed class TerminationTests
     [Fact]
     public void ConsecutiveErrorTerminationStrategy_连续错误达阈值_判定终止()
     {
-        var strategy = new ConsecutiveErrorTerminationStrategy(Options.Create(new AgentOptions { MaxConsecutiveErrors = 2 }));
+        var strategy =
+            new ConsecutiveErrorTerminationStrategy(Options.Create(new AgentOptions { MaxConsecutiveErrors = 2 }));
 
         strategy.ShouldTerminate(new TerminationContext { Iteration = 0, ConsecutiveErrors = 1 })
             .ShouldTerminate.Should().BeFalse();
@@ -47,7 +48,8 @@ public sealed class TerminationTests
     [Fact]
     public void ConsecutiveErrorTerminationStrategy_阈值为零_不触发()
     {
-        var strategy = new ConsecutiveErrorTerminationStrategy(Options.Create(new AgentOptions { MaxConsecutiveErrors = 0 }));
+        var strategy =
+            new ConsecutiveErrorTerminationStrategy(Options.Create(new AgentOptions { MaxConsecutiveErrors = 0 }));
 
         strategy.ShouldTerminate(new TerminationContext { Iteration = 0, ConsecutiveErrors = 99 })
             .ShouldTerminate.Should().BeFalse();
@@ -59,7 +61,7 @@ public sealed class TerminationTests
         var strategy = new CompositeTerminationStrategy(
         [
             new FinalAnswerTerminationStrategy(),
-            new MaxIterationsTerminationStrategy(Options.Create(new AgentOptions { MaxIterations = 5 })),
+            new MaxIterationsTerminationStrategy(Options.Create(new AgentOptions { MaxIterations = 5 }))
         ]);
 
         var decision = strategy.ShouldTerminate(new TerminationContext { Iteration = 5, HasFinalAnswer = true });
@@ -74,7 +76,7 @@ public sealed class TerminationTests
         var strategy = new CompositeTerminationStrategy(
         [
             new FinalAnswerTerminationStrategy(),
-            new MaxIterationsTerminationStrategy(Options.Create(new AgentOptions { MaxIterations = 5 })),
+            new MaxIterationsTerminationStrategy(Options.Create(new AgentOptions { MaxIterations = 5 }))
         ]);
 
         strategy.ShouldTerminate(new TerminationContext { Iteration = 1 }).ShouldTerminate.Should().BeFalse();

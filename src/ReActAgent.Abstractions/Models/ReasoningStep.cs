@@ -70,8 +70,10 @@ public sealed record ReasoningStep
     public static ReasoningStep Action(
         IReadOnlyList<ToolCall> toolCalls,
         string? thought = null,
-        TokenUsage? usage = null) =>
-        new() { Kind = ReasoningStepKind.Action, ToolCalls = toolCalls, Thought = thought, Usage = usage };
+        TokenUsage? usage = null)
+    {
+        return new ReasoningStep { Kind = ReasoningStepKind.Action, ToolCalls = toolCalls, Thought = thought, Usage = usage };
+    }
 
     /// <summary>
     /// 创建一个“未能解析出行动或答案”的产出。
@@ -83,8 +85,10 @@ public sealed record ReasoningStep
     /// 该产出不是正常终态：Agent 会回填一条格式纠正提示后继续下一轮，
     /// 让模型有机会按协议重新输出。
     /// </remarks>
-    public static ReasoningStep Unknown(string? thought = null, TokenUsage? usage = null) =>
-        new() { Kind = ReasoningStepKind.Unknown, Thought = thought, Usage = usage };
+    public static ReasoningStep Unknown(string? thought = null, TokenUsage? usage = null)
+    {
+        return new ReasoningStep { Kind = ReasoningStepKind.Unknown, Thought = thought, Usage = usage };
+    }
 
     /// <summary>
     /// 创建一个最终答案。
@@ -96,6 +100,8 @@ public sealed record ReasoningStep
     public static ReasoningStep Final(
         string finalAnswer,
         string? thought = null,
-        TokenUsage? usage = null) =>
-        new() { Kind = ReasoningStepKind.FinalAnswer, FinalAnswer = finalAnswer, Thought = thought, Usage = usage };
+        TokenUsage? usage = null)
+    {
+        return new ReasoningStep { Kind = ReasoningStepKind.FinalAnswer, FinalAnswer = finalAnswer, Thought = thought, Usage = usage };
+    }
 }

@@ -9,7 +9,8 @@ public sealed class MappingTests
     [Fact]
     public void ToRequest_包含工具_生成tools字段()
     {
-        var schema = JsonDocument.Parse("""{"type":"object","properties":{"text":{"type":"string"}}}""").RootElement.Clone();
+        var schema = JsonDocument.Parse("""{"type":"object","properties":{"text":{"type":"string"}}}""").RootElement
+            .Clone();
 
         var request = new ChatRequest
         {
@@ -22,10 +23,10 @@ public sealed class MappingTests
                     {
                         Name = "echo",
                         Description = "回显",
-                        Parameters = schema,
-                    },
-                },
-            ],
+                        Parameters = schema
+                    }
+                }
+            ]
         };
 
         var dto = OpenAiProtocolMapper.ToRequest(request, "gpt-test", new OpenAiOptions());
@@ -57,9 +58,9 @@ public sealed class MappingTests
             [
                 ChatMessage.Assistant(string.Empty,
                 [
-                    new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = """{"a":1}""" },
-                ]),
-            ],
+                    new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = """{"a":1}""" }
+                ])
+            ]
         };
 
         var dto = OpenAiProtocolMapper.ToRequest(request, "gpt-test", new OpenAiOptions());
@@ -100,14 +101,14 @@ public sealed class MappingTests
                             new ToolCallDto
                             {
                                 Id = "c1",
-                                Function = new FunctionCallDto { Name = "echo", Arguments = """{"a":1}""" },
-                            },
-                        ],
+                                Function = new FunctionCallDto { Name = "echo", Arguments = """{"a":1}""" }
+                            }
+                        ]
                     },
-                    FinishReason = "tool_calls",
-                },
+                    FinishReason = "tool_calls"
+                }
             ],
-            Usage = new UsageDto { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 },
+            Usage = new UsageDto { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 }
         };
 
         var response = OpenAiProtocolMapper.ToResponse(dto);
@@ -130,8 +131,8 @@ public sealed class MappingTests
                 new ChoiceDto
                 {
                     Message = new MessageDto { Role = "assistant", Content = "回答" },
-                    FinishReason = "stop",
-                },
+                    FinishReason = "stop"
+                }
             ],
             Usage = new UsageDto
             {
@@ -139,8 +140,8 @@ public sealed class MappingTests
                 CompletionTokens = 5,
                 TotalTokens = 15,
                 PromptTokensDetails = new PromptTokensDetailsDto { CachedTokens = 4 },
-                CompletionTokensDetails = new CompletionTokensDetailsDto { ReasoningTokens = 2 },
-            },
+                CompletionTokensDetails = new CompletionTokensDetailsDto { ReasoningTokens = 2 }
+            }
         };
 
         var response = OpenAiProtocolMapper.ToResponse(dto);
@@ -160,10 +161,10 @@ public sealed class MappingTests
                 new ChoiceDto
                 {
                     Message = new MessageDto { Role = "assistant", Content = "回答" },
-                    FinishReason = "stop",
-                },
+                    FinishReason = "stop"
+                }
             ],
-            Usage = new UsageDto { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 },
+            Usage = new UsageDto { PromptTokens = 10, CompletionTokens = 5, TotalTokens = 15 }
         };
 
         var response = OpenAiProtocolMapper.ToResponse(dto);
@@ -200,12 +201,12 @@ public sealed class MappingTests
                             {
                                 Index = 0,
                                 Id = "c1",
-                                Function = new FunctionCallDeltaDto { Name = "echo", Arguments = """{"a":""" },
-                            },
-                        ],
-                    },
-                },
-            ],
+                                Function = new FunctionCallDeltaDto { Name = "echo", Arguments = """{"a":""" }
+                            }
+                        ]
+                    }
+                }
+            ]
         };
 
         var chunk = OpenAiProtocolMapper.ToChunk(dto);
@@ -223,7 +224,7 @@ public sealed class MappingTests
         var dto = new ChatCompletionResponseDto
         {
             Choices = [],
-            Usage = new UsageDto { PromptTokens = 1, CompletionTokens = 2, TotalTokens = 3 },
+            Usage = new UsageDto { PromptTokens = 1, CompletionTokens = 2, TotalTokens = 3 }
         };
 
         var chunk = OpenAiProtocolMapper.ToChunk(dto);

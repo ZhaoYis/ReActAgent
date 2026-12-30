@@ -113,11 +113,13 @@ public sealed class AgentHooksTests
             .EnqueueText("工具被拒绝了");
         var tool = new RecordingTool();
         var hooks = new ThrowingHooks();
-        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()), new ToolCallGuard(hooks, Options.Create(new AgentHooksOptions { FailClosed = true }), null, null, null), hooks);
+        var executor = new ToolExecutor(ToolRegistryBuilder.Build(tool), Options.Create(new ToolExecutionOptions()),
+            new ToolCallGuard(hooks, Options.Create(new AgentHooksOptions { FailClosed = true }), null, null, null),
+            hooks);
 
         var results = await executor.ExecuteAsync(
         [
-            new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" },
+            new ToolCall { Id = "c1", FunctionName = "echo", ArgumentsJson = "{}" }
         ]);
 
         tool.Calls.Should().BeEmpty();
@@ -176,25 +178,37 @@ public sealed class AgentHooksTests
 
     private sealed class ThrowingHooks : IAgentHooks
     {
-        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default) =>
+        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("钩子实现有缺陷");
+        }
 
-        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default) =>
+        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("钩子实现有缺陷");
+        }
 
         public Task OnReasoningCompletedAsync(
             string thought,
             IReadOnlyList<ToolCall> toolCalls,
-            CancellationToken ct = default) =>
+            CancellationToken ct = default)
+        {
             throw new InvalidOperationException("钩子实现有缺陷");
+        }
 
-        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default) =>
+        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("钩子实现有缺陷");
+        }
 
-        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("钩子实现有缺陷");
+        }
 
-        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("钩子实现有缺陷");
+        }
     }
 }

@@ -18,7 +18,7 @@ internal static class TextualResponseParser
         {
             Thought = ThoughtParser.Parse(segments),
             Actions = ActionParser.Parse(segments),
-            FinalAnswer = FinalAnswerParser.Parse(segments),
+            FinalAnswer = FinalAnswerParser.Parse(segments)
         };
     }
 }

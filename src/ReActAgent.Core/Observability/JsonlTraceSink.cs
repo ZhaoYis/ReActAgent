@@ -26,7 +26,7 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
         WriteIndented = false,
 
         // 轨迹文件供人工排查与 jq 分析，转义后的 \uXXXX 无法直接阅读。
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     private readonly Lock _gate = new();
@@ -112,7 +112,7 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
         AddDuration(payload, "timeToFirstTokenMs", step.TimeToFirstToken);
         AddUsage(payload, step.Usage);
 
-        Write(payload, flush: true);
+        Write(payload, true);
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
         var payload = NewPayload("content.delta", DateTimeOffset.UtcNow);
         payload["delta"] = Prepare(delta);
 
-        Write(payload, flush: false);
+        Write(payload, false);
     }
 
     /// <summary>
@@ -202,7 +202,7 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
             payload["estimatedCost"] = cost;
         }
 
-        Write(payload, flush: true);
+        Write(payload, true);
     }
 
     /// <summary>
@@ -244,7 +244,7 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
         _writer = new StreamWriter(new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.Read))
         {
             // 内容增量逐行写入但不做自动刷新：AutoFlush 会把每次写入都变成一次写系统调用。
-            AutoFlush = false,
+            AutoFlush = false
         };
 
         return _writer;
@@ -260,26 +260,29 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
             ["schemaVersion"] = CurrentSchemaVersion,
             ["seq"] = Interlocked.Increment(ref _sequence),
             ["timestamp"] = timestamp,
-            ["type"] = type,
+            ["type"] = type
         };
     }
 
     /// <summary>
     /// 把事件类型映射为文件中的类型名。
     /// </summary>
-    private static string EventTypeName(TraceEventType type) => type switch
+    private static string EventTypeName(TraceEventType type)
     {
-        TraceEventType.TurnStart => "turn.start",
-        TraceEventType.TurnEnd => "turn.end",
-        TraceEventType.ModelCall => "model.call",
-        TraceEventType.ModelRetry => "model.retry",
-        TraceEventType.ToolCall => "tool.call",
-        TraceEventType.ToolResult => "tool.result",
-        TraceEventType.ContentDelta => "content.delta",
-        TraceEventType.Error => "error",
-        TraceEventType.SessionSummary => "session.summary",
-        _ => "unknown",
-    };
+        return type switch
+        {
+            TraceEventType.TurnStart => "turn.start",
+            TraceEventType.TurnEnd => "turn.end",
+            TraceEventType.ModelCall => "model.call",
+            TraceEventType.ModelRetry => "model.retry",
+            TraceEventType.ToolCall => "tool.call",
+            TraceEventType.ToolResult => "tool.result",
+            TraceEventType.ContentDelta => "content.delta",
+            TraceEventType.Error => "error",
+            TraceEventType.SessionSummary => "session.summary",
+            _ => "unknown"
+        };
+    }
 
     /// <summary>
     /// 写入一个文本字段；空值不写入。
@@ -318,7 +321,7 @@ public sealed class JsonlTraceSink : ITraceSinkContributor, IDisposable
             ["totalTokens"] = usage.TotalTokens,
             ["cacheReadTokens"] = usage.CacheReadTokens,
             ["cacheWriteTokens"] = usage.CacheWriteTokens,
-            ["reasoningTokens"] = usage.ReasoningTokens,
+            ["reasoningTokens"] = usage.ReasoningTokens
         };
     }
 

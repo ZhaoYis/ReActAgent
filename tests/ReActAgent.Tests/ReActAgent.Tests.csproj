@@ -5,44 +5,44 @@
   -->
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Mcp\ReActAgent.Mcp.csproj"/>
 
     <!--
       引用演示宿主是为了覆盖其内部的纯逻辑（如控制台渲染器的状态重置）；
       这些逻辑不产生控制台输出，可在单元测试中直接验证。
     -->
-    <ProjectReference Include="..\..\src\ReActAgent.Cli\ReActAgent.Cli.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Cli\ReActAgent.Cli.csproj"/>
 
     <!--
       评测骨架：作为被测对象引入，用于验证数据集读写、打分口径与报告渲染。
     -->
-    <ProjectReference Include="..\ReActAgent.Eval\ReActAgent.Eval.csproj" />
+    <ProjectReference Include="..\ReActAgent.Eval\ReActAgent.Eval.csproj"/>
 
     <!--
       HTTP API 层：控制器行为需要真实的 HTTP 往返，映射层单独测不到。
     -->
-    <ProjectReference Include="..\..\src\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.HttpApi\ReActAgent.HttpApi.csproj"/>
 
     <!--
       服务宿主：其装配逻辑（MCP 注入、工具来源合并、配置段绑定）是本项目的核心装配路径，
       漏掉任何一处都会让配置静默失效，因此纳入单元测试覆盖。
     -->
-    <ProjectReference Include="..\..\src\ReActAgent.Hosting\ReActAgent.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Hosting\ReActAgent.Hosting.csproj"/>
 
     <!--
       宿主共用装配库：模型、工具来源、配置段绑定等装配逻辑集中在此，
       漏掉任何一处都会让配置静默失效，因此纳入单元测试覆盖。
     -->
-    <ProjectReference Include="..\..\src\ReActAgent.Hosting.Shared\ReActAgent.Hosting.Shared.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Hosting.Shared\ReActAgent.Hosting.Shared.csproj"/>
 
     <!--
       OTLP 导出：验证事件映射与批量发送的请求体结构。
     -->
-    <ProjectReference Include="..\..\src\ReActAgent.OpenTelemetry\ReActAgent.OpenTelemetry.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.OpenTelemetry\ReActAgent.OpenTelemetry.csproj"/>
 
     <!--
       跨进程锁竞争探针：作为构建依赖引入（不参与程序集引用），
@@ -50,19 +50,19 @@
       关键保证反而得不到验证。
     -->
     <ProjectReference Include="..\ReActAgent.SessionProbe\ReActAgent.SessionProbe.csproj"
-                      ReferenceOutputAssembly="false" />
+                      ReferenceOutputAssembly="false"/>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" />
-    <PackageReference Include="FluentAssertions" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="xunit" />
-    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector"/>
+    <PackageReference Include="FluentAssertions"/>
+    <PackageReference Include="Microsoft.NET.Test.Sdk"/>
+    <PackageReference Include="xunit"/>
+    <PackageReference Include="xunit.runner.visualstudio"/>
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
+    <Using Include="Xunit"/>
   </ItemGroup>
 
   <ItemGroup>
@@ -70,10 +70,10 @@
       引用演示宿主时，其配置文件会随引用流入本项目的输出目录。
       开发环境配置可能含真实密钥，测试不应读取它们，因此在此排除。
     -->
-    <None Remove="../../src/ReActAgent.Cli/appsettings.json" />
-    <None Remove="../../src/ReActAgent.Cli/appsettings.Development.json" />
-    <None Remove="../../src/ReActAgent.Hosting/appsettings.json" />
-    <None Remove="../../src/ReActAgent.Hosting/appsettings.Development.json" />
+    <None Remove="../../src/ReActAgent.Cli/appsettings.json"/>
+    <None Remove="../../src/ReActAgent.Cli/appsettings.Development.json"/>
+    <None Remove="../../src/ReActAgent.Hosting/appsettings.json"/>
+    <None Remove="../../src/ReActAgent.Hosting/appsettings.Development.json"/>
   </ItemGroup>
 
 </Project>

@@ -23,11 +23,12 @@ internal sealed class SdkMcpTransportFactory : IMcpTransportFactory
             McpTransportMode.Stdio => new StdioClientTransport(CreateStdioOptions(options)),
             McpTransportMode.Http => new HttpClientTransport(CreateHttpOptions(options, HttpTransportMode.AutoDetect)),
             McpTransportMode.Sse => new HttpClientTransport(CreateHttpOptions(options, HttpTransportMode.Sse)),
-            McpTransportMode.StreamableHttp => new HttpClientTransport(CreateHttpOptions(options, HttpTransportMode.StreamableHttp)),
+            McpTransportMode.StreamableHttp => new HttpClientTransport(CreateHttpOptions(options,
+                HttpTransportMode.StreamableHttp)),
             _ => throw new McpException(
                 $"MCP 服务器 {options.Name} 的传输方式 {options.Transport} 不受支持，"
                 + "可选值：stdio、http、sse、streamable-http。",
-                options.Name),
+                options.Name)
         };
     }
 
@@ -53,7 +54,7 @@ internal sealed class SdkMcpTransportFactory : IMcpTransportFactory
             Arguments = options.Arguments.ToArray(),
             WorkingDirectory = options.WorkingDirectory,
             EnvironmentVariables = options.Environment.ToDictionary(pair => pair.Key, pair => (string?)pair.Value),
-            ShutdownTimeout = TimeoutOf(options),
+            ShutdownTimeout = TimeoutOf(options)
         };
     }
 
@@ -93,12 +94,13 @@ internal sealed class SdkMcpTransportFactory : IMcpTransportFactory
             Name = options.Name,
             TransportMode = mode,
             ConnectionTimeout = TimeoutOf(options),
-            KnownSessionId = options.SessionId,
+            KnownSessionId = options.SessionId
         };
 
         if (options.Headers.Count > 0)
         {
-            transportOptions.AdditionalHeaders = new Dictionary<string, string>(options.Headers, StringComparer.OrdinalIgnoreCase);
+            transportOptions.AdditionalHeaders =
+                new Dictionary<string, string>(options.Headers, StringComparer.OrdinalIgnoreCase);
         }
 
         if (options.OAuth is not null)
@@ -124,15 +126,17 @@ internal sealed class SdkMcpTransportFactory : IMcpTransportFactory
             "http" or "https" => McpTransportMode.Http,
             "sse" => McpTransportMode.Sse,
             "streamable-http" => McpTransportMode.StreamableHttp,
-            _ => McpTransportMode.Unknown,
+            _ => McpTransportMode.Unknown
         };
     }
 
     /// <summary>
     /// 计算连接超时时间。
     /// </summary>
-    private static TimeSpan TimeoutOf(McpServerOptions options) =>
-        TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
+    private static TimeSpan TimeoutOf(McpServerOptions options)
+    {
+        return TimeSpan.FromSeconds(Math.Max(1, options.TimeoutSeconds));
+    }
 
     /// <summary>
     /// 把 OAuth 配置映射为 SDK 的客户端参数。
@@ -160,7 +164,7 @@ internal sealed class SdkMcpTransportFactory : IMcpTransportFactory
         {
             RedirectUri = redirectUri,
             ClientId = oauth.ClientId,
-            ClientSecret = ResolveClientSecret(options),
+            ClientSecret = ResolveClientSecret(options)
         };
 
         if (oauth.Scopes.Count > 0)

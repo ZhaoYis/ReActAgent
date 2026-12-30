@@ -1,7 +1,7 @@
 namespace ReActAgent.Hosting.Shared;
 
-using ReActAgent.Core;
-using ReActAgent.OpenAI;
+using Core;
+using OpenAI;
 
 /// <summary>
 /// 描述宿主与共用装配之间的差异点。

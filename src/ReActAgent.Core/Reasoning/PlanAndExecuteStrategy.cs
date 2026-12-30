@@ -107,9 +107,11 @@ public sealed class PlanAndExecuteStrategy : IReasoningStrategy
     /// 生成"先给计划"的指令。
     /// </summary>
     /// <returns>指令文本。</returns>
-    private static string BuildPlanningInstruction() =>
-        $"请先给出执行计划：以'{PlanMarker}'开头，用编号列出本任务要做的步骤；"
-        + "然后立刻执行第一步。计划要具体到可执行的动作。";
+    private static string BuildPlanningInstruction()
+    {
+        return $"请先给出执行计划：以'{PlanMarker}'开头，用编号列出本任务要做的步骤；"
+               + "然后立刻执行第一步。计划要具体到可执行的动作。";
+    }
 
     /// <summary>
     /// 生成"按计划继续"的指令。

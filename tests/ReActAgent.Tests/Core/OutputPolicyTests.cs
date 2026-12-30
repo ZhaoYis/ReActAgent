@@ -1,11 +1,11 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions;
-using ReActAgent.Abstractions.Exceptions;
-using ReActAgent.Abstractions.Models;
+using Abstractions;
+using Abstractions.Exceptions;
+using Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Sessions;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 
 /// <summary>
 /// 验证"临时观测"与"钩子改写最终答案"两项输出侧能力。
@@ -167,10 +167,15 @@ public sealed class OutputPolicyTests
 
         public bool KeepsObservationTransient => true;
 
-        public ToolRisk GetRisk(ToolCall call) => ToolRisk.ReadOnly;
+        public ToolRisk GetRisk(ToolCall call)
+        {
+            return ToolRisk.ReadOnly;
+        }
 
-        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default) =>
-            Task.FromResult(ToolResult.Success(call.Id, call.ArgumentsJson));
+        public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
+        {
+            return Task.FromResult(ToolResult.Success(call.Id, call.ArgumentsJson));
+        }
     }
 
     /// <summary>
@@ -185,26 +190,38 @@ public sealed class OutputPolicyTests
             _replacement = replacement;
         }
 
-        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default)
+        {
+            return Task.FromResult(true);
+        }
 
-        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
         public Task OnReasoningCompletedAsync(
             string thought,
             IReadOnlyList<ToolCall> toolCalls,
-            CancellationToken ct = default) =>
-            Task.CompletedTask;
+            CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
-        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
-        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
-        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
-            Task.FromResult(_replacement);
+        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
+            return Task.FromResult(_replacement);
+        }
     }
 
     /// <summary>
@@ -212,25 +229,37 @@ public sealed class OutputPolicyTests
     /// </summary>
     private sealed class ThrowingRewriteHooks : IAgentHooks
     {
-        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> OnBeforeToolCallAsync(ToolCall call, CancellationToken ct = default)
+        {
+            return Task.FromResult(true);
+        }
 
-        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnAfterToolCallAsync(ToolCall call, ToolResult result, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
         public Task OnReasoningCompletedAsync(
             string thought,
             IReadOnlyList<ToolCall> toolCalls,
-            CancellationToken ct = default) =>
-            Task.CompletedTask;
+            CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
-        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnBeforeTerminationAsync(string reason, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
-        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default) =>
-            Task.CompletedTask;
+        public Task OnFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
+            return Task.CompletedTask;
+        }
 
-        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default) =>
+        public Task<string?> OnRewriteFinalAnswerAsync(string answer, CancellationToken ct = default)
+        {
             throw new InvalidOperationException("钩子实现有缺陷");
+        }
     }
 }

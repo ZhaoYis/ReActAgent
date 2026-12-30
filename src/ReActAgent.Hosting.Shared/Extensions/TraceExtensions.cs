@@ -33,8 +33,7 @@ internal static class TraceExtensions
         services.TryAddSingleton<JsonlTraceSink>();
 
         // 文件输出以"贡献者"端口汇入：是否写出由写入器自身按配置判断。
-        services.AddSingleton<ITraceSinkContributor>(
-            provider => provider.GetRequiredService<JsonlTraceSink>());
+        services.AddSingleton<ITraceSinkContributor>(provider => provider.GetRequiredService<JsonlTraceSink>());
 
         // 组合输出目标由容器构造：各贡献者都在容器里注册，
         // 装配处不再手工拼装列表。宿主若要输出到控制台，

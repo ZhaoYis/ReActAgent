@@ -18,7 +18,10 @@ public readonly record struct GuardDecision(string? ErrorName, string? Reason)
     /// <param name="errorName">稳定错误身份。</param>
     /// <param name="reason">拒绝原因。</param>
     /// <returns>拒绝结果。</returns>
-    public static GuardDecision Denied(string errorName, string reason) => new(errorName, reason);
+    public static GuardDecision Denied(string errorName, string reason)
+    {
+        return new GuardDecision(errorName, reason);
+    }
 
     /// <summary>
     /// 获取本次判定是否为放行。

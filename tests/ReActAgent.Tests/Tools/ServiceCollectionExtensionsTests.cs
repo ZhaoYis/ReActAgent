@@ -29,7 +29,7 @@ public sealed class ServiceCollectionExtensionsTests
             "write_file",
             "list_directory",
             "http_request",
-            "ask_user",
+            "ask_user"
         ]);
     }
 
@@ -118,7 +118,7 @@ public sealed class ServiceCollectionExtensionsTests
             {
                 ["Tools:ShellCommandBlacklist:0"] = "my-dangerous-tool",
                 ["Tools:ShellAllowedCommands:0"] = "ls",
-                ["Tools:ShellAllowedCommands:1"] = "cat",
+                ["Tools:ShellAllowedCommands:1"] = "cat"
             })
             .Build();
 

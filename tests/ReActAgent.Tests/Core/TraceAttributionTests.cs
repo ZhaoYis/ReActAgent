@@ -25,7 +25,7 @@ public sealed class TraceAttributionTests
         var agent = TestAgentFactory.Create(
             model,
             ToolRegistryBuilder.Build(),
-            options: new AgentOptions { AgentName = "researcher" },
+            new AgentOptions { AgentName = "researcher" },
             trace: trace);
 
         await agent.RunAsync("问题");
@@ -67,14 +67,14 @@ public sealed class TraceAttributionTests
         {
             Type = TraceEventType.TurnStart,
             Timestamp = DateTimeOffset.UtcNow,
-            AgentName = "显式指定",
+            AgentName = "显式指定"
         });
 
         agent.Publish(new AgentStep
         {
             Iteration = 0,
             Phase = AgentStepPhase.Reasoning,
-            AgentName = "显式指定",
+            AgentName = "显式指定"
         });
 
         trace.Events.Should().ContainSingle().Which.AgentName.Should().Be("显式指定");
@@ -106,14 +106,25 @@ public sealed class TraceAttributionTests
         {
         }
 
-        public override Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default) =>
-            Task.FromResult(new AgentResult { Content = string.Empty });
+        public override Task<AgentResult> RunAsync(string userInput, CancellationToken ct = default)
+        {
+            return Task.FromResult(new AgentResult { Content = string.Empty });
+        }
 
-        public override Task<AgentResult> ResumeAsync(string sessionId, string userInput, CancellationToken ct = default) =>
-            Task.FromResult(new AgentResult { Content = string.Empty });
+        public override Task<AgentResult> ResumeAsync(string sessionId, string userInput,
+            CancellationToken ct = default)
+        {
+            return Task.FromResult(new AgentResult { Content = string.Empty });
+        }
 
-        public void Publish(TraceEvent traceEvent) => EmitEvent(traceEvent);
+        public void Publish(TraceEvent traceEvent)
+        {
+            EmitEvent(traceEvent);
+        }
 
-        public void Publish(AgentStep step) => EmitStep(step);
+        public void Publish(AgentStep step)
+        {
+            EmitStep(step);
+        }
     }
 }

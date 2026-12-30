@@ -52,7 +52,7 @@ public sealed class JsonlTraceSinkTests
                     Iteration = 0,
                     Phase = AgentStepPhase.Action,
                     ToolName = "web_search",
-                    AgentName = "researcher",
+                    AgentName = "researcher"
                 });
 
                 sink.OnEvent(new TraceEvent
@@ -60,7 +60,7 @@ public sealed class JsonlTraceSinkTests
                     Type = TraceEventType.ToolCall,
                     Name = "web_search",
                     Timestamp = DateTimeOffset.UtcNow,
-                    AgentName = "researcher",
+                    AgentName = "researcher"
                 });
             }
 
@@ -191,7 +191,7 @@ public sealed class JsonlTraceSinkTests
                     Phase = AgentStepPhase.Observation,
                     ToolName = "read_file",
                     Duration = TimeSpan.FromMilliseconds(12),
-                    Usage = new TokenUsage { PromptTokens = 3, CompletionTokens = 4, TotalTokens = 7 },
+                    Usage = new TokenUsage { PromptTokens = 3, CompletionTokens = 4, TotalTokens = 7 }
                 });
             }
 
@@ -221,7 +221,7 @@ public sealed class JsonlTraceSinkTests
                     Name = "read_file",
                     ToolCallId = "call_1",
                     Observation = "内容",
-                    DurationMs = 5,
+                    DurationMs = 5
                 });
             }
 
@@ -251,7 +251,7 @@ public sealed class JsonlTraceSinkTests
                     Timestamp = DateTimeOffset.UtcNow,
                     Name = "s1",
                     Summary = "摘要正文",
-                    EstimatedCost = 0.0123m,
+                    EstimatedCost = 0.0123m
                 });
             }
 
@@ -281,7 +281,7 @@ public sealed class JsonlTraceSinkTests
                 {
                     Iteration = 0,
                     Phase = AgentStepPhase.Observation,
-                    Observation = "使用 " + FakeApiKey + " 完成",
+                    Observation = "使用 " + FakeApiKey + " 完成"
                 });
             }
 
@@ -308,7 +308,7 @@ public sealed class JsonlTraceSinkTests
                 {
                     Iteration = 0,
                     Phase = AgentStepPhase.Observation,
-                    Observation = new string('x', 500),
+                    Observation = new string('x', 500)
                 });
             }
 
@@ -337,7 +337,7 @@ public sealed class JsonlTraceSinkTests
                 {
                     Iteration = 0,
                     Phase = AgentStepPhase.Observation,
-                    Observation = "使用 " + FakeApiKey + " 完成",
+                    Observation = "使用 " + FakeApiKey + " 完成"
                 });
             }
 
@@ -451,7 +451,7 @@ public sealed class JsonlTraceSinkTests
         {
             if (Directory.Exists(directory))
             {
-                Directory.Delete(directory, recursive: true);
+                Directory.Delete(directory, true);
             }
         }
     }

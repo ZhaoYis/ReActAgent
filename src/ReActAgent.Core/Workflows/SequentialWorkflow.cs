@@ -79,7 +79,7 @@ public sealed class SequentialWorkflow : IWorkflow
             Output = upstream ?? string.Empty,
             StepOutputs = outputs,
             ExecutedSteps = executed,
-            Steps = steps,
+            Steps = steps
         };
     }
 

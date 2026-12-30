@@ -28,7 +28,7 @@ public sealed class DefaultTerminationStrategy : ITerminationStrategy
         [
             new FinalAnswerTerminationStrategy(),
             new MaxIterationsTerminationStrategy(options),
-            new ConsecutiveErrorTerminationStrategy(options),
+            new ConsecutiveErrorTerminationStrategy(options)
         ]);
     }
 
@@ -37,6 +37,8 @@ public sealed class DefaultTerminationStrategy : ITerminationStrategy
     /// </summary>
     /// <param name="context">当前上下文。</param>
     /// <returns>任一内建条件命中时返回其终止判定，否则返回继续。</returns>
-    public TerminationDecision ShouldTerminate(TerminationContext context) =>
-        _inner.ShouldTerminate(context);
+    public TerminationDecision ShouldTerminate(TerminationContext context)
+    {
+        return _inner.ShouldTerminate(context);
+    }
 }

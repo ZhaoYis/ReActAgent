@@ -51,14 +51,18 @@ internal sealed record SkillParseResult
     /// <param name="description">技能用途说明。</param>
     /// <param name="body">技能正文。</param>
     /// <returns>成功结果。</returns>
-    public static SkillParseResult Valid(string name, string description, string body) =>
-        new(true, name, description, body, null);
+    public static SkillParseResult Valid(string name, string description, string body)
+    {
+        return new SkillParseResult(true, name, description, body, null);
+    }
 
     /// <summary>
     /// 创建一条解析失败的结果。
     /// </summary>
     /// <param name="error">失败原因。</param>
     /// <returns>失败结果。</returns>
-    public static SkillParseResult Invalid(string error) =>
-        new(false, string.Empty, string.Empty, string.Empty, error);
+    public static SkillParseResult Invalid(string error)
+    {
+        return new SkillParseResult(false, string.Empty, string.Empty, string.Empty, error);
+    }
 }

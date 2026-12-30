@@ -16,14 +16,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj"/>
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="datasets\**\*.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="datasets\**\*.jsonl" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 
 </Project>

@@ -11,15 +11,15 @@ public sealed class OpenAiChatModelTests
     public async Task CompleteAsync_正常响应_解析为领域模型()
     {
         var handler = new StubHttpMessageHandler().EnqueueJson("""
-            {
-              "id": "resp-1",
-              "model": "gpt-test",
-              "choices": [
-                { "index": 0, "message": { "role": "assistant", "content": "你好" }, "finish_reason": "stop" }
-              ],
-              "usage": { "prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7 }
-            }
-            """);
+                                                               {
+                                                                 "id": "resp-1",
+                                                                 "model": "gpt-test",
+                                                                 "choices": [
+                                                                   { "index": 0, "message": { "role": "assistant", "content": "你好" }, "finish_reason": "stop" }
+                                                                 ],
+                                                                 "usage": { "prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7 }
+                                                               }
+                                                               """);
 
         var model = CreateModel(handler);
         var response = await model.CompleteAsync(new ChatRequest { Messages = [ChatMessage.User("hi")] });
@@ -36,8 +36,8 @@ public sealed class OpenAiChatModelTests
     public async Task CompleteAsync_携带工具_请求体包含tools字段()
     {
         var handler = new StubHttpMessageHandler().EnqueueJson("""
-            { "choices": [ { "message": { "role": "assistant", "content": "" }, "finish_reason": "stop" } ] }
-            """);
+                                                               { "choices": [ { "message": { "role": "assistant", "content": "" }, "finish_reason": "stop" } ] }
+                                                               """);
 
         var model = CreateModel(handler);
         var schema = System.Text.Json.JsonDocument
@@ -51,9 +51,9 @@ public sealed class OpenAiChatModelTests
             [
                 new ToolDefinition
                 {
-                    Function = new ToolFunctionDefinition { Name = "echo", Description = "回显", Parameters = schema },
-                },
-            ],
+                    Function = new ToolFunctionDefinition { Name = "echo", Description = "回显", Parameters = schema }
+                }
+            ]
         });
 
         handler.RequestBodies[0].Should().Contain("\"tools\"");
@@ -63,7 +63,8 @@ public sealed class OpenAiChatModelTests
     [Fact]
     public async Task CompleteAsync_返回401_抛出模型调用异常且标明状态码()
     {
-        var handler = new StubHttpMessageHandler().EnqueueJson("""{"error":"invalid key"}""", HttpStatusCode.Unauthorized);
+        var handler =
+            new StubHttpMessageHandler().EnqueueJson("""{"error":"invalid key"}""", HttpStatusCode.Unauthorized);
         var model = CreateModel(handler);
 
         var act = async () => await model.CompleteAsync(new ChatRequest { Messages = [ChatMessage.User("hi")] });
@@ -75,7 +76,8 @@ public sealed class OpenAiChatModelTests
     [Fact]
     public async Task CompleteAsync_返回429_抛出模型调用异常且标明状态码()
     {
-        var handler = new StubHttpMessageHandler().EnqueueJson("""{"error":"rate limited"}""", HttpStatusCode.TooManyRequests);
+        var handler =
+            new StubHttpMessageHandler().EnqueueJson("""{"error":"rate limited"}""", HttpStatusCode.TooManyRequests);
         var model = CreateModel(handler);
 
         var act = async () => await model.CompleteAsync(new ChatRequest { Messages = [ChatMessage.User("hi")] });
@@ -136,8 +138,10 @@ public sealed class OpenAiChatModelTests
         string.Concat(deltas.Select(d => d.ArgumentsDelta)).Should().Be("{\"text\":\"hi\"}");
     }
 
-    private static OpenAiChatModel CreateModel(StubHttpMessageHandler handler) =>
-        new(
+    private static OpenAiChatModel CreateModel(StubHttpMessageHandler handler)
+    {
+        return new OpenAiChatModel(
             new HttpClient(handler),
             new OpenAiOptions { BaseUrl = "https://api.test/v1", Model = "gpt-test", ApiKey = "test-key" });
+    }
 }

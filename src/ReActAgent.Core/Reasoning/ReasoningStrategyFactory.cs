@@ -62,8 +62,8 @@ public sealed class ReasoningStrategyFactory : IReasoningStrategyFactory
         var effective = ResolveMode(mode);
 
         var strategy = _strategies.FirstOrDefault(candidate => candidate.Mode == effective)
-            ?? throw new InvalidOperationException(
-                $"没有注册推理模式 {effective} 对应的策略。可用策略：{DescribeAvailable()}。");
+                       ?? throw new InvalidOperationException(
+                           $"没有注册推理模式 {effective} 对应的策略。可用策略：{DescribeAvailable()}。");
 
         return Decorate(strategy);
     }
@@ -103,19 +103,23 @@ public sealed class ReasoningStrategyFactory : IReasoningStrategyFactory
     /// 自动模式依据提供方声明的原生工具调用能力择优：
     /// 支持则用原生模式，否则退回文本模式。
     /// </remarks>
-    private ReActMode ResolveMode(ReActMode mode) =>
-        mode != ReActMode.Auto
+    private ReActMode ResolveMode(ReActMode mode)
+    {
+        return mode != ReActMode.Auto
             ? mode
             : _provider?.SupportsNativeToolCalls == true
                 ? ReActMode.NativeToolCall
                 : ReActMode.Textual;
+    }
 
     /// <summary>
     /// 生成可用模式的清单文本。
     /// </summary>
     /// <returns>形如"NativeToolCall、Textual"的文本。</returns>
-    private string DescribeAvailable() =>
-        _strategies.Count == 0
+    private string DescribeAvailable()
+    {
+        return _strategies.Count == 0
             ? "（无）"
             : string.Join("、", _strategies.Select(strategy => strategy.Mode.ToString()));
+    }
 }

@@ -55,7 +55,11 @@ public sealed class InMemoryJobRegistry : IJobRegistry
         ArgumentNullException.ThrowIfNull(job);
 
         var registered = string.IsNullOrWhiteSpace(job.Id)
-            ? job with { Id = _idFactory(), StartedAt = job.StartedAt == default ? DateTimeOffset.UtcNow : job.StartedAt }
+            ? job with
+            {
+                Id = _idFactory(),
+                StartedAt = job.StartedAt == default ? DateTimeOffset.UtcNow : job.StartedAt
+            }
             : job;
 
         lock (_gate)
@@ -94,7 +98,7 @@ public sealed class InMemoryJobRegistry : IJobRegistry
             {
                 Status = status,
                 Output = output,
-                CompletedAt = status == JobStatus.Running ? null : DateTimeOffset.UtcNow,
+                CompletedAt = status == JobStatus.Running ? null : DateTimeOffset.UtcNow
             };
 
             _jobs[jobId] = updated;
@@ -137,9 +141,9 @@ public sealed class InMemoryJobRegistry : IJobRegistry
         var deadline = DateTimeOffset.UtcNow - _timeToLive;
 
         foreach (var id in _jobs
-            .Where(pair => pair.Value.StartedAt < deadline)
-            .Select(pair => pair.Key)
-            .ToArray())
+                     .Where(pair => pair.Value.StartedAt < deadline)
+                     .Select(pair => pair.Key)
+                     .ToArray())
         {
             _jobs.Remove(id);
         }

@@ -76,7 +76,7 @@ public sealed class OtlpEventMapper
             Attributes = MapAttributes(traceEvent),
             Status = traceEvent.IsError
                 ? new OtlpStatus { Code = 2, Message = traceEvent.ErrorName }
-                : new OtlpStatus { Code = 1 },
+                : new OtlpStatus { Code = 1 }
         };
     }
 
@@ -85,16 +85,19 @@ public sealed class OtlpEventMapper
     /// </summary>
     /// <param name="type">事件类型。</param>
     /// <returns>跨度名称。</returns>
-    private static string MapName(TraceEventType type) => type switch
+    private static string MapName(TraceEventType type)
     {
-        TraceEventType.TurnStart => "agent.turn.start",
-        TraceEventType.TurnEnd => "agent.turn.end",
-        TraceEventType.ModelCall => "model.call",
-        TraceEventType.ModelRetry => "model.retry",
-        TraceEventType.ToolCall => "tool.call",
-        TraceEventType.ToolResult => "tool.result",
-        _ => type.ToString().ToLowerInvariant(),
-    };
+        return type switch
+        {
+            TraceEventType.TurnStart => "agent.turn.start",
+            TraceEventType.TurnEnd => "agent.turn.end",
+            TraceEventType.ModelCall => "model.call",
+            TraceEventType.ModelRetry => "model.retry",
+            TraceEventType.ToolCall => "tool.call",
+            TraceEventType.ToolResult => "tool.result",
+            _ => type.ToString().ToLowerInvariant()
+        };
+    }
 
     /// <summary>
     /// 把事件字段映射为跨度属性。
@@ -151,6 +154,8 @@ public sealed class OtlpEventMapper
     /// </summary>
     /// <param name="byteCount">字节数。</param>
     /// <returns>十六进制字符串。</returns>
-    private static string NewHex(int byteCount) =>
-        Convert.ToHexString(RandomNumberGenerator.GetBytes(byteCount)).ToLowerInvariant();
+    private static string NewHex(int byteCount)
+    {
+        return Convert.ToHexString(RandomNumberGenerator.GetBytes(byteCount)).ToLowerInvariant();
+    }
 }

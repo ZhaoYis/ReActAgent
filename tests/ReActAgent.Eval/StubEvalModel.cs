@@ -65,7 +65,7 @@ public sealed class StubEvalModel : IChatModel
                 {
                     Id = $"call_{index + 1}",
                     FunctionName = name,
-                    ArgumentsJson = JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = input }),
+                    ArgumentsJson = JsonSerializer.Serialize(new Dictionary<string, string> { ["text"] = input })
                 })
                 .ToArray();
 
@@ -85,7 +85,8 @@ public sealed class StubEvalModel : IChatModel
     /// <returns>增量片段的异步序列；工具调用同样转成分片下发。</returns>
     public async IAsyncEnumerable<ChatResponseChunk> StreamAsync(
         ChatRequest request,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        [System.Runtime.CompilerServices.EnumeratorCancellation]
+        CancellationToken ct = default)
     {
         var response = await CompleteAsync(request, ct).ConfigureAwait(false);
 
@@ -104,9 +105,9 @@ public sealed class StubEvalModel : IChatModel
                         Index = index,
                         Id = call.Id,
                         FunctionName = call.FunctionName,
-                        ArgumentsDelta = call.ArgumentsJson,
-                    },
-                ],
+                        ArgumentsDelta = call.ArgumentsJson
+                    }
+                ]
             };
         }
     }
@@ -134,6 +135,8 @@ public sealed class StubEvalModel : IChatModel
     /// </summary>
     /// <param name="input">用户输入。</param>
     /// <returns>匹配的用例；没有时返回 <see langword="null"/>。</returns>
-    private EvalCase? FindCase(string input) =>
-        _cases.FirstOrDefault(c => string.Equals(c.Input, input, StringComparison.Ordinal));
+    private EvalCase? FindCase(string input)
+    {
+        return _cases.FirstOrDefault(c => string.Equals(c.Input, input, StringComparison.Ordinal));
+    }
 }

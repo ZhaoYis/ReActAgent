@@ -312,9 +312,15 @@ public sealed class ServiceCollectionExtensionsTests
     {
         private readonly AgentSoul? _soul;
 
-        public StubSoulProvider(AgentSoul? soul) => _soul = soul;
+        public StubSoulProvider(AgentSoul? soul)
+        {
+            _soul = soul;
+        }
 
-        public AgentSoul? Current() => _soul;
+        public AgentSoul? Current()
+        {
+            return _soul;
+        }
     }
 
     /// <summary>
@@ -324,22 +330,32 @@ public sealed class ServiceCollectionExtensionsTests
     {
         public SessionStorageMode Mode => SessionStorageMode.Memory;
 
-        public Task<AgentSession> GetOrCreateAsync(string sessionId, CancellationToken ct = default) =>
+        public Task<AgentSession> GetOrCreateAsync(string sessionId, CancellationToken ct = default)
+        {
             throw new NotSupportedException();
+        }
 
-        public Task SaveAsync(AgentSession session, CancellationToken ct = default) =>
+        public Task SaveAsync(AgentSession session, CancellationToken ct = default)
+        {
             throw new NotSupportedException();
+        }
 
         public Task<AgentSession> UpdateAsync(
             string sessionId,
             Func<AgentSession, AgentSession> updater,
-            CancellationToken ct = default) =>
+            CancellationToken ct = default)
+        {
             throw new NotSupportedException();
+        }
 
-        public Task<IReadOnlyList<string>> ListSessionIdsAsync(CancellationToken ct = default) =>
+        public Task<IReadOnlyList<string>> ListSessionIdsAsync(CancellationToken ct = default)
+        {
             throw new NotSupportedException();
+        }
 
-        public Task<bool> RemoveAsync(string sessionId, CancellationToken ct = default) =>
+        public Task<bool> RemoveAsync(string sessionId, CancellationToken ct = default)
+        {
             throw new NotSupportedException();
+        }
     }
 }

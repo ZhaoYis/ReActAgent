@@ -110,10 +110,12 @@ public sealed class TokenEstimator
     /// CJK 符号与标点（U+3000–U+303F）、假名与谚文（U+3040–U+D7AF）、
     /// 以及全角形式（U+FF00–U+FFEF）。
     /// </remarks>
-    private static bool IsCjk(char ch) =>
-        (ch >= '\u4E00' && ch <= '\u9FFF') ||
-        (ch >= '\u3400' && ch <= '\u4DBF') ||
-        (ch >= '\u3000' && ch <= '\u303F') ||
-        (ch >= '\u3040' && ch <= '\uD7AF') ||
-        (ch >= '\uFF00' && ch <= '\uFFEF');
+    private static bool IsCjk(char ch)
+    {
+        return (ch >= '\u4E00' && ch <= '\u9FFF') ||
+               (ch >= '\u3400' && ch <= '\u4DBF') ||
+               (ch >= '\u3000' && ch <= '\u303F') ||
+               (ch >= '\u3040' && ch <= '\uD7AF') ||
+               (ch >= '\uFF00' && ch <= '\uFFEF');
+    }
 }

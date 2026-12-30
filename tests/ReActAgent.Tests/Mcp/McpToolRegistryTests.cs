@@ -26,14 +26,14 @@ public sealed class McpToolRegistryTests
                 return method switch
                 {
                     "initialize" => FakeMcpTransport.InitializeResult(),
-                    _ => null,
+                    _ => null
                 };
-            },
+            }
         };
         var clientFactory = new StubMcpClientFactory(new Dictionary<string, McpClient>
         {
-            ["first"] = new McpClient(completedTransport, "first"),
-            ["second"] = new McpClient(canceledTransport, "second"),
+            ["first"] = new(completedTransport, "first"),
+            ["second"] = new(canceledTransport, "second")
         });
 
         var act = () => McpToolRegistryFactory.CreateAsync(
@@ -43,8 +43,8 @@ public sealed class McpToolRegistryTests
                 Servers =
                 {
                     new McpServerOptions { Name = "first" },
-                    new McpServerOptions { Name = "second" },
-                },
+                    new McpServerOptions { Name = "second" }
+                }
             },
             clientFactory,
             ct: cancellation.Token);
@@ -143,11 +143,11 @@ public sealed class McpToolRegistryTests
 
         var tool = registry.Resolve("mcp__demo__echo");
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "call_1",
             FunctionName = "mcp__demo__echo",
-            ArgumentsJson = """{"text":"hi"}""",
+            ArgumentsJson = """{"text":"hi"}"""
         });
 
         result.Content.Should().Be("远端结果");
@@ -163,11 +163,11 @@ public sealed class McpToolRegistryTests
 
         var tool = registry.Resolve("mcp__demo__echo");
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "call_1",
             FunctionName = "mcp__demo__echo",
-            ArgumentsJson = "{}",
+            ArgumentsJson = "{}"
         });
 
         var exception = await act.Should().ThrowAsync<ToolExecutionException>();
@@ -179,7 +179,10 @@ public sealed class McpToolRegistryTests
         public McpClient Create(
             McpServerOptions options,
             Microsoft.Extensions.Logging.ILogger<McpClient>? logger = null,
-            Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) => clients[options.Name];
+            Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null)
+        {
+            return clients[options.Name];
+        }
     }
 
     /// <summary>
@@ -194,8 +197,10 @@ public sealed class McpToolRegistryTests
         string serverName,
         JsonObject? tool = null,
         bool failOnList = false,
-        bool failOnCall = false) =>
-        new(CreateTransport(tool, failOnList, failOnCall), serverName);
+        bool failOnCall = false)
+    {
+        return new McpClient(CreateTransport(tool, failOnList, failOnCall), serverName);
+    }
 
     /// <summary>
     /// 创建一个按标准流程应答的传输替身。
@@ -207,8 +212,9 @@ public sealed class McpToolRegistryTests
     private static FakeMcpTransport CreateTransport(
         JsonObject? tool = null,
         bool failOnList = false,
-        bool failOnCall = false) =>
-        new()
+        bool failOnCall = false)
+    {
+        return new FakeMcpTransport
         {
             Responder = (method, _) => method switch
             {
@@ -220,7 +226,8 @@ public sealed class McpToolRegistryTests
                 "tools/call" => failOnCall
                     ? null
                     : FakeMcpTransport.TextResult("远端结果"),
-                _ => null,
-            },
+                _ => null
+            }
         };
+    }
 }

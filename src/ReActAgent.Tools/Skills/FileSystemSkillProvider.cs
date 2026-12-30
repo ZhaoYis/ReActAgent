@@ -73,7 +73,10 @@ public sealed class FileSystemSkillProvider : ISkillProvider
     /// 获取当前装载的全部技能。
     /// </summary>
     /// <returns>技能清单快照；顺序与扫描顺序一致。</returns>
-    public IReadOnlyList<AgentSkill> List() => _skills;
+    public IReadOnlyList<AgentSkill> List()
+    {
+        return _skills;
+    }
 
     /// <summary>
     /// 按名称查找技能。
@@ -199,7 +202,7 @@ public sealed class FileSystemSkillProvider : ISkillProvider
             Description = parsed.Description,
             Body = body,
             SourcePath = manifest,
-            Resources = resources,
+            Resources = resources
         };
     }
 

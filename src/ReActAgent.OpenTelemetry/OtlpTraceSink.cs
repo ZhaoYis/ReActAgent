@@ -29,6 +29,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
     /// 客户端由 <c>IHttpClientFactory</c> 创建：连接复用与超时策略交给工厂统一管理。
     /// </remarks>
     public const string HttpClientName = "otlp";
+
     private readonly Task _worker;
 
     /// <summary>
@@ -44,7 +45,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
         ILogger<OtlpTraceSink>? logger = null)
         : this(
             (httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory)))
-                .CreateClient(HttpClientName),
+            .CreateClient(HttpClientName),
             (options ?? throw new ArgumentNullException(nameof(options))).Value,
             logger: logger)
     {
@@ -213,13 +214,13 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
                 [
                     new OtlpAttribute(
                         "service.name",
-                        new OtlpAttributeValue { StringValue = _options.ServiceName }),
+                        new OtlpAttributeValue { StringValue = _options.ServiceName })
                 ]),
                 [
                     new OtlpScopeSpans(
                         new OtlpScope("ReActAgent", "0.1.0"),
-                        batch),
-                ]),
+                        batch)
+                ])
         ]);
 
         try
@@ -229,7 +230,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
                 Content = new StringContent(
                     JsonSerializer.Serialize(request, SerializerOptions),
                     System.Text.Encoding.UTF8,
-                    "application/json"),
+                    "application/json")
             };
 
             foreach (var (name, value) in _options.Headers)
@@ -266,6 +267,6 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 }

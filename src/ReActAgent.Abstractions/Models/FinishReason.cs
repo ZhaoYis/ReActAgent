@@ -28,5 +28,5 @@ public enum FinishReason
     /// <summary>
     /// 因内容安全策略触发而被中断。
     /// </summary>
-    ContentFilter = 4,
+    ContentFilter = 4
 }

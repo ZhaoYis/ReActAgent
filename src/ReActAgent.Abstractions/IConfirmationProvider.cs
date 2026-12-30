@@ -1,6 +1,6 @@
 namespace ReActAgent.Abstractions;
 
-using ReActAgent.Abstractions.Models;
+using Models;
 
 /// <summary>
 /// 抽象"是否允许执行某次工具调用"的人工确认能力。

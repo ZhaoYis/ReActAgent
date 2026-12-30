@@ -12,11 +12,11 @@ public sealed class DateTimeToolTests
     {
         var tool = new DateTimeTool();
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "current_time",
-            ArgumentsJson = "{}",
+            ArgumentsJson = "{}"
         });
 
         result.Content.Should().Contain("当前时间");
@@ -29,11 +29,11 @@ public sealed class DateTimeToolTests
     {
         var tool = new DateTimeTool();
 
-        var result = await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var result = await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "current_time",
-            ArgumentsJson = """{"timeZone":"UTC"}""",
+            ArgumentsJson = """{"timeZone":"UTC"}"""
         });
 
         result.Content.Should().Contain("UTC");
@@ -44,11 +44,11 @@ public sealed class DateTimeToolTests
     {
         var tool = new DateTimeTool();
 
-        var act = async () => await tool.ExecuteAsync(new Abstractions.Models.ToolCall
+        var act = async () => await tool.ExecuteAsync(new ToolCall
         {
             Id = "c1",
             FunctionName = "current_time",
-            ArgumentsJson = """{"timeZone":"不是时区"}""",
+            ArgumentsJson = """{"timeZone":"不是时区"}"""
         });
 
         var exception = await act.Should().ThrowAsync<Abstractions.Exceptions.ToolExecutionException>();

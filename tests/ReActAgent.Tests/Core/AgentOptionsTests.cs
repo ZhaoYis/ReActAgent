@@ -17,8 +17,8 @@ public sealed class AgentOptionsTests
         var clone = options.Clone();
 
         foreach (var property in typeof(AgentOptions)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => p.CanRead && p.SetMethod is not null))
+                     .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                     .Where(p => p.CanRead && p.SetMethod is not null))
         {
             var original = property.GetValue(options);
             var copied = property.GetValue(clone);
@@ -62,29 +62,32 @@ public sealed class AgentOptionsTests
     /// 构造一份每个字段都取非默认值的参数对象。
     /// </summary>
     /// <returns>参数对象。</returns>
-    private static AgentOptions CreateFullyPopulated() => new()
+    private static AgentOptions CreateFullyPopulated()
     {
-        Mode = ReActMode.Textual,
-        MaxIterations = 42,
-        MaxModelRetries = 7,
-        RetryBaseDelay = TimeSpan.FromSeconds(3),
-        Temperature = 0.7,
-        MaxTokens = 999,
-        Stream = false,
-        ParallelToolCalls = false,
-        MaxConsecutiveErrors = 9,
-        ToolTimeout = TimeSpan.FromSeconds(11),
-        MaxToolOutputChars = 1234,
-        SystemPrompt = "自定义提示词",
-        EnableSessionMemory = false,
-        MaxContextChars = 5000,
-        MaxContextTokens = 600,
-        BlockedInputKeywords = ["关键词一", "关键词二"],
-        EnablePlanning = true,
-        EnableReflection = true,
-        MaxOutputChars = 77,
-        ResponseFormatType = "json_object",
-        ResponseFormatSchema = """{"type":"object"}""",
-        TaskTimeout = TimeSpan.FromSeconds(13),
-    };
+        return new AgentOptions
+        {
+            Mode = ReActMode.Textual,
+            MaxIterations = 42,
+            MaxModelRetries = 7,
+            RetryBaseDelay = TimeSpan.FromSeconds(3),
+            Temperature = 0.7,
+            MaxTokens = 999,
+            Stream = false,
+            ParallelToolCalls = false,
+            MaxConsecutiveErrors = 9,
+            ToolTimeout = TimeSpan.FromSeconds(11),
+            MaxToolOutputChars = 1234,
+            SystemPrompt = "自定义提示词",
+            EnableSessionMemory = false,
+            MaxContextChars = 5000,
+            MaxContextTokens = 600,
+            BlockedInputKeywords = ["关键词一", "关键词二"],
+            EnablePlanning = true,
+            EnableReflection = true,
+            MaxOutputChars = 77,
+            ResponseFormatType = "json_object",
+            ResponseFormatSchema = """{"type":"object"}""",
+            TaskTimeout = TimeSpan.FromSeconds(13)
+        };
+    }
 }

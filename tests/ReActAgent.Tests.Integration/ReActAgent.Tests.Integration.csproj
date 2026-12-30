@@ -6,23 +6,23 @@
   -->
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Mcp\ReActAgent.Mcp.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj" />
-    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj" />
+    <ProjectReference Include="..\..\src\ReActAgent.Abstractions\ReActAgent.Abstractions.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Core\ReActAgent.Core.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Mcp\ReActAgent.Mcp.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.OpenAI\ReActAgent.OpenAI.csproj"/>
+    <ProjectReference Include="..\..\src\ReActAgent.Tools\ReActAgent.Tools.csproj"/>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" />
-    <PackageReference Include="FluentAssertions" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="xunit" />
-    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector"/>
+    <PackageReference Include="FluentAssertions"/>
+    <PackageReference Include="Microsoft.NET.Test.Sdk"/>
+    <PackageReference Include="xunit"/>
+    <PackageReference Include="xunit.runner.visualstudio"/>
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
+    <Using Include="Xunit"/>
   </ItemGroup>
 
 </Project>

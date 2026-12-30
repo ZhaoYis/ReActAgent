@@ -61,13 +61,13 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
     {
         // 重定向必须由本工具手动跟随：自动跟随不会重新校验域名白名单，
         // 白名单内的站点就能把请求引到白名单之外，让白名单形同虚设。
-        AllowAutoRedirect = false,
+        AllowAutoRedirect = false
     };
 
     private static readonly HttpClient SharedClient = new(SharedHandler)
     {
         // 单次请求的超时由本工具用取消令牌控制，避免与共享客户端的全局超时冲突。
-        Timeout = Timeout.InfiniteTimeSpan,
+        Timeout = Timeout.InfiniteTimeSpan
     };
 
     private static readonly HashSet<string> ReadOnlyMethods =
@@ -153,7 +153,7 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
         {
             var currentUri = uri;
             var currentMethod = method;
-            string? currentBody = parameters.Body;
+            var currentBody = parameters.Body;
 
             for (var hop = 0; ; hop++)
             {
@@ -266,12 +266,14 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
     /// </summary>
     /// <param name="status">响应状态码。</param>
     /// <returns>是重定向返回 <see langword="true"/>。</returns>
-    private static bool IsRedirect(HttpStatusCode status) =>
-        status is HttpStatusCode.MovedPermanently
+    private static bool IsRedirect(HttpStatusCode status)
+    {
+        return status is HttpStatusCode.MovedPermanently
             or HttpStatusCode.Found
             or HttpStatusCode.SeeOther
             or HttpStatusCode.TemporaryRedirect
             or HttpStatusCode.PermanentRedirect;
+    }
 
     /// <summary>
     /// 解析重定向目标地址。
@@ -301,12 +303,15 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
     /// 303 见其它按协议规定改用 GET；301/302 沿用客户端历史行为，把 POST 改成 GET，
     /// 避免向可能不同的端点重复提交请求体；307/308 按协议保留原方法与请求体。
     /// </remarks>
-    private static string NextMethodAfterRedirect(HttpStatusCode status, string method) => status switch
+    private static string NextMethodAfterRedirect(HttpStatusCode status, string method)
     {
-        HttpStatusCode.SeeOther => "GET",
-        HttpStatusCode.MovedPermanently or HttpStatusCode.Found when method == "POST" => "GET",
-        _ => method,
-    };
+        return status switch
+        {
+            HttpStatusCode.SeeOther => "GET",
+            HttpStatusCode.MovedPermanently or HttpStatusCode.Found when method == "POST" => "GET",
+            _ => method
+        };
+    }
 
     /// <summary>
     /// 把响应整理成面向模型的文本。
@@ -363,7 +368,10 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
         return string.Concat(new string(buffer, 0, limit), suffix);
     }
 
-    private bool IsHostAllowed(string host) => HostAllowlist.IsAllowed(_options.AllowedHosts, host);
+    private bool IsHostAllowed(string host)
+    {
+        return HostAllowlist.IsAllowed(_options.AllowedHosts, host);
+    }
 
     /// <summary>
     /// 判断请求方法是否在白名单内。
@@ -404,19 +412,19 @@ public sealed class HttpTool : ToolBase<HttpRequestParameters>, IToolRiskMetadat
             yield break;
         }
 
-        System.Text.Json.JsonDocument document;
+        JsonDocument document;
         try
         {
-            document = System.Text.Json.JsonDocument.Parse(headersJson);
+            document = JsonDocument.Parse(headersJson);
         }
-        catch (System.Text.Json.JsonException ex)
+        catch (JsonException ex)
         {
             throw new ToolExecutionException($"请求头不是合法的 JSON 对象：{ex.Message}", ex);
         }
 
         using (document)
         {
-            if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object)
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
                 throw new ToolExecutionException("请求头必须是 JSON 对象。");
             }

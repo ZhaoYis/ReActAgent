@@ -23,5 +23,5 @@ public enum ChatRole
     /// <summary>
     /// 工具执行结果，用于回填模型发起的工具调用。
     /// </summary>
-    Tool = 3,
+    Tool = 3
 }

@@ -25,7 +25,7 @@ public sealed class OpenAiModelProviderTests
         {
             Model = "gpt-4o-mini",
             BaseUrl = "https://example.com/v1",
-            ApiKey = "sk-test",
+            ApiKey = "sk-test"
         });
 
         model.Should().NotBeNull();
@@ -56,14 +56,19 @@ public sealed class OpenAiModelProviderTests
     /// 创建被测提供方。
     /// </summary>
     /// <returns>提供方实例。</returns>
-    private static OpenAiModelProvider CreateProvider() =>
-        new(new StubHttpClientFactory(), NullLoggerFactory.Instance);
+    private static OpenAiModelProvider CreateProvider()
+    {
+        return new OpenAiModelProvider(new StubHttpClientFactory(), NullLoggerFactory.Instance);
+    }
 
     /// <summary>
     /// 只负责创建客户端的 HTTP 工厂替身。
     /// </summary>
     private sealed class StubHttpClientFactory : IHttpClientFactory
     {
-        public HttpClient CreateClient(string name) => new();
+        public HttpClient CreateClient(string name)
+        {
+            return new HttpClient();
+        }
     }
 }

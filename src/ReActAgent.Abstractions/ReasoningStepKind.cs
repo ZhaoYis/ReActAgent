@@ -18,5 +18,5 @@ public enum ReasoningStepKind
     /// <summary>
     /// 产出了最终答案，循环应当终止。
     /// </summary>
-    FinalAnswer = 2,
+    FinalAnswer = 2
 }

@@ -16,14 +16,14 @@ public sealed class SessionLockBudgetTests
             StoragePath = sandbox.Root,
             MaxSessionFileBytes = 1024 * 1024,
             TimeToLive = TimeSpan.Zero,
-            LockTimeout = TimeSpan.FromDays(30),
+            LockTimeout = TimeSpan.FromDays(30)
         }), null, null, null);
 
         await store.SaveAsync(new AgentSession
         {
             SessionId = "big-budget",
             CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
 
         // 预算极大时不应被换算成"零次重试"：更新必须能正常完成。

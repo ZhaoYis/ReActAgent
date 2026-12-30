@@ -76,14 +76,17 @@ public static class TestAgentFactory
         {
             Timeout = options.ToolTimeout,
             AllowParallel = options.ParallelToolCalls,
-            MaxOutputChars = options.MaxToolOutputChars,
-        }), new ToolCallGuard(hooks, null, null, null, approvalOptions is null ? null : Options.Create(approvalOptions)), hooks);
+            MaxOutputChars = options.MaxToolOutputChars
+        }),
+        new ToolCallGuard(hooks, null, null, null,
+            approvalOptions is null ? null : Options.Create(approvalOptions)),
+        hooks);
 
         return new ReActAgent.Core.ReActAgent(
             new ReasoningStrategyFactory(
                 [
                     new NativeToolCallStrategy(model, optionsAccessor),
-                    new TextualReasoningStrategy(model, optionsAccessor),
+                    new TextualReasoningStrategy(model, optionsAccessor)
                 ],
                 optionsAccessor,
                 model),
@@ -108,10 +111,12 @@ public static class TestAgentFactory
     /// </summary>
     /// <param name="sessions">会话存储。</param>
     /// <returns>只含该存储的工厂；存储为空时为 <see langword="null"/>。</returns>
-    private static ISessionStoreFactory? Wrap(ISessionStore? sessions) =>
-        sessions is null
+    private static ISessionStoreFactory? Wrap(ISessionStore? sessions)
+    {
+        return sessions is null
             ? null
             : new SessionStoreFactory(
                 [sessions],
                 Options.Create(new SessionOptions { Storage = sessions.Mode }));
+    }
 }

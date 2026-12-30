@@ -1,7 +1,7 @@
 namespace ReActAgent.Tests.Core;
 
 using System.Text.Json;
-using ReActAgent.Abstractions;
+using Abstractions;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Sessions;
 
@@ -14,7 +14,8 @@ public sealed class ToolGrantTests
     public async Task GrantAsync_授权后_查询结果为已授权()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null,
+                null, null)));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -26,7 +27,8 @@ public sealed class ToolGrantTests
     public async Task 授权只对同一会话生效()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null,
+                null, null)));
 
         await grants.GrantAsync("s1", "write_file");
 
@@ -37,7 +39,8 @@ public sealed class ToolGrantTests
     public async Task RevokeAsync_撤销后_查询结果为未授权()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null,
+                null, null)));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.RevokeAsync("s1", "write_file");
@@ -49,7 +52,8 @@ public sealed class ToolGrantTests
     public async Task 重复授权同一工具_不会产生重复条目()
     {
         var grants =
-            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null, null, null)));
+            new SessionMetadataGrantStore(Wrap(new InMemorySessionStore(Options.Create(new SessionOptions()), null,
+                null, null)));
 
         await grants.GrantAsync("s1", "write_file");
         await grants.GrantAsync("s1", "write_file");
@@ -72,7 +76,7 @@ public sealed class ToolGrantTests
 
         var results = await executor.ExecuteAsync(
             [
-                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" }
             ],
             "s1");
 
@@ -95,7 +99,7 @@ public sealed class ToolGrantTests
 
         await executor.ExecuteAsync(
             [
-                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" },
+                new ToolCall { Id = "c1", FunctionName = "mutating", ArgumentsJson = "{}" }
             ],
             "s1");
 
@@ -107,10 +111,12 @@ public sealed class ToolGrantTests
     /// </summary>
     /// <param name="sessions">会话存储。</param>
     /// <returns>只含该存储的工厂。</returns>
-    private static ISessionStoreFactory Wrap(ISessionStore sessions) =>
-        new SessionStoreFactory(
+    private static ISessionStoreFactory Wrap(ISessionStore sessions)
+    {
+        return new SessionStoreFactory(
             [sessions],
             Options.Create(new SessionOptions { Storage = sessions.Mode }));
+    }
 
     private sealed class CountingConfirmationProvider : IConfirmationProvider
     {
@@ -140,7 +146,10 @@ public sealed class ToolGrantTests
         public JsonElement ParametersSchema =>
             JsonDocument.Parse("""{"type":"object","properties":{}}""").RootElement.Clone();
 
-        public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+        public ToolRisk GetRisk(ToolCall call)
+        {
+            return ToolRisk.Mutating;
+        }
 
         public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
         {

@@ -67,7 +67,7 @@ public sealed class ToolCallAccumulator
                 // 缺失 id 时用序号兜底，保证工具结果能被正确关联回调用。
                 Id = string.IsNullOrEmpty(call.Id) ? $"call_{index}" : call.Id,
                 FunctionName = call.FunctionName ?? string.Empty,
-                ArgumentsJson = string.IsNullOrWhiteSpace(call.ArgumentsJson) ? "{}" : call.ArgumentsJson,
+                ArgumentsJson = string.IsNullOrWhiteSpace(call.ArgumentsJson) ? "{}" : call.ArgumentsJson
             });
         }
 

@@ -73,7 +73,7 @@ public sealed class ConcurrentWorkflow : IWorkflow
             Output = string.Join(Environment.NewLine, results.Select(r => r.Content)),
             StepOutputs = outputs,
             ExecutedSteps = executed,
-            Steps = steps,
+            Steps = steps
         };
     }
 

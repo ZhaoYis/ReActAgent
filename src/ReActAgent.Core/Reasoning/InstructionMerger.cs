@@ -29,7 +29,7 @@ internal static class InstructionMerger
             var system = messages[0];
             var merged = new List<ChatMessage>(messages.Count)
             {
-                system with { Content = $"{system.Content}\n\n{instruction}" },
+                system with { Content = $"{system.Content}\n\n{instruction}" }
             };
 
             merged.AddRange(messages.Skip(1));
@@ -40,7 +40,7 @@ internal static class InstructionMerger
         // 没有系统消息时新建一条：指令必须落在最前面。
         var result = new List<ChatMessage>(messages.Count + 1)
         {
-            ChatMessage.System(instruction),
+            ChatMessage.System(instruction)
         };
 
         result.AddRange(messages);

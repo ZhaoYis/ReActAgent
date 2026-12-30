@@ -1,6 +1,6 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions.Models;
+using Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Observability;
 using ReActAgent.Core.Sessions;
@@ -18,7 +18,7 @@ public sealed class SummaryTraceTests
             Options.Create(new SessionOptions { SummarizeAfterMessages = 3, KeepRecentMessages = 2 }),
             new StubSummarizer("摘要正文"),
             trace,
-            logger: null);
+            null);
 
         await store.SaveAsync(new AgentSession
         {
@@ -31,8 +31,8 @@ public sealed class SummaryTraceTests
                 ChatMessage.User("第一轮"),
                 ChatMessage.Assistant("回答一"),
                 ChatMessage.User("第二轮"),
-                ChatMessage.Assistant("回答二"),
-            ],
+                ChatMessage.Assistant("回答二")
+            ]
         });
 
         var events = trace.Events.Where(e => e.Type == TraceEventType.SessionSummary).ToList();
@@ -53,11 +53,11 @@ public sealed class SummaryTraceTests
             {
                 SummarizeAfterMessages = 3,
                 KeepRecentMessages = 2,
-                KeepOriginalMessages = true,
+                KeepOriginalMessages = true
             }),
             new StubSummarizer("摘要正文"),
-            trace: null,
-            logger: null);
+            null,
+            null);
 
         await store.SaveAsync(new AgentSession
         {
@@ -70,8 +70,8 @@ public sealed class SummaryTraceTests
                 ChatMessage.User("第一轮"),
                 ChatMessage.Assistant("回答一"),
                 ChatMessage.User("第二轮"),
-                ChatMessage.Assistant("回答二"),
-            ],
+                ChatMessage.Assistant("回答二")
+            ]
         });
 
         var loaded = await store.GetOrCreateAsync("s");
@@ -87,7 +87,7 @@ public sealed class SummaryTraceTests
         var model = new ScriptedChatModel().Enqueue(new ChatResponse { Content = "回答", Model = "gpt-4o-mini" });
         var estimator = new CostEstimator(TestAgentFactory.Pricing(new Dictionary<string, ModelPrice>
         {
-            ["gpt-4o-mini"] = new ModelPrice { InputPerMillion = 1.00m, OutputPerMillion = 2.00m },
+            ["gpt-4o-mini"] = new() { InputPerMillion = 1.00m, OutputPerMillion = 2.00m }
         }));
 
         var agent = TestAgentFactory.Create(
@@ -117,7 +117,9 @@ public sealed class SummaryTraceTests
             _summary = summary;
         }
 
-        public Task<string> SummarizeAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct = default) =>
-            Task.FromResult(_summary);
+        public Task<string> SummarizeAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct = default)
+        {
+            return Task.FromResult(_summary);
+        }
     }
 }

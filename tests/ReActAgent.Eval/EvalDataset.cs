@@ -22,7 +22,7 @@ public static class EvalDataset
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = false,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     };
 
     /// <summary>
@@ -99,7 +99,7 @@ public static class EvalDataset
             Directory.CreateDirectory(directory);
         }
 
-        using var writer = new StreamWriter(path, append: false, Encoding.UTF8);
+        using var writer = new StreamWriter(path, false, Encoding.UTF8);
 
         foreach (var evalCase in cases)
         {

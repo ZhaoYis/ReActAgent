@@ -23,27 +23,32 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
     /// <summary>
     /// 排入一个 JSON 响应。
     /// </summary>
-    public StubHttpMessageHandler EnqueueJson(string json, HttpStatusCode statusCode = HttpStatusCode.OK) =>
-        Enqueue(_ => new HttpResponseMessage(statusCode)
+    public StubHttpMessageHandler EnqueueJson(string json, HttpStatusCode statusCode = HttpStatusCode.OK)
+    {
+        return Enqueue(_ => new HttpResponseMessage(statusCode)
         {
-            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
         });
+    }
 
     /// <summary>
     /// 排入一个纯文本响应。
     /// </summary>
-    public StubHttpMessageHandler EnqueueText(string text, HttpStatusCode statusCode = HttpStatusCode.OK) =>
-        Enqueue(_ => new HttpResponseMessage(statusCode)
+    public StubHttpMessageHandler EnqueueText(string text, HttpStatusCode statusCode = HttpStatusCode.OK)
+    {
+        return Enqueue(_ => new HttpResponseMessage(statusCode)
         {
-            Content = new StringContent(text, Encoding.UTF8, "text/plain"),
+            Content = new StringContent(text, Encoding.UTF8, "text/plain")
         });
+    }
 
     /// <summary>
     /// 排入一个 SSE 流式响应。
     /// </summary>
     /// <param name="chunks">逐个下发的数据片段；每片以 <c>data: </c> 开头并以空行结束。</param>
-    public StubHttpMessageHandler EnqueueSse(params string[] chunks) =>
-        Enqueue(_ =>
+    public StubHttpMessageHandler EnqueueSse(params string[] chunks)
+    {
+        return Enqueue(_ =>
         {
             var builder = new StringBuilder();
             foreach (var chunk in chunks)
@@ -58,6 +63,7 @@ public sealed class StubHttpMessageHandler : HttpMessageHandler
 
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
         });
+    }
 
     /// <summary>
     /// 排入一个自定义响应。

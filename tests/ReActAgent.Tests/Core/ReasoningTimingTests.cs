@@ -46,7 +46,7 @@ public sealed class ReasoningTimingTests
         {
             Content = "回答",
             Model = "gpt-test",
-            ResponseId = "resp-1",
+            ResponseId = "resp-1"
         });
 
         var strategy = new NativeToolCallStrategy(model, Options.Create(new AgentOptions { Stream = false }));
@@ -150,15 +150,19 @@ public sealed class ReasoningTimingTests
             .NextStepAsync(Context());
 
         var textualModel = new ScriptedChatModel().EnqueueText("Final Answer: 答案");
-        var textual = await new TextualReasoningStrategy(textualModel, Options.Create(new AgentOptions { Stream = false }))
-            .NextStepAsync(Context());
+        var textual =
+            await new TextualReasoningStrategy(textualModel, Options.Create(new AgentOptions { Stream = false }))
+                .NextStepAsync(Context());
 
         native.Kind.Should().Be(ReasoningStepKind.FinalAnswer);
         textual.Kind.Should().Be(ReasoningStepKind.FinalAnswer);
     }
 
-    private static ReasoningContext Context() => new()
+    private static ReasoningContext Context()
     {
-        Messages = [ChatMessage.User("问题")],
-    };
+        return new ReasoningContext
+        {
+            Messages = [ChatMessage.User("问题")]
+        };
+    }
 }

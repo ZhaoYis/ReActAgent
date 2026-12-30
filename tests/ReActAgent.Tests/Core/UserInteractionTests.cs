@@ -1,12 +1,12 @@
 namespace ReActAgent.Tests.Core;
 
-using ReActAgent.Abstractions;
-using ReActAgent.Abstractions.Exceptions;
-using ReActAgent.Abstractions.Models;
+using Abstractions;
+using Abstractions.Exceptions;
+using Abstractions.Models;
 using ReActAgent.Core;
 using ReActAgent.Core.Execution;
 using ReActAgent.Core.Sessions;
-using ReActAgent.Tests.Fakes;
+using Fakes;
 using ReActAgent.Tools.BuiltIn;
 
 /// <summary>
@@ -238,7 +238,11 @@ public sealed class UserInteractionTests
         public bool IsAvailable => true;
 
         public System.Text.Json.JsonElement ParametersSchema => Schema;
-        public ToolRisk GetRisk(ToolCall call) => ToolRisk.Mutating;
+
+        public ToolRisk GetRisk(ToolCall call)
+        {
+            return ToolRisk.Mutating;
+        }
 
         public Task<ToolResult> ExecuteAsync(ToolCall call, CancellationToken ct = default)
         {
