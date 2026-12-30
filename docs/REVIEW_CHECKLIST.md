@@ -10,7 +10,7 @@
 
 - [ ] 确认基准点可解析、diff 非空（`git diff <base>...HEAD` 有内容）
 - [ ] 读取 `REVIEW.md`（失败红线 F1-F6 + 必审区域 + 分档输出）
-- [ ] 读取 `AGENTS.md`（分层依赖 / 禁止项 / 5.13 注释检查 / 5.14 正反例）
+- [ ] 读取 `AGENTS.md`（分层依赖 / 禁止项 / 第 5 章注释规范）
 - [ ] 读取 `docs/DEVELOPMENT_PLAN-STATUS.md` 第 3 节（历史缺陷清单——检查同类问题是否复发）
 
 ## 1. 双轴评审
@@ -20,8 +20,8 @@
 - [ ] 无厂商 SDK 引入；MCP 只使用官方 `ModelContextProtocol` SDK，且 SDK 类型不越过 `ReActAgent.Mcp` 的边界
 - [ ] 编译期约束未被绕过（TreatWarningsAsErrors、CS1591 文档强制）
 - [ ] 代码坏味道（Fowler 基线）：Mysterious Name / Duplicated Code / Feature Envy / Data Clumps / Primitive Obsession / Repeated Switches / Shotgun Surgery / Divergent Change / Speculative Generality / Message Chains / Middle Man / Refused Bequest
-- [ ] 注释质量（AGENTS.md 5.13 逐条核对）
-- [ ] 提交信息符合 Conventional Commits（AGENTS.md §10）：`type(scope): 中文标题`，scope 用项目名，正文说明动机与影响。全角冒号、缺 scope、占位符标题（如 `feat：rename...`）一律记为问题
+- [ ] 注释质量（AGENTS.md 第 5 章逐条核对）
+- [ ] 提交信息符合 Conventional Commits（AGENTS.md 第 9 章）：`type(scope): 中文标题`，scope 用项目名，正文说明动机与影响。全角冒号、缺 scope、占位符标题（如 `feat：rename...`）一律记为问题
 
 ### Spec 轴（是否做了该做的事）
 - [ ] 提交信息声明的目标是否达成
