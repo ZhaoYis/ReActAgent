@@ -21,7 +21,7 @@ public abstract class SessionStoreBase : ISessionStore
     private readonly int _keepRecentMessages;
     private readonly bool _keepOriginalMessages;
     private readonly ITraceSink? _trace;
-    private readonly ILogger _logger;
+    private readonly ILogger<SessionStoreBase> _logger;
 
     /// <summary>
     /// 使用会话配置与可选的摘要依赖初始化基类。
@@ -35,7 +35,7 @@ public abstract class SessionStoreBase : ISessionStore
         IOptions<SessionOptions> options,
         IMessageSummarizer? summarizer,
         ITraceSink? trace,
-        ILogger? logger)
+        ILogger<SessionStoreBase>? logger)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -46,7 +46,7 @@ public abstract class SessionStoreBase : ISessionStore
         _keepRecentMessages = value.KeepRecentMessages > 0 ? value.KeepRecentMessages : 20;
         _keepOriginalMessages = value.KeepOriginalMessages;
         _trace = trace;
-        _logger = logger ?? NullLogger.Instance;
+        _logger = logger ?? NullLogger<SessionStoreBase>.Instance;
     }
 
     /// <summary>

@@ -20,7 +20,7 @@ namespace ReActAgent.Core.Observability;
 public sealed class RequestScopeTraceSink : IRequestTraceSink
 {
     private readonly ITraceSink _global;
-    private readonly ILogger _logger;
+    private readonly ILogger<RequestScopeTraceSink> _logger;
     private ITraceSink? _attached;
 
     /// <summary>
@@ -31,7 +31,7 @@ public sealed class RequestScopeTraceSink : IRequestTraceSink
     public RequestScopeTraceSink(ITraceSink? global = null, ILogger<RequestScopeTraceSink>? logger = null)
     {
         _global = global ?? NullTraceSink.Instance;
-        _logger = (ILogger?)logger ?? NullLogger.Instance;
+        _logger = logger ?? NullLogger<RequestScopeTraceSink>.Instance;
     }
 
     /// <summary>

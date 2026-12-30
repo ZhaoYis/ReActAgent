@@ -17,7 +17,7 @@ public sealed class OtlpTraceSink : ITraceSinkContributor, IDisposable
     private readonly HttpClient _client;
     private readonly OtlpTraceOptions _options;
     private readonly OtlpEventMapper _mapper;
-    private readonly ILogger _logger;
+    private readonly ILogger<OtlpTraceSink> _logger;
     private readonly List<OtlpSpan> _buffer = [];
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _shutdown = new();

@@ -40,6 +40,7 @@ public static class McpToolRegistryFactory
         ArgumentNullException.ThrowIfNull(clientFactory);
 
         var logger = loggerFactory?.CreateLogger<McpClient>();
+        var registryLogger = loggerFactory?.CreateLogger<McpToolRegistry>();
         var entries = new List<McpServerEntry>();
 
         foreach (var server in options.Servers)
@@ -66,7 +67,7 @@ public static class McpToolRegistryFactory
             entries.Add(new McpServerEntry(client));
         }
 
-        var registry = new McpToolRegistry(entries, logger);
+        var registry = new McpToolRegistry(entries, registryLogger);
 
         try
         {

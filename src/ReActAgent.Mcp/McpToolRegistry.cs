@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ReActAgent.Abstractions;
 using ReActAgent.Abstractions.Exceptions;
 using ReActAgent.Abstractions.Models;
@@ -12,7 +13,7 @@ namespace ReActAgent.Mcp;
 public sealed class McpToolRegistry : ISubToolRegistry, IAsyncDisposable
 {
     private readonly IReadOnlyList<McpServerEntry> _servers;
-    private readonly ILogger _logger;
+    private readonly ILogger<McpToolRegistry> _logger;
     private readonly Dictionary<string, ITool> _tools = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private IReadOnlyList<ToolDefinition>? _cachedDefinitions;
@@ -23,12 +24,12 @@ public sealed class McpToolRegistry : ISubToolRegistry, IAsyncDisposable
     /// <param name="servers">服务器条目列表。</param>
     /// <param name="logger">可选的日志记录器。</param>
     /// <exception cref="ArgumentNullException"><paramref name="servers"/> 为 <see langword="null"/> 时抛出。</exception>
-    public McpToolRegistry(IEnumerable<McpServerEntry> servers, ILogger? logger = null)
+    public McpToolRegistry(IEnumerable<McpServerEntry> servers, ILogger<McpToolRegistry>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(servers);
 
         _servers = servers.ToList();
-        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        _logger = logger ?? NullLogger<McpToolRegistry>.Instance;
     }
 
     /// <summary>

@@ -15,7 +15,7 @@ public sealed class ToolCallGuard : IToolCallGuard
     private readonly IConfirmationProvider? _confirmation;
     private readonly IToolGrantStore? _grants;
     private readonly ToolApprovalOptions _approvalOptions;
-    private readonly ILogger _logger;
+    private readonly ILogger<ToolCallGuard> _logger;
 
     /// <summary>
     /// 使用给定的钩子、确认器、授权记录与审批配置初始化判定器。

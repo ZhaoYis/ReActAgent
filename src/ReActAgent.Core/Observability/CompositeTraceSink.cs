@@ -10,7 +10,7 @@ namespace ReActAgent.Core.Observability;
 public sealed class CompositeTraceSink : ITraceSink
 {
     private readonly IReadOnlyList<ITraceSinkContributor> _sinks;
-    private readonly ILogger _logger;
+    private readonly ILogger<CompositeTraceSink> _logger;
 
     /// <summary>
     /// 使用给定的轨迹输出目标列表初始化汇聚器。

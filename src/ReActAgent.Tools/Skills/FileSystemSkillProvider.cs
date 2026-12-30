@@ -27,7 +27,7 @@ public sealed class FileSystemSkillProvider : ISkillProvider
 
     private readonly IReadOnlyList<AgentSkill> _skills;
     private readonly Dictionary<string, AgentSkill> _byName;
-    private readonly ILogger _logger;
+    private readonly ILogger<FileSystemSkillProvider> _logger;
 
     /// <summary>
     /// 使用给定的配置扫描并装载技能。

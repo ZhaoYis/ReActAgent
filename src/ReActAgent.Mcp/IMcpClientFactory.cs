@@ -15,5 +15,5 @@ public interface IMcpClientFactory
     /// <param name="loggerFactory">可选的日志工厂。</param>
     /// <returns>尚未连接的客户端实例。</returns>
     /// <exception cref="McpException">配置缺失或传输方式不受支持时抛出。</exception>
-    McpClient Create(McpServerOptions options, ILogger? logger = null, ILoggerFactory? loggerFactory = null);
+    McpClient Create(McpServerOptions options, ILogger<McpClient>? logger = null, ILoggerFactory? loggerFactory = null);
 }

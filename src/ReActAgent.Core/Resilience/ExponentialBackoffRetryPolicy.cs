@@ -15,7 +15,7 @@ public sealed class ExponentialBackoffRetryPolicy : IRetryPolicy
     private readonly int _maxRetries;
     private readonly TimeSpan _baseDelay;
     private readonly TimeSpan _maxDelay;
-    private readonly ILogger _logger;
+    private readonly ILogger<ExponentialBackoffRetryPolicy> _logger;
     private readonly ITraceSink _trace;
     private readonly IRequestTraceSink? _requestTrace;
 

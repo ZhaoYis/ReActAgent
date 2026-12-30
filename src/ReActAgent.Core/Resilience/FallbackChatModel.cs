@@ -13,7 +13,7 @@ namespace ReActAgent.Core.Resilience;
 public sealed class FallbackChatModel : IChatModel
 {
     private readonly IReadOnlyList<IChatModel> _models;
-    private readonly ILogger _logger;
+    private readonly ILogger<FallbackChatModel> _logger;
 
     /// <summary>
     /// 使用给定的模型序列初始化故障转移模型。

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
 using SdkMcpClient = ModelContextProtocol.Client.McpClient;
 using SdkMcpException = ModelContextProtocol.McpException;
@@ -14,7 +15,7 @@ public sealed class McpClient : IAsyncDisposable
     private readonly IClientTransport _transport;
     private readonly string _serverName;
     private readonly TimeSpan? _initializationTimeout;
-    private readonly ILogger _logger;
+    private readonly ILogger<McpClient> _logger;
     private readonly ILoggerFactory? _loggerFactory;
     private readonly SemaphoreSlim _connectGate = new(1, 1);
     private SdkMcpClient? _client;
@@ -28,7 +29,7 @@ public sealed class McpClient : IAsyncDisposable
     /// <param name="loggerFactory">可选的日志工厂；提供后 SDK 内部的日志也会被记录。</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> 为 <see langword="null"/> 时抛出。</exception>
     /// <exception cref="McpException">配置缺失或传输方式不受支持时抛出。</exception>
-    public McpClient(McpServerOptions options, ILogger? logger = null, ILoggerFactory? loggerFactory = null)
+    public McpClient(McpServerOptions options, ILogger<McpClient>? logger = null, ILoggerFactory? loggerFactory = null)
         : this(
             CreateTransport(options),
             options.Name,
@@ -50,7 +51,7 @@ public sealed class McpClient : IAsyncDisposable
     internal McpClient(
         IClientTransport transport,
         string serverName,
-        ILogger? logger = null,
+        ILogger<McpClient>? logger = null,
         ILoggerFactory? loggerFactory = null,
         TimeSpan? initializationTimeout = null)
     {
@@ -59,7 +60,7 @@ public sealed class McpClient : IAsyncDisposable
 
         _transport = transport;
         _serverName = serverName;
-        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        _logger = logger ?? NullLogger<McpClient>.Instance;
         _loggerFactory = loggerFactory;
         _initializationTimeout = initializationTimeout;
     }

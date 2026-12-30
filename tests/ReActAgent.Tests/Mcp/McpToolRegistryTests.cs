@@ -178,7 +178,7 @@ public sealed class McpToolRegistryTests
     {
         public McpClient Create(
             McpServerOptions options,
-            Microsoft.Extensions.Logging.ILogger? logger = null,
+            Microsoft.Extensions.Logging.ILogger<McpClient>? logger = null,
             Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null) => clients[options.Name];
     }
 

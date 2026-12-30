@@ -45,7 +45,7 @@ public abstract class AgentBase : IAgent
         IRetryPolicy retryPolicy,
         ISessionStoreFactory? sessionStores = null,
         ITraceSink? trace = null,
-        ILogger? logger = null,
+        ILogger<AgentBase>? logger = null,
         IAgentHooks? hooks = null,
         ICostEstimator? costEstimator = null,
         ISoulProvider? souls = null,
@@ -70,7 +70,7 @@ public abstract class AgentBase : IAgent
         Trace = requestTrace ?? trace ?? NullTraceSink.Instance;
         Hooks = hooks ?? NoOpAgentHooks.Instance;
         CostEstimator = costEstimator;
-        Logger = logger ?? NullLogger.Instance;
+        Logger = logger ?? NullLogger<AgentBase>.Instance;
 
         _retryPolicy = retryPolicy;
     }
@@ -128,7 +128,7 @@ public abstract class AgentBase : IAgent
     /// <summary>
     /// 获取日志记录器。
     /// </summary>
-    protected ILogger Logger { get; }
+    protected ILogger<AgentBase> Logger { get; }
 
     /// <summary>
     /// 在全新会话中执行一次任务。
