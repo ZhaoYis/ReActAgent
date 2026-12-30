@@ -329,7 +329,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         // 头部没读到标识：回落到整文件读取。
         try
         {
-            var content = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false);
+            var content = await File.ReadAllTextAsync(file, Encoding.UTF8, ct).ConfigureAwait(false);
             return SessionFileCodec.TryReadSessionId(content);
         }
         catch (IOException)
@@ -419,7 +419,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
 
         try
         {
-            content = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
+            content = await File.ReadAllTextAsync(path, Encoding.UTF8, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -465,7 +465,7 @@ public sealed class FileSystemSessionStore : SessionStoreBase
         {
             EnsureRootDirectory();
 
-            await File.WriteAllTextAsync(tempPath, json, ct).ConfigureAwait(false);
+            await File.WriteAllTextAsync(tempPath, json, Encoding.UTF8, ct).ConfigureAwait(false);
             SessionFilePermissions.RestrictFile(tempPath);
 
             // 原子替换：目标文件要么是旧版本，要么是新版本。

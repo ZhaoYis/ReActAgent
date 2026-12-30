@@ -1,5 +1,6 @@
 namespace ReActAgent.Tests.Core;
 
+using System.Text;
 using System.Text.Json.Nodes;
 using Abstractions.Exceptions;
 using ReActAgent.Core.Sessions;
@@ -41,6 +42,31 @@ public sealed class FileSystemSessionStoreTests
         loaded.Messages[2].ToolCalls.Should().ContainSingle()
             .Which.FunctionName.Should().Be("calc");
         loaded.Messages[3].ToolCallId.Should().Be("c1");
+    }
+
+    [Fact]
+    public async Task SaveAsync_中文内容_文件按UTF8原文写出()
+    {
+        using var sandbox = new TempSandbox();
+        var store = new FileSystemSessionStore(Options.Create(new SessionOptions { StoragePath = sandbox.Root }), null,
+            null, null);
+        var session = new AgentSession
+        {
+            SessionId = "s-zh",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+            Messages = [ChatMessage.User("你是「小艺」")]
+        };
+
+        await store.SaveAsync(session);
+
+        var path = Directory.GetFiles(sandbox.Root, "*.json").Should().ContainSingle().Subject;
+        var bytes = await File.ReadAllBytesAsync(path);
+        var text = Encoding.UTF8.GetString(bytes);
+
+        text.Should().Contain("你是「小艺」");
+        text.Should().NotContain("\\u4F60");
+        bytes.Should().Equal(Encoding.UTF8.GetBytes(text));
     }
 
     [Fact]

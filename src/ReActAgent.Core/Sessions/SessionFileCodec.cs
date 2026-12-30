@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ReActAgent.Abstractions.Models;
@@ -17,11 +18,9 @@ internal sealed class SessionFileCodec
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         WriteIndented = false,
-
-        // 落盘格式使用 camelCase：文件是跨进程、跨版本的可读产物，
-        // 键名保持与协议字段一致的常见写法，便于人工排查。
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter() }
     };
 

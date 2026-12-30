@@ -14,6 +14,24 @@ using ReActAgent.Core.Sessions;
 public sealed class SessionFileCodecTests
 {
     [Fact]
+    public void Serialize_中文内容_按原文写出而不是Unicode转义()
+    {
+        var codec = new SessionFileCodec();
+        var session = new AgentSession
+        {
+            SessionId = "s-zh",
+            Messages = [ChatMessage.User("你是「小艺」")]
+        };
+
+        var json = codec.Serialize(session);
+
+        json.Should().Contain("你是「小艺」");
+        json.Should().NotContain("\\u4F60");
+        codec.Deserialize(json).Messages.Should().ContainSingle()
+            .Which.Content.Should().Be("你是「小艺」");
+    }
+
+    [Fact]
     public void Serialize_带结构化交互的挂起会话_往返保留交互与工具参数()
     {
         var codec = new SessionFileCodec();
